@@ -30,7 +30,16 @@
                 }
             </div>
             <div class="terrain-preview">
-                <label>Terrain Preview</label>
+                <div class="terrain-preview-header">
+                    <label>Terrain Preview</label>
+                    @if (IsHost())
+                    {
+                        <button class="terrain-settings-button" onclick=@OpenTerrainSettings>
+                            <i>tune</i>
+                            Change Settings
+                        </button>
+                    }
+                </div>
                 <TerrainPreview RenderCamera=@PreviewCamera />
             </div>
             <div class="controls">
@@ -66,7 +75,7 @@
     public SceneBackground SceneBackground { get; set; }
     public Panel MenuBody { get; set; }
 
-    private Panel GameRulesPanel { get; set; }
+    private GameRules GameRulesPanel { get; set; }
 
 	[Property] public CameraComponent PreviewCamera { get; set; }
 
@@ -101,7 +110,17 @@
         if (!IsHost())
             return;
 
-        GameRulesPanel.SetClass("hide", false);
+        GameRulesPanel?.SetTab("rules");
+        GameRulesPanel?.SetClass("hide", false);
+    }
+
+    private void OpenTerrainSettings()
+    {
+        if (!IsHost())
+            return;
+
+        GameRulesPanel?.SetTab("terrain");
+        GameRulesPanel?.SetClass("hide", false);
     }
 
     private void Start()

@@ -153,8 +153,9 @@ public static class BotTactics
 
 		foreach ( var node in candidateNodes )
 		{
-			var movePenalty = node.ReachCost * 0.08f + node.HazardCost * 0.25f;
+			var movePenalty = node.ReachCost * 0.035f + node.HazardCost * 0.25f;
 			var crateBonus = EvaluateCrateBonusAtNode( scene, node.Position, shooter );
+			var repositionBonus = (node.Id != graph.StartNodeId && node.Position.z > shooter.WorldPosition.z + 24f) ? 8f : 0f;
 
 			foreach ( var enemy in prioritizedEnemies )
 			{
@@ -164,7 +165,7 @@ public static class BotTactics
 					if ( !sol.Valid )
 						continue;
 
-					var score = ScorePlan( sol, eq, movePenalty, crateBonus, diff );
+					var score = ScorePlan( sol, eq, movePenalty, crateBonus + repositionBonus, diff );
 					if ( score > bestScore )
 					{
 						bestScore = score;
@@ -252,7 +253,7 @@ public static class BotTactics
 			selected.Add( graph.Nodes[graph.StartNodeId] );
 
 		var reachable = graph.Nodes
-			.Where( n => n.Id != graph.StartNodeId && !float.IsInfinity( n.ReachCost ) && n.ReachCost < 420f && n.HazardCost < 80f )
+			.Where( n => n.Id != graph.StartNodeId && !float.IsInfinity( n.ReachCost ) && n.ReachCost < 520f && n.HazardCost < 80f )
 			.ToList();
 
 		if ( reachable.Count == 0 )
@@ -260,17 +261,26 @@ public static class BotTactics
 
 		var closestEnemy = enemies.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) ).First();
 
-		// 1. Closest reachable node to nearest enemy (enables melee / dynamite / shotgun!)
+		// 1. Best reachable nodes that actually have direct Line of Sight to an enemy!
+		var losNodes = reachable
+			.Where( n => HasDirectLOS( scene, n.Position, closestEnemy, shooter ) )
+			.OrderBy( n => n.ReachCost )
+			.Take( 2 )
+			.ToList();
+		foreach ( var ln in losNodes )
+			AddDistinct( selected, ln );
+
+		// 2. Closest reachable node to nearest enemy (enables melee / dynamite / close-range shots!)
 		AddDistinct( selected, reachable.OrderBy( n => Vector3.DistanceBetween( n.Position, closestEnemy.WorldPosition ) ).FirstOrDefault() );
 
-		// 2. Highest reachable vantage point (great for bazooka/grenade arcs)
-		AddDistinct( selected, reachable.OrderByDescending( n => n.Position.z - n.ReachCost * 0.15f ).FirstOrDefault() );
+		// 3. Highest reachable vantage point (great for bazooka/grenade arcs over hills)
+		AddDistinct( selected, reachable.OrderByDescending( n => n.Position.z - n.ReachCost * 0.12f ).FirstOrDefault() );
 
-		// 3. Left & right offset nodes (peeking around terrain lips / overhangs)
-		AddDistinct( selected, reachable.Where( n => n.Position.x < shooter.WorldPosition.x - 45f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
-		AddDistinct( selected, reachable.Where( n => n.Position.x > shooter.WorldPosition.x + 45f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
+		// 4. Meaningful left & right flank/peek nodes (100-280u away to step around walls/overhangs)
+		AddDistinct( selected, reachable.Where( n => n.Position.x < shooter.WorldPosition.x - 90f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
+		AddDistinct( selected, reachable.Where( n => n.Position.x > shooter.WorldPosition.x + 90f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
 
-		// 4. Node near any reachable Crate
+		// 5. Node near any reachable Crate
 		var crates = scene.GetAllComponents<Crate>().Where( c => c.IsValid() ).ToList();
 		foreach ( var crate in crates.Take( 2 ) )
 		{
@@ -282,6 +292,18 @@ public static class BotTactics
 		}
 
 		return selected;
+	}
+
+	private static bool HasDirectLOS( Scene scene, Vector3 standPos, Grub enemy, Grub shooter )
+	{
+		var from = (standPos + Vector3.Up * 24f).WithY( TerrainNavGraph.PlayPlaneY );
+		var to = (enemy.WorldPosition + Vector3.Up * 24f).WithY( TerrainNavGraph.PlayPlaneY );
+		var tr = scene.Trace.Ray( from, to )
+			.WithAnyTags( "solid", "terrain", "player" )
+			.WithoutTags( "dead" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		return tr.Hit && tr.GameObject.Tags.Has( "player" );
 	}
 
 	private static void AddDistinct( List<NavNode> list, NavNode node )

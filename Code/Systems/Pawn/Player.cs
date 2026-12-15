@@ -130,8 +130,6 @@ public sealed class Player : LocalComponent<Player>
 
 	public void RotateActiveGrub()
 	{
-		Log.Info( $"Rotating active grub {ActiveGrub}" );
-
 		if ( Grubs.Count == 0 )
 		{
 			Log.Warning( "Trying to rotate grubs on a player with no grubs!" );
@@ -141,7 +139,6 @@ public sealed class Player : LocalComponent<Player>
 		var nextGrub = Grubs.First();
 		Grubs.Remove( nextGrub );
 		Grubs.Add( nextGrub );
-		Log.Info( $"New active grub: {nextGrub}." );
 
 		ActiveGrub = nextGrub;
 	}

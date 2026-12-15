@@ -69,7 +69,6 @@
         if (equipment.Ammo == 0)
             return;
         
-        Log.Info( $"Attempting to equip {equipment.Name}." );
         Inventory?.EquipItem( equipment );
     }
 

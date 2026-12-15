@@ -148,7 +148,6 @@ public sealed class Inventory : LocalComponent<Inventory>
 
 	public void HolsterActive()
 	{
-		Log.Info( $"Attempting to holster active weapon." );
 		Holster( ActiveSlot );
 	}
 	
@@ -174,8 +173,6 @@ public sealed class Inventory : LocalComponent<Inventory>
 	{
 		if ( !Player.IsValid() )
 			return;
-		
-		Log.Info( $"Holstering {slot} for {Player}." );
 		
 		var equipment = GetActiveEquipment( slot );
 

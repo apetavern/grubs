@@ -7,14 +7,44 @@
 @attribute [StyleSheet]
 
 <root>
-    <div class="wind-label">WIND</div>
-    <div class="wind-bar">
-        <div class="wind-half left @(IsLeft ? "active" : "inactive")">
-            <div class="arrows">@LeftArrows</div>
+    <div class="wind-header">
+        <i class="wind-icon">air</i>
+        <label class="wind-title">WIND</label>
+        <label class="wind-strength @StrengthClass">@StrengthLabel</label>
+    </div>
+    <div class="wind-frame">
+        <div class="wind-half left">
+            <div class="wind-fill left @LeftFillClass" style="width: @(LeftWidth)">
+                <div class="chevron-track left">
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                    <i>chevron_left</i>
+                </div>
+            </div>
         </div>
         <div class="wind-center" />
-        <div class="wind-half right @(IsRight ? "active" : "inactive")">
-            <div class="arrows">@RightArrows</div>
+        <div class="wind-half right">
+            <div class="wind-fill right @RightFillClass" style="width: @(RightWidth)">
+                <div class="chevron-track right">
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                    <i>chevron_right</i>
+                </div>
+            </div>
         </div>
     </div>
 </root>
@@ -23,17 +53,36 @@
     private WindSystem Wind => WindSystem.Instance;
 
     private float WindForce => Wind?.WindForce ?? 0f;
-    private float MaxWind => Wind?.MaxWindForce ?? 3f;
-    private bool IsLeft => WindForce < -0.01f;
-    private bool IsRight => WindForce > 0.01f;
+    private float MaxWind => MathF.Max( Wind?.MaxWindForce ?? 3f, 0.01f );
+    private float Normalized => (MathF.Abs( WindForce ) / MaxWind).Clamp( 0f, 1f );
+    private bool IsLeft => WindForce < -0.05f;
+    private bool IsRight => WindForce > 0.05f;
+    private int FillPercent => Math.Clamp( (int)MathF.Round( Normalized * 100f ), 8, 100 );
 
-    /// <summary>
-    /// Number of arrows shown, 1 at minimum wind up to 8 at max.
-    /// </summary>
-    private int ArrowCount => Math.Max( 1, (int)MathF.Round( MathF.Abs( WindForce ) / MaxWind * 8f ) );
+    private string LeftWidth => IsLeft ? $"{FillPercent}%" : "0%";
+    private string RightWidth => IsRight ? $"{FillPercent}%" : "0%";
+    private string LeftFillClass => IsLeft ? $"{StrengthClass} active" : StrengthClass;
+    private string RightFillClass => IsRight ? $"{StrengthClass} active" : StrengthClass;
 
-    private string LeftArrows => new string('‹', ArrowCount);
-    private string RightArrows => new string('›', ArrowCount);
+    private string StrengthClass
+    {
+        get
+        {
+            if ( Normalized < 0.03f ) return "calm";
+            if ( Normalized < 0.4f ) return "light";
+            if ( Normalized < 0.75f ) return "medium";
+            return "strong";
+        }
+    }
+
+    private string StrengthLabel
+    {
+        get
+        {
+            if ( Normalized < 0.03f ) return "CALM";
+            return $"{(int)MathF.Round( Normalized * 100f )}%";
+        }
+    }
 
     protected override int BuildHash() => Wind.IsValid() ? HashCode.Combine( Wind.WindForce ) : 0;
 }

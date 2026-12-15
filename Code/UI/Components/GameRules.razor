@@ -177,9 +177,10 @@
     private RealTimeSince _timeSinceTerrainChange = 0;
     private bool _pendingTerrainRebuild = false;
 
-    private void SetTab(string tab)
+    public void SetTab(string tab)
     {
         SelectedTab = tab;
+        StateHasChanged();
     }
 
     private void TerrainTypeChanged(int value)
@@ -237,6 +238,6 @@
         var terrainGen = GrubsConfig.TerrainLength + GrubsConfig.TerrainHeight + GrubsConfig.TerrainAmplitude + GrubsConfig.TerrainFrequency + GrubsConfig.TerrainNoiseZoom;
         var terrainOpts = (int)GrubsConfig.WorldTerrainType + (int)GrubsConfig.WorldTerrainTexture;
         var suddenDeath = GrubsConfig.SuddenDeathDelay;
-        return HashCode.Combine(GrubsConfig.GrubCount, GrubsConfig.TurnDuration, crateOdds, terrainGen, terrainOpts, suddenDeath, GrubsConfig.WindEnabled);
+        return HashCode.Combine(SelectedTab, GrubsConfig.GrubCount, GrubsConfig.TurnDuration, crateOdds, terrainGen, terrainOpts, suddenDeath, GrubsConfig.WindEnabled);
     }
 }

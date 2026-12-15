@@ -20,7 +20,6 @@
     
     public void Show( Grub grub )
     {
-        Log.Info( $"Showing turn indicator for {grub}." );
         Grub = grub;
         AddClass( "show" );
         TimeUntilHidden = 3.5f;
@@ -28,7 +27,6 @@
 
     private void Hide()
     {
-        Log.Info( $"Hiding turn indicator." );
         RemoveClass( "show" );
     }
     

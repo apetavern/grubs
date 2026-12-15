@@ -1,90 +1,159 @@
 @import '../common.scss';
 
 @keyframes scroll-left {
-  from { transform: translateX(0px); }
-  to   { transform: translateX(-12px); }
+  0%   { transform: translateX(10%); }
+  100% { transform: translateX(0%); }
 }
 
 @keyframes scroll-right {
-  from { transform: translateX(0px); }
-  to   { transform: translateX(12px); }
+  0%   { transform: translateX(-10%); }
+  100% { transform: translateX(0%); }
 }
 
 WindIndicator {
   position: absolute;
-  bottom: 128px;
+  bottom: 55px;
   left: 50%;
-  margin-left: -130px;
-  width: 260px;
+  margin-left: -195px;
+  width: 390px;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  pointer-events: none;
 
-  .wind-label {
-    font-family: $font-primary;
-    font-size: 22px;
-    color: $camo-light;
+  .wind-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
     background-color: $camo-darker;
-    padding: 4px 16px;
-    letter-spacing: 4px;
+    border: 3px solid $camo-light;
+    border-radius: 6px 6px 0px 0px;
+    padding: 4px 18px;
+    margin-bottom: -3px;
+    box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.7);
+    z-index: 4;
+
+    .wind-icon {
+      font-size: 22px;
+      color: #8ee6ff;
+    }
+
+    .wind-title {
+      font-family: $font-primary;
+      font-size: 22px;
+      font-weight: bold;
+      color: $camo-light;
+      letter-spacing: 3px;
+    }
+
+    .wind-strength {
+      font-family: $font-primary;
+      font-size: 20px;
+      font-weight: bold;
+      padding-left: 4px;
+      color: #8ee6ff;
+
+      &.calm { color: $camo-light; opacity: 0.7; }
+      &.light { color: #7ce4ff; }
+      &.medium { color: #ffd452; }
+      &.strong { color: #ff6b4a; }
+    }
   }
 
-  .wind-bar {
-    width: 240px;
-    height: 28px;
+  .wind-frame {
+    width: 390px;
+    height: 40px;
     background-color: $camo-darker;
-    border-radius: 4px;
+    border: 3px solid $camo-light;
+    border-radius: 8px;
     flex-direction: row;
     align-items: stretch;
-    overflow: hidden;
+    box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.75);
+    z-index: 2;
 
     .wind-half {
-      width: 50%;
+      flex-grow: 1;
+      flex-basis: 0;
+      height: 100%;
+      flex-direction: row;
+      align-items: stretch;
       overflow: hidden;
-      align-items: center;
-      transition: opacity 0.4s ease;
 
       &.left {
         justify-content: flex-end;
+        border-radius: 5px 0px 0px 5px;
       }
 
       &.right {
         justify-content: flex-start;
+        border-radius: 0px 5px 5px 0px;
       }
 
-      &.inactive {
-        opacity: 0.15;
-        animation-name: none;
-      }
+      .wind-fill {
+        height: 100%;
+        overflow: hidden;
+        align-items: center;
+        transition: width 0.45s ease-out;
+        opacity: 0;
 
-      &.active {
-        opacity: 1.0;
-        animation-duration: 0.6s;
-        animation-timing-function: linear;
-        animation-iteration-count: infinite;
-      }
+        &.active {
+          opacity: 1;
+        }
 
-      .arrows {
-        font-family: $font-primary;
-        font-size: 20px;
-        color: $camo-light;
-        white-space: nowrap;
-      }
+        &.left {
+          justify-content: flex-end;
+        }
 
-      &.left .arrows {
-        animation-name: scroll-left;
-      }
+        &.right {
+          justify-content: flex-start;
+        }
 
-      &.right .arrows {
-        animation-name: scroll-right;
+        &.light {
+          background-color: #26a9e0;
+        }
+
+        &.medium {
+          background-color: #e69d22;
+        }
+
+        &.strong {
+          background-color: #e04631;
+        }
+
+        .chevron-track {
+          flex-direction: row;
+          align-items: center;
+          flex-shrink: 0;
+          animation-duration: 0.55s;
+          animation-timing-function: linear;
+          animation-iteration-count: infinite;
+
+          > i {
+            font-size: 32px;
+            width: 28px;
+            color: white;
+            text-shadow: 0px 2px 3px rgba(0, 0, 0, 0.65);
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+          }
+
+          &.left {
+            animation-name: scroll-left;
+          }
+
+          &.right {
+            animation-name: scroll-right;
+          }
+        }
       }
     }
 
     .wind-center {
-      width: 2px;
+      width: 4px;
       background-color: $camo-light;
       flex-shrink: 0;
-      opacity: 0.5;
+      z-index: 5;
     }
   }
 }

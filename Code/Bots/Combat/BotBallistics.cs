@@ -148,10 +148,13 @@ public static class BotBallistics
 		if ( !penetratesWorld )
 		{
 			var tr = scene.Trace.Ray( muzzle, targetPos )
-				.WithAnyTags( "solid", "terrain" )
+				.WithAnyTags( "solid", "terrain", "player" )
+				.WithoutTags( "dead" )
 				.IgnoreGameObjectHierarchy( shooter.GameObject )
 				.Run();
-			if ( tr.Hit && Vector3.DistanceBetween( tr.HitPosition, targetPos ) > 24f )
+
+			// If we hit solid/terrain instead of a player, the shot is blocked by a wall!
+			if ( !tr.Hit || !tr.GameObject.Tags.Has( "player" ) )
 				return default;
 		}
 
@@ -336,6 +339,15 @@ public static class BotBallistics
 		List<Grub> friendlies )
 	{
 		// Exact mirror of ArcTrace.RunTowards in Code/Helpers/ArcSegment.cs
+		// First check muzzle barrel clearance so we never fire straight into an adjacent wall.
+		var barrelCheck = scene.Trace.Ray( muzzle, muzzle + dir * 34f )
+			.Size( 5f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		if ( barrelCheck.Hit )
+			return default;
+
 		var pos = muzzle + dir * 16f;
 		var vel = (charge * 0.5f) * -dir;
 		var gravStep = scene.PhysicsWorld.Gravity * 0.001f;
@@ -466,6 +478,15 @@ public static class BotBallistics
 		bool explodeOnHit,
 		float bounceDamping )
 	{
+		// Reject shots that immediately clip a wall right in front of the muzzle.
+		var barrelCheck = scene.Trace.Ray( muzzle, muzzle + dir * 34f )
+			.Size( 5f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		if ( barrelCheck.Hit )
+			return null;
+
 		var pos = muzzle + dir * 18f;
 		var vel = dir * (charge * speed / MathF.Max( mass, 1f ));
 		var windAccelX = (windForce * 7500f) / MathF.Max( mass, 1f );
@@ -531,13 +552,24 @@ public static class BotBallistics
 		var hasOpenSky = !skyTr.Hit;
 
 		// 1. Bunker Buster: shines when enemy is UNDER terrain / roof!
+		// Drills straight down from the sky and detonates when it reaches ProjectileTarget (the enemy grub itself).
 		if ( name.Contains( "bunker" ) )
 		{
 			if ( hasOpenSky )
 				return default; // Save Bunker Buster for enemies under cover!
 
-			// Target terrain directly above the enemy (CanTargetTerrain = true).
-			var cursor = (skyTr.HitPosition + Vector3.Up * 12f).WithY( PlayPlaneY );
+			// Target the enemy grub's own position (slightly below feet into terrain if box-trace hits the grub,
+			// so TargetingWeapon.CheckValidPlacement accepts it and the missile explodes right on the grub!).
+			var cursor = primaryTarget.WorldPosition.WithY( PlayPlaneY );
+			var checkBox = scene.Trace.Box( shooter.CharacterController.BoundingBox, cursor, cursor )
+				.IgnoreGameObject( shooter.GameObject )
+				.Run();
+			if ( checkBox.Hit && !checkBox.GameObject.Tags.Contains( "terrain" ) )
+			{
+				// Shift slightly down into the terrain right beneath the enemy's feet so CanTargetTerrain passes.
+				cursor = (primaryTarget.WorldPosition - Vector3.Up * 12f).WithY( PlayPlaneY );
+			}
+
 			var sol = BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, Vector3.Zero, targetPos, 45f, 100f, enemies, friendlies );
 			if ( !sol.Valid )
 				return default;
@@ -722,10 +754,11 @@ public static class BotBallistics
 			return default;
 
 		var tr = scene.Trace.Ray( muzzle, targetPos )
-			.WithAnyTags( "solid", "terrain" )
+			.WithAnyTags( "solid", "terrain", "player" )
+			.WithoutTags( "dead" )
 			.IgnoreGameObjectHierarchy( shooter.GameObject )
 			.Run();
-		if ( tr.Hit && Vector3.DistanceBetween( tr.HitPosition, targetPos ) > 32f )
+		if ( !tr.Hit || !tr.GameObject.Tags.Has( "player" ) )
 			return default;
 
 		var facing = delta.x >= 0f ? 1 : -1;
@@ -758,13 +791,19 @@ public static class BotBallistics
 		var kills = false;
 
 		var selfDist = Vector3.DistanceBetween( standPos + Vector3.Up * 24f, impactPos );
+		if ( selfDist < MathF.Max( radius * 0.85f, 65f ) )
+		{
+			// Too close to shooter — don't shoot walls right in front of our face!
+			return default;
+		}
+
 		if ( selfDist < radius )
 		{
 			selfDmg = maxDamage * (1f - selfDist / radius);
 		}
 
 		// Never willingly blow ourselves up severely!
-		if ( selfDmg > 18f )
+		if ( selfDmg > 15f )
 			return default;
 
 		foreach ( var e in enemies )
@@ -774,7 +813,23 @@ public static class BotBallistics
 			var d = Vector3.DistanceBetween( ePos, impactPos );
 			if ( d < radius )
 			{
-				var factor = 1f - d / radius;
+				// Check if solid terrain sits between the explosion and the enemy!
+				var wallTr = scene.Trace.Ray( impactPos, ePos )
+					.WithAnyTags( "solid", "terrain" )
+					.IgnoreGameObjectHierarchy( e.GameObject )
+					.Run();
+
+				var wallPenalty = 1f;
+				if ( wallTr.Hit && Vector3.DistanceBetween( wallTr.HitPosition, ePos ) > 18f )
+				{
+					// Enemy is behind a wall! Unless impact is very close (< 40% radius) to blast through,
+					// treat the enemy as shielded so the bot doesn't shoot uselessly into walls.
+					if ( d > radius * 0.4f )
+						continue;
+					wallPenalty = 0.35f;
+				}
+
+				var factor = (1f - d / radius) * wallPenalty;
 				var dmg = maxDamage * factor;
 				enemyDmg += dmg;
 				if ( dmg >= e.Health.CurrentHealth )

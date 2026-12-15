@@ -76,11 +76,39 @@ GameLanding {
     align-items: flex-start;
     filter: drop-shadow(1px 1px 4px rgba(0, 0, 0, 0.8));
     
-    > label {
-      font-size: 36px;
-      background-color: $camo-darker;
-      color: $camo-light;
-      padding: 6px 12px;
+    .terrain-preview-header {
+      flex-direction: row;
+      align-items: stretch;
+      gap: 8px;
+
+      > label {
+        font-size: 36px;
+        background-color: $camo-darker;
+        color: $camo-light;
+        padding: 6px 14px;
+      }
+
+      .terrain-settings-button {
+        flex-direction: row;
+        align-items: center;
+        gap: 8px;
+        font-size: 28px;
+        background-color: $camo-dark;
+        color: $camo-light;
+        padding: 6px 16px;
+
+        &:hover {
+          background-color: lighten($camo-dark, 8%);
+          sound-in: ui_button_hover;
+          transform: scale(1.02);
+        }
+
+        > i {
+          font-size: 28px;
+          align-items: center;
+          justify-content: center;
+        }
+      }
     }
     
     > TerrainPreview {

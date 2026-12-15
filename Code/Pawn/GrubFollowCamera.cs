@@ -79,13 +79,11 @@ public sealed class GrubFollowCamera : LocalComponent<GrubFollowCamera>
 		if ( TargetQueue.Select( target => target.Object ).Contains( targetObject ) )
 		{
 			var existingTarget = TargetQueue.First( target => target.Object == targetObject );
-			Log.Info( $"Found existing target while queueing: {existingTarget.Object.Name}." );
 			existingTarget.Duration = duration;
 			return;
 		}
 		
 		var cameraTarget = new CameraTarget { Object = targetObject, Duration = duration };
-		Log.Info( $"Target not found, queueing new object: {cameraTarget.Object}." );
 		TargetQueue.Enqueue( cameraTarget );
 	}
 

@@ -91,7 +91,7 @@ public abstract class BaseGameMode : Component
 		var allColors = Enum.GetValues<PlayerColor>().ToList();
 
 		var selectedColor = allColors.First( a => !takenColors.Contains( a ) );
-		Log.Info( $"Assigning player color {selectedColor.ToString()} to player {player.Network.Owner.DisplayName}." );
+		Log.Info( $"Assigning player color {selectedColor.ToString()} to player {player.DisplayName}." );
 		player.PlayerColor = selectedColor;
 	}
 	

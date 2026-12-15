@@ -82,7 +82,6 @@ public class HitScanWeapon : Weapon
 		var muzzle = Equipment.Model.GetAttachment( "muzzle" );
 
 		var pitch = muzzle?.Rotation.Pitch() ?? transform.Rotation.Pitch();
-		Log.Info( pitch );
 		var facing = grub.PlayerController.Facing;
 		if ( facing < 0 )
 		{
