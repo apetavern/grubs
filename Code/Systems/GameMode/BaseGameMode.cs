@@ -8,7 +8,7 @@ public abstract class BaseGameMode : Component
 	public static BaseGameMode Current { get; private set; }
 	public virtual string Name => "Game Mode";
 
-	public virtual int MaxPlayers => 4;
+	public virtual int MaxPlayers => 8;
 	
 	[Sync( SyncFlags.FromHost )] 
 	protected NetList<Player> Players { get; private set; } = new();
@@ -83,14 +83,19 @@ public abstract class BaseGameMode : Component
 			return;
 		
 		OnPlayerLeft( player );
+
+		if ( !GameStarted )
+		{
+			Players.Remove( player );
+		}
 	}
 
 	private void AssignPlayerColor( Player player )
 	{
-		var takenColors = Players.Select( p => p.PlayerColor );
+		var takenColors = Players.Where( p => p.IsValid() ).Select( p => p.PlayerColor ).ToHashSet();
 		var allColors = Enum.GetValues<PlayerColor>().ToList();
 
-		var selectedColor = allColors.First( a => !takenColors.Contains( a ) );
+		var selectedColor = allColors.FirstOrDefault( a => !takenColors.Contains( a ) );
 		Log.Info( $"Assigning player color {selectedColor.ToString()} to player {player.DisplayName}." );
 		player.PlayerColor = selectedColor;
 	}

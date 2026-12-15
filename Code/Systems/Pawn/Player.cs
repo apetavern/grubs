@@ -44,6 +44,12 @@ public sealed class Player : LocalComponent<Player>
 	[Sync( SyncFlags.FromHost )]
 	public string BotName { get; set; }
 
+	[Sync( SyncFlags.FromHost )]
+	public ulong DisconnectedSteamId { get; set; }
+
+	[Sync( SyncFlags.FromHost )]
+	public bool WasHumanPlayer { get; set; }
+
 	public string DisplayName => IsBot
 		? (string.IsNullOrWhiteSpace( BotName ) ? "Bot" : BotName)
 		: (Network.Owner?.DisplayName ?? "Player");
@@ -53,6 +59,12 @@ public sealed class Player : LocalComponent<Player>
 	
 	[Sync]
 	public bool HasFiredThisTurn { get; private set; }
+
+	[Sync]
+	public string CustomAvatarJson { get; set; }
+
+	[Sync]
+	public Color CustomSkinColor { get; set; } = Color.White;
 
 	public bool IsActive => BaseGameMode.Current.IsPlayerActive( this );
 	public bool IsDead => Grubs.Count == 0;
@@ -76,6 +88,29 @@ public sealed class Player : LocalComponent<Player>
 			return;
 
 		Local = this;
+		ApplyLocalCustomization( GrubCustomization.Load() );
+	}
+
+	public void ApplyLocalCustomization( GrubCustomizationData data )
+	{
+		if ( IsProxy || IsBot || data == null )
+			return;
+
+		CustomAvatarJson = data.AvatarJson ?? "";
+		CustomSkinColor = GrubCustomization.ParseSkinColor( data.SkinColorHex );
+	}
+
+	[Rpc.Owner( NetFlags.HostOnly )]
+	public void OnTakenOverByHuman()
+	{
+		if ( IsProxy || IsBot )
+			return;
+
+		Local = this;
+		if ( Inventory.IsValid() )
+			Inventory.Local = Inventory;
+
+		ApplyLocalCustomization( GrubCustomization.Load() );
 	}
 
 	protected override void OnUpdate()

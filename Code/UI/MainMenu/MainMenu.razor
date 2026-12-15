@@ -1,6 +1,7 @@
 @namespace Grubs.UI.MainMenu
 
 @using System
+@using Grubs.UI.Customizer
 @using Sandbox
 @using Sandbox.UI
 
@@ -43,17 +44,25 @@
 					<i>dns</i>
 					<label>SERVERS</label>
 				</button>
+
+				<button class="nav-button" onclick="@OpenCustomizer">
+					<i>checkroom</i>
+					<label>CUSTOMIZE</label>
+				</button>
 			</div>
 
 			<ServerBrowser @ref="_browser" class="@( _browserOpen ? "open" : "" )" OnClose="@CloseBrowser" />
 		</div>
 	</div>
+
+	<GrubCustomizer @ref="_customizer" OnClose="@CloseCustomizer" />
 </root>
 
 @code
 {
 	private bool _browserOpen;
 	private ServerBrowser _browser;
+	private GrubCustomizer _customizer;
 
 	protected override void OnAwake()
 	{
@@ -70,12 +79,27 @@
 		if ( Scene != Game.ActiveScene )
 			return;
 
+		if ( Input.EscapePressed && _customizer != null && _customizer.IsOpen )
+		{
+			_customizer.Close();
+			Input.EscapePressed = false;
+			return;
+		}
+
 		if ( Input.EscapePressed && _browserOpen )
 		{
 			_browserOpen = false;
 			Input.EscapePressed = false;
 		}
 	}
+
+	private void OpenCustomizer()
+	{
+		_browserOpen = false;
+		_customizer?.Open();
+	}
+
+	private void CloseCustomizer() { }
 
 	private void Play()
 	{

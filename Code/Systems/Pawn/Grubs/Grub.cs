@@ -40,6 +40,8 @@ public sealed class Grub : Component, IResolvable
 
 	public Transform EyePosition => WorldTransform.WithPosition( WorldPosition + Vector3.Up * 24f );
 
+	[Sync] public Color SkinColor { get; set; } = Color.White;
+
 	GameObject PoisonEffects;
 
 	protected override void OnStart()
@@ -47,33 +49,31 @@ public sealed class Grub : Component, IResolvable
 		if ( !IsProxy )
 			Name = Game.Random.FromList( GrubsConfig.PresetGrubNames );
 
-		if ( Networking.IsHost && !(Owner.IsValid() && Owner.IsBot) )
+		if ( Animator.IsValid() && Animator.GrubRenderer.IsValid() )
+			Animator.GrubRenderer.Tint = SkinColor;
+
+		if ( Networking.IsHost )
 		{
-			var avatarData = Network.Owner.GetUserData( "avatar" );
-			DressGrub( avatarData );
+			var isBot = Owner.IsValid() && Owner.IsBot;
+			var avatarData = Owner.IsValid() && !string.IsNullOrWhiteSpace( Owner.CustomAvatarJson )
+				? Owner.CustomAvatarJson
+				: (isBot ? "" : Network.Owner.GetUserData( "avatar" ));
+			var skinColor = Owner.IsValid() ? Owner.CustomSkinColor : Color.White;
+			DressGrub( avatarData, skinColor, isBot );
 		}
 	}
 
 	[Rpc.Owner( NetFlags.HostOnly )]
-	private void DressGrub( string avatarData )
+	private void DressGrub( string avatarData, Color skinColor, bool isBot )
 	{
+		SkinColor = skinColor;
+
 		var clothingContainer = ClothingContainer.CreateFromJson( avatarData );
+		if ( !isBot )
+			clothingContainer.RemoveUnownedItems( Network.Owner );
+		GrubCustomization.FilterContainer( clothingContainer );
 
-		var ValidClothing = new List<Clothing.ClothingCategory>()
-		{ Clothing.ClothingCategory.Hat,
-		Clothing.ClothingCategory.Facial,
-		Clothing.ClothingCategory.Hair,
-		Clothing.ClothingCategory.HatCap,
-		Clothing.ClothingCategory.FacialHairBeard,
-		Clothing.ClothingCategory.Eyes,
-		Clothing.ClothingCategory.Eyewear,
-		Clothing.ClothingCategory.GlassesEye,
-		Clothing.ClothingCategory.GlassesSun,
-		Clothing.ClothingCategory.Headwear };
-
-		clothingContainer.Clothing.RemoveAll( entry => (entry.Clothing != null && !ValidClothing.Contains( entry.Clothing.Category )) );
-
-		_ = GrubsClothingExtensions.ApplyAsync( clothingContainer, Animator.GrubRenderer, token, ValidClothing );
+		_ = GrubsClothingExtensions.ApplyAsync( clothingContainer, Animator.GrubRenderer, token, GrubCustomization.ValidCategories, skinColor );
 
 		Network.Refresh();
 	}
@@ -148,6 +148,9 @@ public sealed class Grub : Component, IResolvable
 		}
 		else
 		{
+			if ( Animator.IsValid() && Animator.GrubRenderer.IsValid() )
+				Animator.GrubRenderer.Tint = SkinColor;
+
 			if ( PoisonEffects.IsValid() )
 			{
 				PoisonEffects.Enabled = false;

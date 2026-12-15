@@ -9,4 +9,47 @@ PlayerList {
         flex-direction: column;
         gap: 20px;
     }
+
+    &.compact {
+        bottom: 36px;
+        left: 48px;
+        gap: 12px;
+
+        .players {
+            gap: 8px;
+        }
+
+        PlayerListEntry {
+            .avatar-container {
+                width: 48px;
+                height: 48px;
+                padding: 5px;
+
+                .bot-avatar {
+                    width: 38px;
+                    height: 38px;
+
+                    > i {
+                        font-size: 26px;
+                    }
+                }
+
+                .health-percentage {
+                    font-size: 16px;
+                    text-stroke-width: 5px;
+                    bottom: -8px;
+                }
+            }
+
+            .name-bar {
+                width: 164px;
+                height: 30px;
+                font-size: 19px;
+
+                > label {
+                    margin: 0 12px;
+                }
+            }
+        }
+    }
 }

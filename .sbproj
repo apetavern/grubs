@@ -19,7 +19,7 @@
     "MapList": [
       "apetavern.gr_beach"
     ],
-    "MaxPlayers": 4,
+    "MaxPlayers": 8,
     "MinPlayers": 0,
     "GameNetworkType": "Multiplayer",
     "MapSelect": "Hidden",

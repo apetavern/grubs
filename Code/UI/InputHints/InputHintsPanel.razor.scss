@@ -4,10 +4,10 @@ InputHintsPanel {
     position: absolute;
     flex-direction: column;
     align-items: flex-start;
-    top: 38px;
+    top: 24px;
     left: 42px;
-    gap: 12px;
-    padding: 16px;
+    gap: 6px;
+    padding: 10px;
     transition: all 0.15s ease-out;
     transform: translateX(0) rotate(0.5deg);
     
@@ -16,7 +16,7 @@ InputHintsPanel {
     }
     
     inputglyph {
-        width: 42px;
-        height: 42px;
+        width: 34px;
+        height: 34px;
     }
 }

@@ -10,6 +10,21 @@ PlayerListEntry {
         padding: 10px;
         z-index: 6;
         justify-content: center;
+        align-items: center;
+
+        .bot-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 4px;
+            align-items: center;
+            justify-content: center;
+
+            > i {
+                font-size: 36px;
+                align-items: center;
+                justify-content: center;
+            }
+        }
         
         .health-percentage {
             position: absolute;

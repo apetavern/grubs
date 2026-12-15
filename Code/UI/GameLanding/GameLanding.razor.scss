@@ -60,9 +60,12 @@ GameLanding {
   .player-cards {
     position: absolute;
     margin-left: 64px;
-    gap: 14px;
+    gap: 12px;
     flex-direction: column;
     top: 232px;
+    bottom: 248px;
+    overflow-y: scroll;
+    padding-right: 6px;
     filter: drop-shadow(1px 1px 4px rgba(0, 0, 0, 0.8));
   }
 
@@ -107,6 +110,36 @@ GameLanding {
           font-size: 28px;
           align-items: center;
           justify-content: center;
+        }
+      }
+
+      .terrain-size-tip {
+        flex-direction: row;
+        align-items: center;
+        gap: 10px;
+        padding: 4px 12px;
+        background-color: rgba(120, 74, 18, 0.95);
+        border: 2px solid #ffd452;
+        color: #fff4cc;
+        font-size: 20px;
+
+        > i {
+          font-size: 22px;
+          color: #ffd452;
+        }
+
+        .quick-resize-btn {
+          padding: 3px 12px;
+          background-color: #ffd452;
+          color: #2b2108;
+          font-size: 18px;
+          font-weight: bold;
+          border-radius: 3px;
+
+          &:hover {
+            sound-in: ui_button_hover;
+            transform: scale(1.04);
+          }
         }
       }
     }

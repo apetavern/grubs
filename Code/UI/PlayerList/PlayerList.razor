@@ -5,7 +5,7 @@
 
 @inherits Panel
 
-<root>
+<root class="@(Players.Count > 4 ? "compact" : "")">
     <Chatbox />
     <div class="players">
         @foreach (var player in Players)

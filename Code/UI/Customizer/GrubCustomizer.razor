@@ -1,0 +1,494 @@
+@namespace Grubs.UI.Customizer
+
+@using System
+@using System.Threading
+@using Grubs.Extensions
+@using Grubs.Systems.Pawn
+@using Sandbox
+@using Sandbox.UI
+
+@inherits Panel
+
+@attribute [StyleSheet]
+
+<root class="@(IsOpen ? "open" : "closed")">
+	@if ( IsOpen )
+	{
+		<div @ref="_stageDiv" class="stage-viewport" onmousedown="@OnStageMouseDown" onmouseup="@OnStageMouseUp">
+			<div class="stage-hint">
+				<i>360</i>
+				<label>Drag to rotate</label>
+			</div>
+		</div>
+
+		<div class="top-title">
+			<i>checkroom</i>
+			<label>CUSTOMIZE GRUB</label>
+		</div>
+
+		<div class="wardrobe-panel">
+			<div class="section">
+				<div class="section-header">
+					<label>SKIN COLOR</label>
+				</div>
+				<div class="skin-grid">
+					@foreach ( var preset in GrubCustomization.SkinPresets )
+					{
+						var hex = preset.Hex;
+						var selected = IsSkinSelected( preset );
+						<button class="skin-swatch @(selected ? "selected" : "")"
+								style="background-color: @hex"
+								onclick="@(() => SelectSkinColor( preset ))">
+							@if ( selected )
+							{
+								<i>check</i>
+							}
+						</button>
+					}
+				</div>
+			</div>
+
+			<div class="section cosmetics-section">
+				<div class="section-header">
+					<label>COSMETICS</label>
+					<label class="count-label">@FilteredItems.Count items</label>
+				</div>
+
+				<div class="category-tabs">
+					<button class="cat-tab @(_activeTab == "all" ? "active" : "")" onclick="@(() => SetTab( "all" ))">All</button>
+					<button class="cat-tab @(_activeTab == "owned" ? "active" : "")" onclick="@(() => SetTab( "owned" ))">Inventory (@OwnedCount)</button>
+					<button class="cat-tab @(_activeTab == "hats" ? "active" : "")" onclick="@(() => SetTab( "hats" ))">Hats</button>
+					<button class="cat-tab @(_activeTab == "hair" ? "active" : "")" onclick="@(() => SetTab( "hair" ))">Hair</button>
+					<button class="cat-tab @(_activeTab == "face" ? "active" : "")" onclick="@(() => SetTab( "face" ))">Face</button>
+					<button class="cat-tab @(_activeTab == "eyewear" ? "active" : "")" onclick="@(() => SetTab( "eyewear" ))">Eyewear</button>
+				</div>
+
+				@if ( ActiveTintItem != null )
+				{
+					<div class="tint-bar">
+						<label class="tint-label">TINT: @ActiveTintItem.Title</label>
+						<div class="tint-swatches">
+							@foreach ( var stop in TintStops )
+							{
+								var c = ActiveTintItem.TintSelection.Evaluate( stop );
+								var isSel = MathF.Abs( CurrentItemTint - stop ) < 0.06f;
+								<button class="tint-swatch @(isSel ? "selected" : "")"
+										style="background-color: @c.Hex"
+										onclick="@(() => SetItemTint( stop ))" />
+							}
+						</div>
+					</div>
+				}
+
+				<div class="cosmetics-grid">
+					@if ( FilteredItems.Count == 0 )
+					{
+						<div class="empty-msg">
+							@(_activeTab == "owned" ? "No bought Steam Inventory head cosmetics found." : "No cosmetics available in this category.")
+						</div>
+					}
+					else
+					{
+						@foreach ( var item in FilteredItems )
+						{
+							var equipped = _container != null && _container.Has( item );
+							var isBought = GrubCustomization.IsOwnedBoughtItem( item );
+							var iconUrl = GrubCustomization.GetIconPath( item );
+
+							<button class="cosmetic-card @(equipped ? "equipped" : "") @(isBought ? "bought" : "")"
+									onclick="@(() => ToggleClothing( item ))">
+								<div class="thumb" style="background-image: url( @iconUrl )">
+									@if ( isBought )
+									{
+										<div class="bought-badge"><i>star</i></div>
+									}
+									@if ( equipped )
+									{
+										<div class="equipped-badge"><i>check</i></div>
+									}
+								</div>
+								<label class="item-title">@item.Title</label>
+							</button>
+						}
+					}
+				</div>
+			</div>
+
+			<div class="footer-actions">
+				<button class="action-btn secondary" onclick="@ResetToSteamAvatar">
+					<i>refresh</i>
+					<label>Steam Avatar</label>
+				</button>
+				<button class="action-btn secondary" onclick="@ClearCosmetics">
+					<i>delete_sweep</i>
+					<label>Clear</label>
+				</button>
+				<button class="action-btn secondary" onclick="@Cancel">
+					<label>Cancel</label>
+				</button>
+				<button class="action-btn primary" onclick="@SaveAndClose">
+					<i>save</i>
+					<label>Save</label>
+				</button>
+			</div>
+		</div>
+	}
+</root>
+
+@code
+{
+	public Action OnClose { get; set; }
+
+	public bool IsOpen { get; private set; }
+
+	private Panel _stageDiv;
+	private ScenePanel _scenePanel;
+	private Scene _stageScene;
+	private CameraComponent _stageCamera;
+	private GameObject _grubObject;
+	private SkinnedModelRenderer _grubRenderer;
+
+	private static readonly float[] TintStops = [0f, 0.11f, 0.22f, 0.33f, 0.44f, 0.56f, 0.67f, 0.78f, 0.89f, 1f];
+
+	private ClothingContainer _container;
+	private Color _skinColor = Color.White;
+	private List<Clothing> _allItems = new();
+	private Clothing _focusedTintItem;
+	private string _activeTab = "all";
+	private int _changeCounter;
+
+	private Clothing ActiveTintItem
+	{
+		get
+		{
+			if ( _container == null )
+				return null;
+
+			if ( _focusedTintItem != null && _focusedTintItem.AllowTintSelect && _container.Has( _focusedTintItem ) )
+				return _focusedTintItem;
+
+			var entry = _container.Clothing.FirstOrDefault( e => e?.Clothing != null && e.Clothing.AllowTintSelect );
+			return entry?.Clothing;
+		}
+	}
+
+	private float CurrentItemTint
+	{
+		get
+		{
+			var item = ActiveTintItem;
+			if ( item == null || _container == null )
+				return 0.5f;
+			var entry = _container.FindEntry( item );
+			return entry?.Tint ?? item.TintDefault;
+		}
+	}
+
+	private bool _isDragging;
+	private float _lastMouseX;
+	private float _grubBaseYaw;
+	private float _grubYaw = 20f;
+	private CancellationTokenSource _applyCts;
+
+	private int OwnedCount => _allItems.Count( GrubCustomization.IsOwnedBoughtItem );
+
+	private List<Clothing> FilteredItems
+	{
+		get
+		{
+			if ( _activeTab == "all" )
+				return _allItems;
+			if ( _activeTab == "owned" )
+				return _allItems.Where( GrubCustomization.IsOwnedBoughtItem ).ToList();
+
+			return _allItems.Where( c => GrubCustomization.GetCategoryGroup( c.Category ) == _activeTab ).ToList();
+		}
+	}
+
+	public void Open()
+	{
+		var data = GrubCustomization.Load();
+		_skinColor = GrubCustomization.ParseSkinColor( data.SkinColorHex );
+		_container = string.IsNullOrWhiteSpace( data.AvatarJson )
+			? GrubCustomization.CreateDefaultFromLocalUser()
+			: ClothingContainer.CreateFromJson( data.AvatarJson );
+		GrubCustomization.FilterContainer( _container );
+
+		_allItems = GrubCustomization.GetAvailableClothing();
+		_activeTab = "all";
+		_grubYaw = 20f;
+		_isDragging = false;
+		IsOpen = true;
+		_changeCounter++;
+
+		EnsureStageScene();
+		ApplyPreview();
+		StateHasChanged();
+	}
+
+	public void Close()
+	{
+		IsOpen = false;
+		_isDragging = false;
+		DestroyStageScene();
+		StateHasChanged();
+		OnClose?.Invoke();
+	}
+
+	private void Cancel() => Close();
+
+	private void SaveAndClose()
+	{
+		var data = new GrubCustomizationData
+		{
+			AvatarJson = _container?.Serialize() ?? "",
+			SkinColorHex = _skinColor.Hex
+		};
+		GrubCustomization.Save( data );
+		Close();
+	}
+
+	private void ResetToSteamAvatar()
+	{
+		_container = GrubCustomization.CreateDefaultFromLocalUser();
+		_skinColor = Color.White;
+		_changeCounter++;
+		ApplyPreview();
+	}
+
+	private void ClearCosmetics()
+	{
+		_container = new ClothingContainer();
+		_changeCounter++;
+		ApplyPreview();
+	}
+
+	private void SetTab( string tab )
+	{
+		_activeTab = tab;
+		_changeCounter++;
+	}
+
+	private void SelectSkinColor( Color color )
+	{
+		_skinColor = color;
+		_changeCounter++;
+		if ( _grubRenderer.IsValid() )
+			_grubRenderer.Tint = _skinColor;
+	}
+
+	private bool IsSkinSelected( Color preset )
+	{
+		return string.Equals( preset.Hex, _skinColor.Hex, StringComparison.OrdinalIgnoreCase );
+	}
+
+	private void ToggleClothing( Clothing item )
+	{
+		if ( _container == null || item == null )
+			return;
+
+		_container.Toggle( item );
+		if ( item.AllowTintSelect && _container.Has( item ) )
+			_focusedTintItem = item;
+		else if ( _focusedTintItem == item )
+			_focusedTintItem = null;
+
+		_changeCounter++;
+		ApplyPreview();
+	}
+
+	private void SetItemTint( float tint )
+	{
+		var item = ActiveTintItem;
+		if ( item == null || _container == null )
+			return;
+
+		var entry = _container.FindEntry( item );
+		if ( entry != null )
+		{
+			entry.Tint = tint.Clamp( 0f, 1f );
+			_changeCounter++;
+			ApplyPreview();
+		}
+	}
+
+	private void OnStageMouseDown( MousePanelEvent e )
+	{
+		_isDragging = true;
+		_lastMouseX = Mouse.Position.x;
+	}
+
+	private void OnStageMouseUp( MousePanelEvent e )
+	{
+		_isDragging = false;
+	}
+
+	private void EnsureStageScene()
+	{
+		if ( _stageScene != null && _stageScene.IsValid() )
+			return;
+
+		_stageScene = new Scene();
+		_stageScene.LoadFromFile( "scenes/main_menu.scene" );
+
+		using ( _stageScene.Push() )
+		{
+			_stageCamera = _stageScene.Camera;
+			if ( !_stageCamera.IsValid() )
+			{
+				var camGo = _stageScene.CreateObject();
+				camGo.Name = "Customizer Camera";
+				camGo.WorldPosition = new Vector3( -85f, -105f, 25f );
+				_stageCamera = camGo.Components.Create<CameraComponent>();
+				_stageCamera.IsMainCamera = true;
+			}
+
+			_stageCamera.FieldOfView = 45f;
+			_stageCamera.ZNear = 4f;
+
+			// Focus DepthOfField right on the grub so the gr_menu map behind it has a nice soft blur.
+			if ( _stageCamera.Components.TryGet<DepthOfField>( out var dof ) )
+			{
+				dof.FocalDistance = 78f;
+				dof.FocusRange = 80f;
+				dof.BlurSize = 18f;
+			}
+
+			var camPos = _stageCamera.WorldPosition;
+			var camFwd = _stageCamera.WorldRotation.Forward;
+			var camRight = _stageCamera.WorldRotation.Right;
+			var camUp = _stageCamera.WorldRotation.Up;
+
+			// Position the single grub cleanly in the left-center foreground facing the camera.
+			var grubPos = camPos + camFwd * 78f - camRight * 10f - camUp * 19f;
+			_grubBaseYaw = Rotation.LookAt( (-camFwd).WithZ( 0f ).Normal ).Angles().yaw;
+
+			_grubObject = _stageScene.CreateObject();
+			_grubObject.Name = "Preview Grub";
+			_grubObject.WorldPosition = grubPos;
+			_grubObject.WorldRotation = Rotation.FromYaw( _grubBaseYaw + _grubYaw );
+			_grubRenderer = _grubObject.Components.Create<SkinnedModelRenderer>();
+			_grubRenderer.Model = Model.Load( "models/citizenworm.vmdl" );
+			_grubRenderer.Tint = _skinColor;
+
+			// Soft fill light right in front of the grub so dark hats and faces stay crisp.
+			var fillGo = _stageScene.CreateObject();
+			fillGo.Name = "Grub Fill Light";
+			fillGo.WorldPosition = grubPos - camFwd * 36f + Vector3.Up * 32f - camRight * 18f;
+			var fill = fillGo.Components.Create<PointLight>();
+			fill.LightColor = new Color( 1.0f, 0.96f, 0.90f ) * 0.55f;
+			fill.Radius = 180f;
+		}
+	}
+
+	private void ApplyPreview()
+	{
+		if ( !_grubRenderer.IsValid() || _container == null || _stageScene == null )
+			return;
+
+		_applyCts?.Cancel();
+		_applyCts = new CancellationTokenSource();
+		var token = _applyCts.Token;
+
+		_ = ApplyPreviewAsync( token );
+	}
+
+	private async Task ApplyPreviewAsync( CancellationToken token )
+	{
+		if ( !_grubRenderer.IsValid() || _container == null || _stageScene == null )
+			return;
+
+		using ( _stageScene.Push() )
+		{
+			await GrubsClothingExtensions.ApplyAsync( _container, _grubRenderer, token, GrubCustomization.ValidCategories, _skinColor );
+		}
+
+		if ( !token.IsCancellationRequested )
+		{
+			_changeCounter++;
+			StateHasChanged();
+		}
+	}
+
+	private void DestroyStageScene()
+	{
+		_applyCts?.Cancel();
+		_applyCts = null;
+
+		if ( _scenePanel != null )
+		{
+			_scenePanel.RenderScene = null;
+			_scenePanel.Delete( true );
+			_scenePanel = null;
+		}
+
+		_stageScene?.Destroy();
+		_stageScene = null;
+		_stageCamera = null;
+		_grubObject = null;
+		_grubRenderer = null;
+	}
+
+	public override void Tick()
+	{
+		base.Tick();
+
+		if ( !IsOpen || _stageScene == null || !_stageCamera.IsValid() )
+			return;
+
+		if ( _stageDiv != null && _scenePanel == null )
+		{
+			_scenePanel = new ScenePanel
+			{
+				RenderScene = _stageScene
+			};
+			_scenePanel.Style.Position = PositionMode.Absolute;
+			_scenePanel.Style.Top = 0;
+			_scenePanel.Style.Left = 0;
+			_scenePanel.Style.Right = 0;
+			_scenePanel.Style.Bottom = 0;
+			_scenePanel.Style.PointerEvents = PointerEvents.None;
+			_stageDiv.AddChild( _scenePanel );
+		}
+
+		if ( _isDragging )
+		{
+			if ( !Input.Down( "attack1" ) && !Input.Down( "fire" ) )
+			{
+				_isDragging = false;
+			}
+			else
+			{
+				var mouseX = Mouse.Position.x;
+				var deltaX = mouseX - _lastMouseX;
+				_lastMouseX = mouseX;
+				_grubYaw += deltaX * 0.65f;
+			}
+		}
+
+		if ( _grubObject.IsValid() )
+		{
+			_grubObject.WorldRotation = Rotation.FromYaw( _grubBaseYaw + _grubYaw );
+		}
+
+		if ( _grubRenderer.IsValid() )
+		{
+			_grubRenderer.Set( "grounded", true );
+			_grubRenderer.Set( "velocity", 0f );
+			_grubRenderer.Set( "holdpose", 0 );
+		}
+
+		_stageScene.GameTick( Time.Delta );
+	}
+
+	public override void OnDeleted()
+	{
+		DestroyStageScene();
+		base.OnDeleted();
+	}
+
+	protected override int BuildHash()
+	{
+		return HashCode.Combine( IsOpen, _activeTab, _skinColor, _changeCounter, _allItems.Count );
+	}
+}

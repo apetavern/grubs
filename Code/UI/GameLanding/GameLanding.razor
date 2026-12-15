@@ -4,7 +4,9 @@
 @using Grubs.Systems.GameMode
 @using Grubs.Systems.Network
 @using Grubs.Systems.Pawn
+@using Grubs.Terrain
 @using Grubs.UI.Components
+@using Grubs.UI.Customizer
 @inherits PanelComponent
 
 @if (!BaseGameMode.Current.IsValid())
@@ -18,6 +20,7 @@
     {
         <SceneBackground @ref="SceneBackground" />
         <GameRules @ref=GameRulesPanel EnableCloseButton=@true class="hide" />
+        <GrubCustomizer @ref=CustomizerPanel />
         <div @ref="MenuBody" class="body">
             <div class="game-info">
                 <label class="lobby">Lobby</label>
@@ -38,6 +41,14 @@
                             <i>tune</i>
                             Change Settings
                         </button>
+                    }
+                    @if (ShouldSuggestLargerTerrain)
+                    {
+                        <div class="terrain-size-tip">
+                            <i>info</i>
+                            <label>More than 4 players — a larger terrain is recommended!</label>
+                            <button class="quick-resize-btn" onclick=@UseLargerTerrain>Make Larger</button>
+                        </div>
                     }
                 </div>
                 <TerrainPreview RenderCamera=@PreviewCamera />
@@ -76,10 +87,29 @@
     public Panel MenuBody { get; set; }
 
     private GameRules GameRulesPanel { get; set; }
+    private GrubCustomizer CustomizerPanel { get; set; }
 
 	[Property] public CameraComponent PreviewCamera { get; set; }
 
     private bool IsHidden => BaseGameMode.Current?.GameStarted ?? false;
+
+    private bool ShouldSuggestLargerTerrain =>
+        IsHost()
+        && Player.All.Count() > 4
+        && (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture || GrubsConfig.TerrainLength < 3072);
+
+    private void UseLargerTerrain()
+    {
+        if (!IsHost())
+            return;
+
+        if (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture)
+            GrubsConfig.WorldTerrainType = GrubsConfig.TerrainType.Generated;
+
+        GrubsConfig.TerrainLength = Math.Max(GrubsConfig.TerrainLength, 3072);
+        GrubsConfig.TerrainHeight = Math.Max(GrubsConfig.TerrainHeight, 1280);
+        GrubsTerrain.Instance?.Init();
+    }
 
     public bool IsHost()
     {
@@ -123,6 +153,11 @@
         GameRulesPanel?.SetClass("hide", false);
     }
 
+    public void OpenCustomizer()
+    {
+        CustomizerPanel?.Open();
+    }
+
     private void Start()
     {
         if (IsHost() && CanStart())
@@ -153,6 +188,6 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(IsHidden, Connection.All?.Count, Player.All.Count());
+        return HashCode.Combine(IsHidden, Connection.All?.Count, Player.All.Count(), GrubsConfig.TerrainLength, GrubsConfig.WorldTerrainType);
     }
 }

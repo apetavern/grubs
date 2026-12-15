@@ -2,6 +2,7 @@
 using Grubs.Drops;
 using Grubs.Helpers;
 using Grubs.Pawn;
+using Grubs.Systems.Network;
 using Grubs.Systems.Pawn;
 using Grubs.Systems.Pawn.Grubs;
 using Grubs.Systems.Wind;
@@ -489,8 +490,13 @@ public sealed class FreeForAll : BaseGameMode
 		DamageQueue.Clear();
 		ActiveDamagedGrub = null;
 
-		foreach ( var player in Player.All )
+		foreach ( var player in Player.All.ToList() )
 		{
+			if ( player.IsBot && player.WasHumanPlayer )
+			{
+				GrubsNetworkManager.Instance?.RemoveBot( player );
+				continue;
+			}
 			player.Cleanup();
 		}
 		

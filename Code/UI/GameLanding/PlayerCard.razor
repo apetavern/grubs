@@ -43,6 +43,15 @@
                 </button>
             </div>
         }
+        else if (IsLocalPlayer)
+        {
+            <div class="sub-row">
+                <button class="customize-btn bg-@Color-dark text-@Color-light" onclick=@OpenCustomizer>
+                    <i>checkroom</i>
+                    <label>Customize Grubs</label>
+                </button>
+            </div>
+        }
     </div>
 </root>
 
@@ -52,6 +61,12 @@
     private Connection Connection => Player.Network.Owner;
     private string Color => Player?.PlayerColor.ToString();
     private bool IsHost => Connection.Local == Connection.Host;
+    private bool IsLocalPlayer => Player.IsValid() && !Player.IsBot && Player == Player.Local;
+
+    private void OpenCustomizer()
+    {
+        GameLanding.Instance?.OpenCustomizer();
+    }
 
     private void CycleDifficulty()
     {
