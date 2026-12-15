@@ -1,0 +1,95 @@
+@namespace Grubs.UI.MainMenu
+
+@using System
+@using Sandbox
+@using Sandbox.UI
+
+@inherits PanelComponent
+
+@if ( Scene != Game.ActiveScene )
+{
+	return;
+}
+
+<root>
+	<div class="shade"></div>
+
+	<div class="layout">
+		<div class="top-bar">
+			<div class="brand">
+				<img class="logo" src="textures/ui/grubs_logo.png" />
+				<label class="subtitle">ARTILLERY COMBAT</label>
+			</div>
+
+			<div class="discord-badge">
+				<div class="discord-icon">
+					<img src="textures/ui/discord-mark-white.png" />
+				</div>
+				<div class="discord-text">
+					<label class="discord-link">discord.gg/apetavern</label>
+					<label class="discord-sub">Feedback &amp; bug reports</label>
+				</div>
+			</div>
+		</div>
+
+		<div class="main">
+			<div class="nav">
+				<button class="nav-button primary" onclick="@Play">
+					<i>play_arrow</i>
+					<label>PLAY</label>
+				</button>
+
+				<button class="nav-button @( _browserOpen ? "active" : "" )" onclick="@ToggleBrowser">
+					<i>dns</i>
+					<label>SERVERS</label>
+				</button>
+			</div>
+
+			<ServerBrowser @ref="_browser" class="@( _browserOpen ? "open" : "" )" OnClose="@CloseBrowser" />
+		</div>
+	</div>
+</root>
+
+@code
+{
+	private bool _browserOpen;
+	private ServerBrowser _browser;
+
+	protected override void OnAwake()
+	{
+		// beach.scene loads main_menu.scene inside a ScenePanel for its background;
+		// destroy the menu UI object there so its ScreenPanel doesn't eat mouse input in-game.
+		if ( Scene != Game.ActiveScene )
+		{
+			GameObject.Destroy();
+		}
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( Scene != Game.ActiveScene )
+			return;
+
+		if ( Input.EscapePressed && _browserOpen )
+		{
+			_browserOpen = false;
+			Input.EscapePressed = false;
+		}
+	}
+
+	private void Play()
+	{
+		Scene.LoadFromFile( "scenes/beach.scene" );
+	}
+
+	private void ToggleBrowser()
+	{
+		_browserOpen = !_browserOpen;
+		if ( _browserOpen )
+			_browser?.Refresh();
+	}
+
+	private void CloseBrowser() => _browserOpen = false;
+
+	protected override int BuildHash() => HashCode.Combine( _browserOpen, Scene == Game.ActiveScene );
+}

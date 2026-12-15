@@ -7,7 +7,7 @@
 	"TextureAmbientOcclusion"		"materials/default/default_ao.tga"
 	"g_flModelTintAmount"		"1.000000"
 	"g_vColorTint"		"[1.000000 1.000000 1.000000 0.000000]"
-	"TextureColor"		"models/weapons/petrolbomb/materials/rag_color.psd"
+	"TextureColor"		"models/weapons/petrolbomb/materials/rag_color.png"
 	"g_flFadeExponent"		"1.000000"
 	"g_bFogEnabled"		"1"
 	"g_flDirectionalLightmapMinZ"		"0.050000"

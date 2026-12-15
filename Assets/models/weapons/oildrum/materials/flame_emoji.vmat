@@ -8,7 +8,7 @@
 	"TextureAmbientOcclusion"		"materials/default/default_ao.tga"
 	"g_flModelTintAmount"		"1.000000"
 	"g_vColorTint"		"[1.000000 1.000000 1.000000 0.000000]"
-	"TextureColor"		"models/weapons/oildrum/materials/flame_emoji.psd"
+	"TextureColor"		"models/weapons/oildrum/materials/flame_emoji.png"
 	"g_flFadeExponent"		"1.000000"
 	"g_bFogEnabled"		"1"
 	"g_flDirectionalLightmapMinZ"		"0.050000"
@@ -23,5 +23,5 @@
 	"g_vTexCoordScrollSpeed"		"[0.000 0.000]"
 	"g_flAlphaTestReference"		"0.500000"
 	"g_flAntiAliasedEdgeStrength"		"1.000000"
-	"TextureTranslucency"		"models/weapons/oildrum/materials/flame_emoji_trans.psd"
+	"TextureTranslucency"		"models/weapons/oildrum/materials/flame_emoji_trans.png"
 }

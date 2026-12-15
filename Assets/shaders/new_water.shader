@@ -87,13 +87,11 @@ PS
 
 	#include "vr_lighting.fxc"
 
-	#define BLEND_MODE_ALREADY_SET
     RenderState( BlendEnable, true );
     RenderState( BlendOp, ADD );
     RenderState( SrcBlend, SRC_ALPHA );
     RenderState( DstBlend, INV_SRC_ALPHA );
 
-	#define DEPTH_STATE_ALREADY_SET
 	RenderState( DepthWriteEnable, false );
 
 	float2 g_flLightbias < Default2( 0.5, 0.5 ); Range2( 0, 0, 1, 1 ); UiGroup( "Water,0/,0/0" ); >;
@@ -120,14 +118,6 @@ PS
 	float3 Polarize ( float3 color, int step ) 
 	{
 		return round( color * step ) / step;
-	}
-
-	float3 SrgbGammaToLinear( float3 color )
-	{
-		float3 low  = color / 12.92;
-		float3 high = pow( ( color + 0.055 ) / 1.055, 2.4 );
-		float3 mask = step( 0.04045, color );
-		return lerp( low, high, mask );
 	}
 
 	float3 CalculateWorldSpacePosition( float3 vCameraToPositionRayWs, float2 vPositionSs )

@@ -4,6 +4,11 @@
 @using Grubs.UI.Components
 @inherits PanelComponent
 
+@if (!ShouldShow)
+{
+    return;
+}
+
 <root class=@Show()>
     @if (Winner is not null)
     {

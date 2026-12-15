@@ -53,7 +53,10 @@
 
     protected override void OnStart()
     {
-        WorldRotation = Scene.Camera.WorldRotation;
+        if ( Scene.Camera.IsValid() )
+        {
+            WorldRotation = Scene.Camera.WorldRotation * Rotation.FromYaw( 180f );
+        }
     }
 
     protected override void OnUpdate()
@@ -66,8 +69,20 @@
         {
             WorldPosition = WorldPosition.WithY( 505f );
         }
+        if ( Scene.Camera.IsValid() )
+        {
+            WorldRotation = Scene.Camera.WorldRotation * Rotation.FromYaw( 180f );
+        }
         Scale = Scale.LerpTo(GrubFollowCamera.Local.Distance / 600, Time.Delta * 4f).Clamp( 1f, 4f );
         WorldScale = Scale;
+    }
+
+    protected override void OnPreRender()
+    {
+        if ( Scene.Camera.IsValid() )
+        {
+            WorldRotation = Scene.Camera.WorldRotation * Rotation.FromYaw( 180f );
+        }
     }
 
     protected override int BuildHash()

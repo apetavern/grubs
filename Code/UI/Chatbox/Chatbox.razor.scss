@@ -7,6 +7,7 @@ Chatbox {
     font-size: 16px;
     transition: all 0.1s ease, border 0s ease;
     min-height: 230px;
+    pointer-events: none;
 
     textentry {
         transition: opacity 0.1s ease;
@@ -46,6 +47,7 @@ Chatbox {
 
     &.open {
         border-radius: 4 4 0 0;
+        pointer-events: all;
 
         textentry {
             opacity: 0.9;

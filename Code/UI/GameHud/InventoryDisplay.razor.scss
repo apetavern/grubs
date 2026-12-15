@@ -8,10 +8,12 @@ InventoryDisplay {
   flex-direction: column;
   transition: opacity 0.1s;
   opacity: 0;
-  pointer-events: all;
+  pointer-events: none;
   
   &.show {
     opacity: 1;
+    pointer-events: all;
+    cursor: none;
   }
   
   .title {
@@ -80,7 +82,6 @@ InventoryDisplay {
         height: 80px;
         background-color: $camo-darker;
         transition: opacity 0.25s;
-        pointer-events: all;
         
         &.disabled {
           opacity: 0.55;

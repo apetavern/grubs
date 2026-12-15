@@ -6,8 +6,8 @@
   "Ident": "grubs",
   "Schema": 1,
   "IncludeSourceFiles": false,
-  "Resources": "*.vmdl_c.png\n*.vmdl.png\n*.sdflayer\nfonts/*\ntextures/*\nmaterials/reticle/*\nweapons/*.png",
-  "PublishUsedAssetsOnly": false,
+  "Resources": "*.vmdl_c.png\n*.vmdl.png\n*.sdflayer\nfonts/*\ntextures/ui/*\ntextures/texturelevels/*\ntextures/texturestamps/*\nmaterials/reticle/*\nweapons/*.png\nscenes/main_menu.scene\nparticles/explosion/*.prefab\nparticles/guntrace/*.prefab\nparticles/landimpact/landing_impact.prefab\nparticles/muzzleflash/muzzleflash.prefab\nparticles/poison/poison_bubbles.prefab\nparticles/smoke/smoke.prefab\nparticles/watersplash/water_splash.prefab\nparticles/weaponcharge/weapon_charge.vmdl\nprefabs/world/drops/gravestone.prefab\nprefabs/world/dynamite_plunger.prefab\nprefabs/world/explosivetimer.prefab\nprefabs/world/weaponinfo.prefab\nsounds/airstrike/plane_engine_loop.sound\nsounds/airstrike/plane_bay_door_open.sound\nsounds/weapons/jetpack/thrust.sound\nsounds/weapons/charge.sound\nsounds/grub/grub_jump.sound\nsounds/grub/grub_backflip.sound\nsounds/ui/ui_turn_indicator.sound\nsounds/ui/ui_button_hover.sound\nsounds/world/suddendeath_rumble.sound",
+  "PublishUsedAssetsOnly": true,
   "PackageReferences": [],
   "EditorReferences": null,
   "Mounts": null,
@@ -566,6 +566,26 @@
     ],
     "TickRate": 120,
     "StartupScene": "scenes/beach.scene",
-    "LaunchMode": "Normal"
+    "LaunchMode": "Normal",
+    "RecommendedMinPlayers": 0,
+    "RecommendedMaxPlayers": 0,
+    "Coop": false,
+    "Versus": false,
+    "WorkshopTags": [
+      "Action",
+      "Competitive",
+      "Physics",
+      "Platformer",
+      "Strategy"
+    ],
+    "MenuScene": "scenes/main_menu.scene",
+    "MapSettings": {
+      "UseCreateGameModal": false,
+      "NeedsMap": false,
+      "ShowChangeMap": false,
+      "DefaultMap": null,
+      "MapTarget": null
+    },
+    "WorkshopId": 3856464245
   }
 }

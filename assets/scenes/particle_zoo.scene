@@ -161,7 +161,7 @@
               "Health": 0,
               "IsStatic": true,
               "MaterialGroup": null,
-              "Model": "models/plane_64.vmdl",
+              "Model": "models/dev/plane.vmdl",
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -688,8 +688,6 @@
   "ResourceVersion": 3,
   "Title": null,
   "Description": null,
-  "__references": [
-    "jammie.plane_64_tp#103411"
-  ],
+  "__references": [],
   "__version": 3
 }

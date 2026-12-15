@@ -32,11 +32,31 @@
         RemoveClass( "show" );
     }
     
+    protected override void OnStart()
+    {
+        UpdateRotation();
+    }
+
     protected override void OnUpdate()
     {
+        UpdateRotation();
+
         if (TimeUntilHidden && HasClass("show"))
         {
             Hide();
+        }
+    }
+
+    protected override void OnPreRender()
+    {
+        UpdateRotation();
+    }
+
+    private void UpdateRotation()
+    {
+        if ( Scene.Camera.IsValid() )
+        {
+            WorldRotation = Scene.Camera.WorldRotation * Rotation.FromYaw( 180f );
         }
     }
 

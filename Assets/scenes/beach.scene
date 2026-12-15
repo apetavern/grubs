@@ -391,7 +391,7 @@
             "go": "5a67629e-9c73-4752-be7a-91dfd0b40e8d",
             "component_type": "CameraComponent"
           },
-          "ZIndex": 100
+          "ZIndex": 200
         },
         {
           "__type": "Grubs.UI.GameLanding.GameLanding",

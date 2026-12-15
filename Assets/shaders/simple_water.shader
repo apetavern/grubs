@@ -42,7 +42,7 @@ VS
 	//
 	// Main
 	//
-	PixelInput MainVs( INSTANCED_SHADER_PARAMS( VertexInput i ) )
+	PixelInput MainVs( VertexInput i )
 	{
 		PixelInput o = ProcessVertex( i );
 		
@@ -98,8 +98,7 @@ PS
 		float3 distortFinal = (distort_layer_1 + distort_layer_2) / 2.0;
 		
 		//Get the position of the pixel in screen space
-		uint nView = uint(0);
-		float4 vPositionPs = Position4WsToPsMultiview(nView, float4(i.vPositionWithOffsetWs.xyz, 0));
+		float4 vPositionPs = Position4WsToPs( float4( i.vPositionWithOffsetWs.xyz, 0 ) );
 		float2 vPositionSs = vPositionPs.xy / vPositionPs.w;
         vPositionSs = vPositionSs * 0.5 + 0.5;
     	vPositionSs.y = 1.0 - vPositionSs.y;
@@ -107,11 +106,11 @@ PS
 		//Get the frame buffer copy texture and the material
 		//TODO: This is a little dubious, objects in front will sort of have some shimmering around their borders. 
 		//I can probably mess with the depth texture or something to get around this, but I'm not sure how to do that yet.
-		float3 frame = Tex2D( g_tFrameBufferCopyTexture, vPositionSs + distortFinal * g_flOpDistort ).rgb;
+		float3 frame = Tex2D( g_tFrameBufferCopyTexture, vPositionSs + distortFinal.xy * g_flOpDistort ).rgb;
 		Material m = Material::From( i );
 		
 		//Apply the distortion to the normal
-		m.Normal = TransformNormal( i, DecodeNormal(lerp(float3(0.5,0.5,1),distortFinal,g_flDistortAmt))    ) ;
+		m.Normal = TransformNormal( DecodeNormal( lerp( float3( 0.5, 0.5, 1 ), distortFinal, g_flDistortAmt ) ), i.vNormalWs, i.vTangentUWs, i.vTangentVWs );
 		
 		//Apply the opacity and roughness
 		

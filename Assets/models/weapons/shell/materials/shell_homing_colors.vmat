@@ -15,7 +15,7 @@ Layer0
 	//---- Color ----
 	g_flModelTintAmount "1.000"
 	g_vColorTint "[1.000000 1.000000 1.000000 0.000000]"
-	TextureColor "models/weapons/shell/materials/shell_homing_colors.psd"
+	TextureColor "models/weapons/shell/materials/shell_homing_colors.png"
 
 	//---- Fade ----
 	g_flFadeExponent "1.000"
@@ -30,7 +30,7 @@ Layer0
 	TextureNormal "materials/default/default_normal.tga"
 
 	//---- Roughness ----
-	TextureRoughness "models/weapons/shell/materials/shell_colors.psd"
+	TextureRoughness "models/weapons/shell/materials/shell_colors.png"
 
 	//---- Texture Coordinates ----
 	g_nScaleTexCoordUByModelScaleAxis "0"

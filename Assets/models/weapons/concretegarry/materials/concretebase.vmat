@@ -16,7 +16,7 @@ Layer0
 	//---- Color ----
 	g_flModelTintAmount "1.000"
 	g_vColorTint "[1.000000 1.000000 1.000000 0.000000]"
-	TextureColor "models/weapons/concretegarry/materials/concretebase_color.psd"
+	TextureColor "models/weapons/concretegarry/materials/concretebase_color.png"
 
 	//---- Fade ----
 	g_flFadeExponent "1.000"
@@ -25,14 +25,14 @@ Layer0
 	g_bFogEnabled "1"
 
 	//---- Metalness ----
-	TextureMetalness "models/weapons/concretegarry/materials/concretebase_metal.psd"
+	TextureMetalness "models/weapons/concretegarry/materials/concretebase_metal.png"
 
 	//---- Normal ----
 	TextureNormal "materials/default/default_normal.tga"
 
 	//---- Roughness ----
 	g_flRoughnessScaleFactor "1.000"
-	TextureRoughness "models/weapons/concretegarry/materials/concretebase_rough.psd"
+	TextureRoughness "models/weapons/concretegarry/materials/concretebase_rough.png"
 
 	//---- Texture Coordinates ----
 	g_nScaleTexCoordUByModelScaleAxis "0"

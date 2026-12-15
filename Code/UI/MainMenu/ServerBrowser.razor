@@ -1,0 +1,411 @@
+@namespace Grubs.UI.MainMenu
+
+@using System
+@using System.Collections.Generic
+@using System.Threading.Tasks
+@using Sandbox
+@using Sandbox.Network
+@using Sandbox.Services
+@using Sandbox.UI
+
+@inherits Panel
+
+@attribute [StyleSheet]
+
+<root>
+	<div class="header">
+		<div class="header-left">
+			<i class="icon">dns</i>
+			<label class="title">SERVER BROWSER</label>
+		</div>
+		<button class="close-button" onclick="@Close"><i>close</i></button>
+	</div>
+
+	<div class="body">
+		<div class="toolbar">
+			<div class="search-wrap">
+				<i>search</i>
+				<TextEntry class="search" Placeholder="Search servers or lobbies..." OnTextEdited="@OnSearchEdited" />
+			</div>
+
+			<button class="filter-pill @( _hideEmpty ? "active" : "" )" onclick="@ToggleHideEmpty">
+				<i>@( _hideEmpty ? "check_box" : "check_box_outline_blank" )</i>
+				<label>Hide Empty</label>
+			</button>
+
+			<button class="filter-pill @( _hideFull ? "active" : "" )" onclick="@ToggleHideFull">
+				<i>@( _hideFull ? "check_box" : "check_box_outline_blank" )</i>
+				<label>Hide Full</label>
+			</button>
+
+			<button class="refresh-button @( IsQuerying ? "busy" : "" )" onclick="@RefreshNow">
+				<i>refresh</i>
+			</button>
+		</div>
+
+		<div class="columns">
+			<div class="col name sortable @SortClass( ServerBrowserSort.Name )" onclick="@( () => SortBy( ServerBrowserSort.Name ) )">
+				<label>SERVER / LOBBY</label>
+				@if ( _sort == ServerBrowserSort.Name )
+				{
+					<i>@( _sortDescending ? "arrow_drop_down" : "arrow_drop_up" )</i>
+				}
+			</div>
+			<div class="col map sortable @SortClass( ServerBrowserSort.Map )" onclick="@( () => SortBy( ServerBrowserSort.Map ) )">
+				<label>MAP</label>
+				@if ( _sort == ServerBrowserSort.Map )
+				{
+					<i>@( _sortDescending ? "arrow_drop_down" : "arrow_drop_up" )</i>
+				}
+			</div>
+			<div class="col players sortable @SortClass( ServerBrowserSort.Players )" onclick="@( () => SortBy( ServerBrowserSort.Players ) )">
+				<label>PLAYERS</label>
+				@if ( _sort == ServerBrowserSort.Players )
+				{
+					<i>@( _sortDescending ? "arrow_drop_down" : "arrow_drop_up" )</i>
+				}
+			</div>
+			<div class="col ping sortable @SortClass( ServerBrowserSort.Ping )" onclick="@( () => SortBy( ServerBrowserSort.Ping ) )">
+				<label>PING</label>
+				@if ( _sort == ServerBrowserSort.Ping )
+				{
+					<i>@( _sortDescending ? "arrow_drop_down" : "arrow_drop_up" )</i>
+				}
+			</div>
+		</div>
+
+		<div class="rows">
+			@if ( _visible.Count == 0 )
+			{
+				<div class="empty-state">
+					<i>@( IsQuerying ? "hourglass_top" : "wifi_find" )</i>
+					<label class="empty-title">@( IsQuerying ? "Searching for games..." : "No active lobbies or servers found" )</label>
+					<label class="empty-hint">@( IsQuerying ? "Checking Steam lobbies and dedicated servers" : "Click PLAY to host a new game on Beach!" )</label>
+				</div>
+			}
+			else
+			{
+				@foreach ( var row in _visible )
+				{
+					<div class="row @( row.Id == _selectedId ? "selected" : "" )" @key=@row.Id
+					     onclick="@( () => Select( row ) )" ondoubleclick="@( () => Join( row ) )">
+						<div class="col name">
+							<label class="type-badge @( row.IsLobby ? "lobby" : "dedicated" )">@( row.IsLobby ? "LOBBY" : "SERVER" )</label>
+							@if ( row.HasPassword )
+							{
+								<i class="lock">lock</i>
+							}
+							<label class="row-name">@row.Name</label>
+						</div>
+						<label class="col map">@row.Map</label>
+						<label class="col players @( row.IsFull ? "full" : "" )">@row.Players / @row.MaxPlayers</label>
+						<label class="col ping @PingClass( row )">@PingText( row )</label>
+					</div>
+				}
+			}
+		</div>
+
+		<div class="footer">
+			<label class="summary">@SummaryText</label>
+			<div class="footer-actions">
+				<TextEntry class="address" Placeholder="IP:Port or Lobby ID..." OnTextEdited="@OnAddressEdited" onsubmit="@DirectConnect" />
+				<button class="action-button @( _address.Length > 0 ? "" : "disabled" )" onclick="@DirectConnect">
+					<label>CONNECT</label>
+				</button>
+				<button class="action-button primary @( Selected is null ? "disabled" : "" )" onclick="@JoinSelected">
+					<i>login</i>
+					<label>JOIN</label>
+				</button>
+			</div>
+		</div>
+	</div>
+</root>
+
+@code
+{
+	public Action OnClose { get; set; }
+
+	private readonly List<ServerBrowserEntry> _lobbies = new();
+	private readonly List<ServerBrowserEntry> _servers = new();
+	private readonly List<ServerBrowserEntry> _incomingServers = new();
+	private readonly List<ServerBrowserEntry> _visible = new();
+
+	private ServerList _serverQuery;
+	private int _ingestedServers;
+	private bool _queryingServers;
+	private bool _queryingLobbies;
+	private bool _publishServersAsFound;
+	private int _totalPlayers;
+	private int _totalGames;
+	private int _version;
+
+	private string _search = "";
+	private string _address = "";
+	private string _selectedId;
+
+	private bool _hideEmpty;
+	private bool _hideFull;
+	private ServerBrowserSort _sort = ServerBrowserSort.Players;
+	private bool _sortDescending = true;
+
+	private bool IsQuerying => _queryingServers || _queryingLobbies;
+
+	private string SummaryText => _totalGames == 1
+		? $"1 game · {_totalPlayers} players"
+		: $"{_totalGames} games · {_totalPlayers} players";
+
+	private ServerBrowserEntry? Selected
+	{
+		get
+		{
+			foreach ( var row in _visible )
+			{
+				if ( row.Id == _selectedId )
+					return row;
+			}
+			return null;
+		}
+	}
+
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		if ( firstTime )
+			Refresh();
+	}
+
+	public void Refresh()
+	{
+		if ( !_queryingServers )
+		{
+			if ( _serverQuery is null )
+			{
+				var ident = string.IsNullOrWhiteSpace( Game.Ident ) ? "apetavern.grubs" : Game.Ident;
+				_serverQuery = new ServerList();
+				_serverQuery.AddFilter( "gametagsand", $"gameident:{ident}" );
+				_serverQuery.AddFilter( "gametagsand", "hdn:0" );
+			}
+
+			_incomingServers.Clear();
+			_ingestedServers = 0;
+			_publishServersAsFound = _servers.Count == 0;
+			_queryingServers = true;
+			_serverQuery.Query();
+		}
+
+		if ( !_queryingLobbies )
+		{
+			_ = QueryLobbiesAsync();
+		}
+	}
+
+	private void RefreshNow()
+	{
+		ServerList.Invalidate();
+		Refresh();
+	}
+
+	private async Task QueryLobbiesAsync()
+	{
+		_queryingLobbies = true;
+		_version++;
+
+		try
+		{
+			var ident = string.IsNullOrWhiteSpace( Game.Ident ) ? "apetavern.grubs" : Game.Ident;
+			var result = await Networking.QueryLobbies( ident );
+
+			_lobbies.Clear();
+			if ( result is not null )
+			{
+				foreach ( var lobby in result )
+				{
+					_lobbies.Add( ServerBrowserEntry.FromLobby( lobby ) );
+				}
+			}
+		}
+		catch ( Exception ex )
+		{
+			Log.Warning( $"[ServerBrowser] Failed to query lobbies: {ex.Message}" );
+		}
+		finally
+		{
+			_queryingLobbies = false;
+			ApplyFilters();
+		}
+	}
+
+	public override void Tick()
+	{
+		if ( !_queryingServers || _serverQuery is null )
+			return;
+
+		var found = _ingestedServers < _serverQuery.Count;
+		for ( ; _ingestedServers < _serverQuery.Count; _ingestedServers++ )
+		{
+			_incomingServers.Add( ServerBrowserEntry.FromServer( _serverQuery[_ingestedServers] ) );
+		}
+
+		_queryingServers = _serverQuery.IsQuerying;
+
+		if ( !_queryingServers || (found && _publishServersAsFound) )
+		{
+			_servers.Clear();
+			_servers.AddRange( _incomingServers );
+			ApplyFilters();
+		}
+	}
+
+	public override void OnDeleted()
+	{
+		_serverQuery?.Dispose();
+		_serverQuery = null;
+		_queryingServers = false;
+		_queryingLobbies = false;
+	}
+
+	private void ApplyFilters()
+	{
+		_visible.Clear();
+		_totalPlayers = 0;
+		_totalGames = _lobbies.Count + _servers.Count;
+
+		void Consider( ServerBrowserEntry row )
+		{
+			_totalPlayers += row.Players;
+
+			if ( _search.Length > 0
+				&& !row.Name.Contains( _search, StringComparison.OrdinalIgnoreCase )
+				&& !row.Map.Contains( _search, StringComparison.OrdinalIgnoreCase ) )
+				return;
+
+			if ( (_hideEmpty && row.IsEmpty) || (_hideFull && row.IsFull) )
+				return;
+
+			_visible.Add( row );
+		}
+
+		foreach ( var lobby in _lobbies )
+			Consider( lobby );
+
+		foreach ( var server in _servers )
+			Consider( server );
+
+		_visible.Sort( Compare );
+		_version++;
+	}
+
+	private int Compare( ServerBrowserEntry a, ServerBrowserEntry b )
+	{
+		var order = _sort switch
+		{
+			ServerBrowserSort.Name => string.Compare( a.Name, b.Name, StringComparison.OrdinalIgnoreCase ),
+			ServerBrowserSort.Map => string.Compare( a.Map, b.Map, StringComparison.OrdinalIgnoreCase ),
+			ServerBrowserSort.Players => a.Players.CompareTo( b.Players ),
+			_ => SortPing( a.Ping ).CompareTo( SortPing( b.Ping ) )
+		};
+
+		if ( order == 0 )
+			return string.Compare( a.Id, b.Id, StringComparison.Ordinal );
+
+		return _sortDescending ? -order : order;
+	}
+
+	private static int SortPing( int ping ) => ping > 0 ? ping : int.MaxValue;
+
+	private string SortClass( ServerBrowserSort column ) => _sort == column ? "sorted" : "";
+
+	private static string PingClass( ServerBrowserEntry row )
+	{
+		if ( row.IsLobby || row.Ping <= 0 ) return "unknown";
+		if ( row.Ping < 60 ) return "good";
+		if ( row.Ping < 120 ) return "fair";
+		return "bad";
+	}
+
+	private static string PingText( ServerBrowserEntry row )
+	{
+		if ( row.IsLobby || row.Ping <= 0 ) return "-";
+		return $"{row.Ping} ms";
+	}
+
+	private void SortBy( ServerBrowserSort column )
+	{
+		_sortDescending = _sort == column ? !_sortDescending : column == ServerBrowserSort.Players;
+		_sort = column;
+		ApplyFilters();
+	}
+
+	private void ToggleHideEmpty()
+	{
+		_hideEmpty = !_hideEmpty;
+		ApplyFilters();
+	}
+
+	private void ToggleHideFull()
+	{
+		_hideFull = !_hideFull;
+		ApplyFilters();
+	}
+
+	private void OnSearchEdited( string text )
+	{
+		_search = text?.Trim() ?? "";
+		ApplyFilters();
+	}
+
+	private void OnAddressEdited( string text ) => _address = text?.Trim() ?? "";
+
+	private void Close() => OnClose?.Invoke();
+
+	private void Select( ServerBrowserEntry row ) => _selectedId = row.Id;
+
+	private void Join( ServerBrowserEntry row )
+	{
+		if ( row.IsLobby && row.LobbyId != 0 )
+		{
+			Networking.Connect( row.LobbyId );
+			return;
+		}
+
+		ConnectAddress( row.ConnectTarget );
+	}
+
+	private void JoinSelected()
+	{
+		if ( Selected is { } row )
+			Join( row );
+	}
+
+	private void DirectConnect()
+	{
+		if ( _address.Length == 0 )
+			return;
+
+		if ( ulong.TryParse( _address, out var lobbyId ) )
+		{
+			Networking.Connect( lobbyId );
+			return;
+		}
+
+		ConnectAddress( _address );
+	}
+
+	private static void ConnectAddress( string target )
+	{
+		if ( Application.IsEditor )
+		{
+			Log.Warning( $"[ServerBrowser] Servers can't be joined from the editor ({target})." );
+			return;
+		}
+
+		Networking.Connect( target );
+	}
+
+	protected override int BuildHash() => HashCode.Combine(
+		_version,
+		_selectedId,
+		IsQuerying,
+		_hideEmpty,
+		_hideFull,
+		_address.Length > 0 );
+}

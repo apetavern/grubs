@@ -8,6 +8,8 @@ GameRules {
 
   &.hide {
     opacity: 0;
+    pointer-events: none;
+    display: none;
   }
 
   .control-wrap {

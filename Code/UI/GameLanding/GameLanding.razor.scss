@@ -187,7 +187,12 @@ GameLanding {
     }
   }
 
+  .body.hide {
+    display: none;
+    pointer-events: none;
+  }
+
   &.hide {
-    opacity: 0;
+    pointer-events: none;
   }
 }

@@ -10,44 +10,47 @@
     return;
 }
 
-<root>
+<root class="@(IsHidden ? "hide" : "")">
     <Cursor />
-    <SceneBackground @ref="SceneBackground" />
-    <GameRules @ref=GameRulesPanel EnableCloseButton=@true class="hide" />
+    @if (!IsHidden)
+    {
+        <SceneBackground @ref="SceneBackground" />
+        <GameRules @ref=GameRulesPanel EnableCloseButton=@true class="hide" />
+        <div @ref="MenuBody" class="body">
+            <div class="game-info">
+                <label class="lobby">Lobby</label>
+                <label class="gamemode-name">@BaseGameMode.Current.Name</label>
+            </div>
+            <div class="player-cards">
+                @foreach (var player in Player.All)
+                {
+                    <PlayerCard Player=@player />
+                }
+            </div>
+            <div class="terrain-preview">
+                <label>Terrain Preview</label>
+                <TerrainPreview RenderCamera=@PreviewCamera />
+            </div>
+            <div class="controls">
+                @if (IsHost() && Player.All.Count() == 1)
+                {
+                    <button class="playground-button" onclick=@StartSandbox><i>gamepad</i>SANDBOX</button>
+                }
+                @if (IsHost() && CanStart())
+                {
+                    <button class="start-button" onclick=@Start><i>play_arrow</i>START!</button>
+                }
+            </div>
+            @if (IsHost())
+            {
+                <button class="rules-button" onclick=@OpenGameRules>
+                    <i>rule</i>
+                    Edit Game Rules
+                </button>
+            }
+        </div>
+    }
     <Chatbox />
-    <div @ref="MenuBody" class="body">
-        <div class="game-info">
-            <label class="lobby">Lobby</label>
-            <label class="gamemode-name">@BaseGameMode.Current.Name</label>
-        </div>
-        <div class="player-cards">
-            @foreach (var player in Player.All)
-            {
-                <PlayerCard Player=@player />
-            }
-        </div>
-        <div class="terrain-preview">
-            <label>Terrain Preview</label>
-            <TerrainPreview RenderCamera=@PreviewCamera />
-        </div>
-        <div class="controls">
-            @if (IsHost() && Player.All.Count() == 1)
-            {
-                <button class="playground-button" onclick=@StartSandbox><i>gamepad</i>SANDBOX</button>
-            }
-            @if (IsHost() && CanStart())
-            {
-                <button class="start-button" onclick=@Start><i>play_arrow</i>START!</button>
-            }
-        </div>
-        @if (IsHost())
-        {
-            <button class="rules-button" onclick=@OpenGameRules>
-                <i>rule</i>
-                Edit Game Rules
-            </button>
-        }
-    </div>
 </root>
 
 @code
@@ -60,6 +63,8 @@
     private Panel GameRulesPanel { get; set; }
 
 	[Property] public CameraComponent PreviewCamera { get; set; }
+
+    private bool IsHidden => BaseGameMode.Current?.GameStarted ?? false;
 
     public bool IsHost()
     {
@@ -115,6 +120,6 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(Connection.All?.Count, Player.All.Count());
+        return HashCode.Combine(IsHidden, Connection.All?.Count, Player.All.Count());
     }
 }

@@ -13,6 +13,8 @@
 
 	protected override void OnStart()
 	{
+		UpdateRotation();
+
 		if (DestroyDelay > 0f)
 			_ = DelayDestroy();
 	}
@@ -23,9 +25,23 @@
 			Offset += Vector3.Up * RiseSpeed * Time.Delta;
 
 		UpdatePosition();
+		UpdateRotation();
+	}
+
+	protected override void OnPreRender()
+	{
+		UpdateRotation();
 	}
 
 	protected void UpdatePosition() => WorldPosition = (Target?.WorldPosition ?? Vector3.Zero) + Offset;
+
+	protected void UpdateRotation()
+	{
+		if ( Scene.Camera.IsValid() )
+		{
+			WorldRotation = Scene.Camera.WorldRotation * Rotation.FromYaw( 180f );
+		}
+	}
 
 	protected async Task DelayDestroy()
 	{

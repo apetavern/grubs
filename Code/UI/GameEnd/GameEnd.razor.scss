@@ -1,13 +1,16 @@
 @import '../common.scss';
 
 GameEnd {
-    pointer-events: all;
+    display: none;
+    pointer-events: none;
     font-family: $font-primary;
     color: white;
     font-size: 72px;
     opacity: 0;
 
     &.show {
+        display: flex;
+        pointer-events: all;
         opacity: 1;
     }
 }
