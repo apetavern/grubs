@@ -2,14 +2,19 @@
   "Title": "Grubs",
   "Type": "game",
   "Org": "apetavern",
+  "OrgTitle": null,
   "Ident": "grubs",
   "Schema": 1,
   "IncludeSourceFiles": false,
   "Resources": "*.vmdl_c.png\n*.vmdl.png\n*.sdflayer\nfonts/*\ntextures/*\nmaterials/reticle/*\nweapons/*.png",
+  "PublishUsedAssetsOnly": false,
   "PackageReferences": [],
   "EditorReferences": null,
   "Mounts": null,
   "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
   "Metadata": {
     "MapList": [
       "apetavern.gr_beach"

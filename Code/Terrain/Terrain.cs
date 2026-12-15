@@ -21,6 +21,11 @@ public partial class GrubsTerrain : Component
 		Instance = this;
 	}
 
+	protected override void OnUpdate()
+	{
+		SdfMemoryDiagnostics.Tick();
+	}
+
 	public async void Init()
 	{
 		Game.SetRandomSeed( (int)(DateTime.Now - DateTime.UnixEpoch).TotalSeconds );
