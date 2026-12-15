@@ -19,6 +19,11 @@ WindIndicator {
   flex-direction: column;
   align-items: center;
   pointer-events: none;
+  transition: bottom 0.25s ease-out;
+
+  &.inventory-open {
+    bottom: 235px;
+  }
 
   .wind-header {
     flex-direction: row;

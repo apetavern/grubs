@@ -51,7 +51,7 @@
         "CanFireWhileMoving": true,
         "CanSwapAfterUse": true,
         "CanSwapDuringUse": true,
-        "Cooldown": 1,
+        "Cooldown": 0.15,
         "Equipment": {
           "_type": "component",
           "component_id": "147bee38-5bfd-4953-ae3a-a2fc6fddd5c0",
@@ -59,7 +59,7 @@
           "component_type": "Equipment"
         },
         "FiringType": "Complex",
-        "MaxUses": 3,
+        "MaxUses": 5,
         "Muzzle": null,
         "OnComponentDestroy": null,
         "OnComponentDisabled": null,
@@ -104,7 +104,7 @@
         "__type": "Grubs.Equipment.Weapons.InputHintOverride",
         "__guid": "98c8855b-1e12-46ab-800e-1a3ff2577d62",
         "Inputs": {
-          "fire": "Fire Hook"
+          "fire": "Fire Rope"
         },
         "OnComponentDestroy": null,
         "OnComponentDisabled": null,

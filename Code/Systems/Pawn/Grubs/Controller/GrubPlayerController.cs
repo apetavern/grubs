@@ -53,6 +53,16 @@ public sealed partial class GrubPlayerController : Component
 		if ( IsProxy )
 			return;
 
+		if ( IsOnRope )
+		{
+			LastGroundHeight = WorldPosition.z;
+			FallVelocity = 0f;
+			IsHardFalling = false;
+			IsChargingBackflip = false;
+			BackflipCharge = 0f;
+			return;
+		}
+
 		UpdateJump();
 		UpdateBackflip();
 		UpdateFallVelocity();
@@ -79,7 +89,13 @@ public sealed partial class GrubPlayerController : Component
 
 	private void UpdateRotation()
 	{
-		if ( !IsGrounded || IsChargingBackflip )
+		if ( IsOnRope || IsChargingBackflip )
+			return;
+
+		var canTurnMidAir = Grub.ActiveEquipment.IsValid()
+			&& Grub.ActiveEquipment.Components.Get<NinjaRopeWeapon>() is not null;
+
+		if ( !IsGrounded && !canTurnMidAir )
 			return;
 
 		WorldRotation = MoveInput switch
@@ -92,6 +108,9 @@ public sealed partial class GrubPlayerController : Component
 
 	private void UpdateLookAngles()
 	{
+		if ( IsOnRope )
+			return;
+
 		if ( Grub.ActiveEquipment.IsValid() && Grub.ActiveEquipment.Components.TryGet<Weapon>( out var weapon ) )
 		{
 			if ( !weapon.IsValid() || weapon.IsCharging )

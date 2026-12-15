@@ -1,12 +1,13 @@
 @namespace Grubs.UI.GameHud
 
+@using Grubs.Systems.Pawn
 @using Grubs.Systems.Wind
 
 @inherits Panel
 
 @attribute [StyleSheet]
 
-<root>
+<root class="@(IsInventoryOpen ? "inventory-open" : "")">
     <div class="wind-header">
         <i class="wind-icon">air</i>
         <label class="wind-title">WIND</label>
@@ -51,6 +52,7 @@
 
 @code {
     private WindSystem Wind => WindSystem.Instance;
+    private bool IsInventoryOpen => Inventory.Local.IsValid() && Inventory.Local.InventoryOpen;
 
     private float WindForce => Wind?.WindForce ?? 0f;
     private float MaxWind => MathF.Max( Wind?.MaxWindForce ?? 3f, 0.01f );
@@ -84,5 +86,5 @@
         }
     }
 
-    protected override int BuildHash() => Wind.IsValid() ? HashCode.Combine( Wind.WindForce ) : 0;
+    protected override int BuildHash() => HashCode.Combine( Wind.IsValid() ? Wind.WindForce : 0f, IsInventoryOpen );
 }

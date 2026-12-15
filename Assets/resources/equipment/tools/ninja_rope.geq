@@ -1,12 +1,12 @@
 {
-  "Name": "Mountable",
-  "Description": "Warning: This is janky. Use at your own risk.",
+  "Name": "Ninja Rope",
+  "Description": "Swing across terrain and chain mid-air grapples without ending your turn.",
   "Icon": "models/tools/ninjarope/ninjarope.vmdl.png",
   "Type": "Tool",
-  "EquipmentPrefab": "resources/equipment/tools/mountable.prefab",
+  "EquipmentPrefab": "prefabs/tools/ninja_rope/ninja_rope.prefab",
   "HideHatWhenDeployed": false,
   "DefaultAmmo": 4,
-  "DropChance": 0,
+  "DropChance": 0.15,
   "__references": [],
   "__version": 0
 }

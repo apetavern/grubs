@@ -306,7 +306,37 @@ public class GrubCharacterController : Component
 			mover.TryMove( 1.0f );
 		}
 
-		WorldPosition = mover.Position;
+		WorldPosition = mover.Position.WithY( 512f );
+	}
+
+	/// <summary>
+	/// Move the character while suspended on the Ninja Rope without snapping to ground.
+	/// </summary>
+	public void MoveRope( Vector3 velocity )
+	{
+		IsOnGround = false;
+		CurrentGroundAngle = 0f;
+
+		if ( TryUnstuck() )
+			return;
+
+		Velocity = velocity.WithY( 0f );
+
+		if ( Velocity.Length < 0.001f )
+		{
+			Velocity = Vector3.Zero;
+			return;
+		}
+
+		var pos = GameObject.WorldPosition;
+		var mover = new CharacterControllerHelper( BuildTrace( pos, pos ), pos, Velocity );
+		mover.Bounce = 0.2f;
+		mover.MaxStandableAngle = GroundAngle;
+		mover.TryMove( Time.Delta );
+
+		WorldPosition = mover.Position.WithY( 512f );
+		LastVelocity = Velocity;
+		Velocity = mover.Velocity.WithY( 0f );
 	}
 
 	private bool TryUnstuck()
