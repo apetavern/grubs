@@ -60,18 +60,18 @@ GameLanding {
   .player-cards {
     position: absolute;
     margin-left: 64px;
-    gap: 24px;
+    gap: 14px;
     flex-direction: column;
-    top: 248px;
+    top: 232px;
     filter: drop-shadow(1px 1px 4px rgba(0, 0, 0, 0.8));
   }
 
   .terrain-preview {
     position: absolute;
     top: 64px;
-    left: 480px;
-    width: 800px;
-    height: 492px;
+    left: 464px;
+    right: 64px;
+    bottom: 168px;
     flex-direction: column;
     align-items: flex-start;
     filter: drop-shadow(1px 1px 4px rgba(0, 0, 0, 0.8));
@@ -109,12 +109,12 @@ GameLanding {
     filter: drop-shadow(1px 1px 4px rgba(0, 0, 0, 0.8));
     position: absolute;
     bottom: 64px;
-    left: 480px;
+    left: 464px;
     background-color: $camo-dark;
     color: $camo-light;
-    font-size: 64px;
+    font-size: 48px;
     padding: 8px 24px;
-    gap: 16px;
+    gap: 12px;
 
     &:hover {
       sound-in: ui_button_hover;
@@ -174,6 +174,29 @@ GameLanding {
       > label {
         padding-right: 8px;
       }
+
+      &:hover {
+        sound-in: ui_button_hover;
+        transform: scale(1.02);
+      }
+
+      > i {
+        align-items: center;
+        justify-content: center;
+      }
+    }
+
+    .bot-button {
+      filter: drop-shadow(1px 1px 4px rgba(0, 0, 0, 0.8));
+      background-color: $camo-darker;
+      color: $camo-light;
+      width: 300px;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      gap: 8px;
+      padding: 6px 16px;
+      border: 4px solid $camo-light;
 
       &:hover {
         sound-in: ui_button_hover;

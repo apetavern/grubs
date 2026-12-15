@@ -14,7 +14,7 @@ public sealed class PoisonHelper : Component
 	[Property] private float FireLifetime { get; set; } = 3f;
 	[Property] private float MinParticleSpeed { get; set; } = 100f;
 
-	[Sync] private NetList<FireParticle> PoisonParticles { get; set; } = new();
+	[Sync] public NetList<FireParticle> PoisonParticles { get; private set; } = new();
 	private List<GameObject> PoisonObjects { get; set; } = new();
 
 	public PoisonHelper()

@@ -44,7 +44,8 @@ Layer0
 	g_vTexCoordScrollSpeed "[0.000 0.000]"
 
 	//---- Translucent ----
-	g_flAlphaTestReference "0.500"
-	g_flAntiAliasedEdgeStrength "1.000"
+	g_flAlphaTestReference "0.581"
+	g_flAntiAliasedEdgeStrength "0.703"
 	TextureTranslucency "models/bots/cogs_cloud_mask.png"
+	F_TINT_MASK 0
 }

@@ -29,7 +29,8 @@ public class TeleportTool : Tool
 		if ( IsProxy || !Equipment.IsValid() )
 			return;
 
-		Cursor.Enabled( "clicktool", Equipment.Deployed );
+		if ( !IsBotOwner )
+			Cursor.Enabled( "clicktool", Equipment.Deployed );
 
 		if ( CursorModel.IsValid() )
 		{
@@ -54,7 +55,7 @@ public class TeleportTool : Tool
 			CursorModel.Tint = isValidPlacement ? Color.Green : Color.Red;
 		}
 
-		if ( Input.UsingController )
+		if ( !IsBotOwner && Input.UsingController )
 			GrubFollowCamera.Local?.PanCamera();
 	}
 
@@ -62,7 +63,7 @@ public class TeleportTool : Tool
 	{
 		base.OnDeploy();
 
-		if ( GrubFollowCamera.Local.IsValid() )
+		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.AutomaticRefocus = false;
 	}
 
@@ -70,7 +71,7 @@ public class TeleportTool : Tool
 	{
 		base.OnHolster();
 
-		if ( GrubFollowCamera.Local.IsValid() )
+		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.AutomaticRefocus = true;
 	}
 

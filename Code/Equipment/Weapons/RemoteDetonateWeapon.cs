@@ -7,6 +7,7 @@ namespace Grubs.Equipment.Weapons;
 public sealed class RemoteDetonateWeapon : Weapon
 {
 	private ExplosiveProjectile Projectile { get; set; }
+	public ExplosiveProjectile ActiveProjectile => Projectile;
 
 	private bool _projectileExploded;
 
@@ -20,10 +21,12 @@ public sealed class RemoteDetonateWeapon : Weapon
 			return;
 		}
 
-		if ( Projectile.IsValid() )
+		if ( Projectile.IsValid() && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.QueueTarget( Projectile.GameObject );
 
-		if ( Input.Pressed( "fire" ) && IsFiring && Projectile != null )
+		var firePressed = OwnerInput?.FirePressed ?? Input.Pressed( "fire" );
+
+		if ( firePressed && IsFiring && Projectile != null )
 		{
 			FireFinished();
 
@@ -36,7 +39,7 @@ public sealed class RemoteDetonateWeapon : Weapon
 			return;
 		}
 
-		if ( Input.Pressed( "fire" ) && !IsFiring )
+		if ( firePressed && !IsFiring )
 		{
 			IsFiring = true;
 			ForceHideWeapon = true;

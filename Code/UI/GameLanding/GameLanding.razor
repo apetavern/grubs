@@ -1,6 +1,8 @@
 ﻿@namespace Grubs.UI.GameLanding
 
+@using Grubs.Bots
 @using Grubs.Systems.GameMode
+@using Grubs.Systems.Network
 @using Grubs.Systems.Pawn
 @using Grubs.UI.Components
 @inherits PanelComponent
@@ -32,6 +34,10 @@
                 <TerrainPreview RenderCamera=@PreviewCamera />
             </div>
             <div class="controls">
+                @if (IsHost() && Player.All.Count() < BaseGameMode.Current.MaxPlayers)
+                {
+                    <button class="bot-button" onclick=@AddBot><i>smart_toy</i>ADD BOT</button>
+                }
                 @if (IsHost() && Player.All.Count() == 1)
                 {
                     <button class="playground-button" onclick=@StartSandbox><i>gamepad</i>SANDBOX</button>
@@ -73,7 +79,15 @@
 
     public bool CanStart()
     {
-        return Connection.All.Count > 1 || Game.IsEditor;
+        return Player.All.Count() > 1 || Game.IsEditor;
+    }
+
+    private void AddBot()
+    {
+        if (!IsHost())
+            return;
+
+        GrubsNetworkManager.Instance?.AddBot(BotDifficulty.Normal);
     }
 
     public GameLanding()

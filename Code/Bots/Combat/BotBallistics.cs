@@ -1,0 +1,866 @@
+using Grubs.Bots.Navigation;
+using Grubs.Equipment;
+using Grubs.Equipment.Weapons;
+using Grubs.Systems.Pawn.Grubs;
+using Grubs.Systems.Wind;
+using Grubs.Terrain;
+
+namespace Grubs.Bots.Combat;
+
+public readonly record struct AimSolution(
+	bool Valid,
+	int Facing,
+	float TargetPitch,
+	int TargetCharge,
+	Vector3 CursorTarget,
+	Vector3 AirstrikeDirection,
+	Vector3 ImpactPoint,
+	float ExpectedEnemyDamage,
+	float ExpectedSelfDamage,
+	float ExpectedFriendlyDamage,
+	float WaterKillScore,
+	bool KillsAnyEnemy
+);
+
+/// <summary>
+/// Physics-accurate ballistics and damage evaluator for every Grubs weapon category.
+/// Mirrors ArcTrace (Bazooka), PhysicsProjectile + Wind (Grenades/Missiles), HitScan (including Gibgun wallbang),
+/// Targeting/Sky-Drop (Airstrike, Bunker Buster, Concrete Garry, Homing Bazooka), Melee knockback, Droppables, and Spray.
+/// </summary>
+public static class BotBallistics
+{
+	private const float Gravity = 800f;
+	private const float PlayPlaneY = TerrainNavGraph.PlayPlaneY;
+
+	public static float DirectionToControllerPitch( Vector3 dir, int facing )
+	{
+		var elevDeg = MathF.Atan2( dir.z, MathF.Abs( dir.x ) ) * (180f / MathF.PI);
+		var pitch = facing == 1 ? -elevDeg : elevDeg;
+		return pitch.Clamp( -80f, 75f );
+	}
+
+	public static Vector3 PitchToDirection( int facing, float pitchDeg )
+	{
+		var elevRad = (facing == 1 ? -pitchDeg : pitchDeg) * (MathF.PI / 180f);
+		return new Vector3( facing * MathF.Cos( elevRad ), 0f, MathF.Sin( elevRad ) ).Normal;
+	}
+
+	public static AimSolution SolveWeapon(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		Equipment.Equipment equipment,
+		BotDifficultySettings diff,
+		bool hasSafeRetreat )
+	{
+		if ( !equipment.IsValid() || !equipment.Data.IsValid() )
+			return default;
+
+		var weapon = equipment.Components.Get<Weapon>();
+		if ( !weapon.IsValid() )
+			return default;
+
+		var name = equipment.Data.Name?.ToLowerInvariant() ?? "";
+		var wind = GrubsConfig.WindEnabled && WindSystem.Instance.IsValid()
+			? WindSystem.Instance.WindForce * diff.WindAwareness
+			: 0f;
+
+		// 1. Hitscan weapons (Revolver, Shotgun, Uzi, Minigun, Gibgun)
+		if ( weapon is HitScanWeapon hitscan )
+		{
+			return SolveHitScan( scene, shooter, standPos, primaryTarget, enemies, friendlies, hitscan, name );
+		}
+
+		// 2. Melee weapons (Baseball Bat, Brass Knuckles)
+		if ( weapon is MeleeWeapon || weapon is MultiHitMeleeWeapon )
+		{
+			return SolveMelee( scene, shooter, standPos, primaryTarget, enemies, weapon, name );
+		}
+
+		// 3. Targeting / Sky-drop weapons (Airstrike, Bunker Buster, Concrete Garry, Homing Bazooka)
+		if ( weapon is TargetingWeapon targeting )
+		{
+			return SolveTargeting( scene, shooter, standPos, primaryTarget, enemies, friendlies, targeting, name, wind );
+		}
+
+		// 4. Remote detonate (Goat)
+		if ( weapon is RemoteDetonateWeapon )
+		{
+			return SolveGoat( scene, shooter, standPos, primaryTarget, enemies, friendlies );
+		}
+
+		// 5. Charged Arc Projectile (Bazooka)
+		if ( name.Contains( "bazooka" ) && !name.Contains( "homing" ) )
+		{
+			return SolveBazookaArc( scene, shooter, standPos, primaryTarget, enemies, friendlies, wind );
+		}
+
+		// 6. Droppables (Dynamite, Landmine)
+		if ( name.Contains( "dynamite" ) || name.Contains( "landmine" ) || name.Contains( "mine" ) )
+		{
+			if ( !hasSafeRetreat )
+				return default;
+
+			return SolveDroppable( standPos, primaryTarget, enemies, friendlies, name );
+		}
+
+		// 7. Continuous close-range sprays (Flamethrower, Gas Spray)
+		if ( name.Contains( "flame" ) || name.Contains( "gas spray" ) || name.Contains( "gasthrower" ) )
+		{
+			return SolveSpray( scene, shooter, standPos, primaryTarget, enemies, friendlies, name );
+		}
+
+		// 8. Charged / Physics thrown projectiles (Grenade, Cluster, Banana Bomb, Petrol Bomb, Gas Grenade, Elemental Missile, MRL)
+		if ( weapon.FiringType is FiringType.Charged || name.Contains( "elemental" ) || name.Contains( "rocket" ) || name.Contains( "mrl" ) )
+		{
+			return SolvePhysicsProjectile( scene, shooter, standPos, primaryTarget, enemies, friendlies, weapon, name, wind );
+		}
+
+		return default;
+	}
+
+	private static AimSolution SolveHitScan(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		HitScanWeapon hitscan,
+		string name )
+	{
+		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var delta = targetPos - muzzle;
+		var dist = delta.Length;
+		if ( dist < 10f || dist > hitscan.TraceDistance )
+			return default;
+
+		var dir = delta / dist;
+		var facing = dir.x >= 0f ? 1 : -1;
+		var pitch = DirectionToControllerPitch( dir, facing );
+
+		// Check if terrain blocks LOS (Gibgun penetrates world!).
+		var penetratesWorld = name.Contains( "gib" );
+		if ( !penetratesWorld )
+		{
+			var tr = scene.Trace.Ray( muzzle, targetPos )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+			if ( tr.Hit && Vector3.DistanceBetween( tr.HitPosition, targetPos ) > 24f )
+				return default;
+		}
+
+		// Reject if a friendly grub is in the line of fire.
+		foreach ( var ally in friendlies )
+		{
+			if ( !ally.IsValid() || ally == shooter )
+				continue;
+			var allyPos = (ally.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+			if ( PointToSegmentDist( allyPos, muzzle, targetPos ) < 24f )
+				return default;
+		}
+
+		// Estimate expected damage by weapon type & distance.
+		float dmg;
+		if ( name.Contains( "gib" ) )
+		{
+			dmg = 95f;
+		}
+		else if ( name.Contains( "shotgun" ) )
+		{
+			// 2 shots x 5 pellets x 5 dmg, falls off with distance due to spread.
+			var hitRatio = (1f - dist / 1400f).Clamp( 0.25f, 1f );
+			dmg = 50f * hitRatio;
+		}
+		else if ( name.Contains( "minigun" ) )
+		{
+			var hitRatio = (1f - dist / 1800f).Clamp( 0.3f, 0.9f );
+			dmg = 90f * hitRatio;
+		}
+		else if ( name.Contains( "uzi" ) || name.Contains( "smg" ) )
+		{
+			var hitRatio = (1f - dist / 1600f).Clamp( 0.25f, 0.85f );
+			dmg = 75f * hitRatio;
+		}
+		else // Revolver
+		{
+			dmg = 35f;
+		}
+
+		var waterBonus = EstimateKnockbackWaterBonus( scene, primaryTarget.WorldPosition, dir * 220f );
+		var kills = dmg >= primaryTarget.Health.CurrentHealth;
+
+		return new AimSolution(
+			Valid: true,
+			Facing: facing,
+			TargetPitch: pitch,
+			TargetCharge: 100,
+			CursorTarget: Vector3.Zero,
+			AirstrikeDirection: Vector3.Zero,
+			ImpactPoint: targetPos,
+			ExpectedEnemyDamage: dmg,
+			ExpectedSelfDamage: 0f,
+			ExpectedFriendlyDamage: 0f,
+			WaterKillScore: waterBonus,
+			KillsAnyEnemy: kills
+		);
+	}
+
+	private static AimSolution SolveMelee(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		Weapon weapon,
+		string name )
+	{
+		var isBat = name.Contains( "bat" );
+		var maxRange = isBat ? 60f : 32f;
+		var muzzle = (standPos + Vector3.Up * 20f).WithY( PlayPlaneY );
+		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 20f).WithY( PlayPlaneY );
+		var delta = targetPos - muzzle;
+		var dist = delta.Length;
+		if ( dist > maxRange || dist < 1f )
+			return default;
+
+		var dir = delta / dist;
+		var facing = dir.x >= 0f ? 1 : -1;
+		// Aim slightly upward for Baseball Bat to launch enemies over edges into water!
+		var aimDir = isBat ? new Vector3( facing * 0.85f, 0f, 0.52f ).Normal : dir;
+		var pitch = DirectionToControllerPitch( aimDir, facing );
+
+		var dmg = isBat ? 40f : 78f; // Brass knuckles 3-hit combo: 16 + 22 + 40
+		var knockVel = isBat ? aimDir * 512f : new Vector3( facing * 250f, 0f, 200f );
+		var waterBonus = EstimateKnockbackWaterBonus( scene, primaryTarget.WorldPosition, knockVel ) * (isBat ? 1.6f : 1.1f);
+		var kills = dmg >= primaryTarget.Health.CurrentHealth || waterBonus >= 80f;
+
+		return new AimSolution(
+			Valid: true,
+			Facing: facing,
+			TargetPitch: pitch,
+			TargetCharge: 100,
+			CursorTarget: Vector3.Zero,
+			AirstrikeDirection: Vector3.Zero,
+			ImpactPoint: targetPos,
+			ExpectedEnemyDamage: dmg,
+			ExpectedSelfDamage: 0f,
+			ExpectedFriendlyDamage: 0f,
+			WaterKillScore: waterBonus,
+			KillsAnyEnemy: kills
+		);
+	}
+
+	private static AimSolution SolveBazookaArc(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		float windForce )
+	{
+		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var dx = primaryTarget.WorldPosition.x - standPos.x;
+		var facing = dx >= 0f ? 1 : -1;
+
+		var best = default( AimSolution );
+		var bestScore = float.NegativeInfinity;
+
+		// Coarse search over elevation angles and charge levels
+		int[] charges = [30, 50, 70, 88, 100];
+		for ( var elev = -45f; elev <= 75f; elev += 12f )
+		{
+			var pitch = facing == 1 ? -elev : elev;
+			var dir = PitchToDirection( facing, pitch );
+
+			foreach ( var charge in charges )
+			{
+				var candidate = EvaluateBazookaCandidate( scene, shooter, standPos, muzzle, dir, facing, pitch, charge, windForce, enemies, friendlies );
+				if ( !candidate.Valid )
+					continue;
+
+				var score = ScoreImpact( candidate );
+				if ( score > bestScore )
+				{
+					bestScore = score;
+					best = candidate;
+				}
+			}
+		}
+
+		// Local refinement around the best coarse angle & charge
+		if ( best.Valid )
+		{
+			var baseElev = facing == 1 ? -best.TargetPitch : best.TargetPitch;
+			for ( var dElev = -9f; dElev <= 9f; dElev += 3f )
+			{
+				var pitch = (facing == 1 ? -(baseElev + dElev) : (baseElev + dElev)).Clamp( -80f, 75f );
+				var dir = PitchToDirection( facing, pitch );
+				for ( var dCharge = -10; dCharge <= 10; dCharge += 5 )
+				{
+					var charge = (best.TargetCharge + dCharge).Clamp( 15, 100 );
+					var candidate = EvaluateBazookaCandidate( scene, shooter, standPos, muzzle, dir, facing, pitch, charge, windForce, enemies, friendlies );
+					if ( !candidate.Valid )
+						continue;
+
+					var score = ScoreImpact( candidate );
+					if ( score > bestScore )
+					{
+						bestScore = score;
+						best = candidate;
+					}
+				}
+			}
+		}
+
+		return best;
+	}
+
+	private static AimSolution EvaluateBazookaCandidate(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Vector3 muzzle,
+		Vector3 dir,
+		int facing,
+		float pitch,
+		int charge,
+		float windForce,
+		List<Grub> enemies,
+		List<Grub> friendlies )
+	{
+		// Exact mirror of ArcTrace.RunTowards in Code/Helpers/ArcSegment.cs
+		var pos = muzzle + dir * 16f;
+		var vel = (charge * 0.5f) * -dir;
+		var gravStep = scene.PhysicsWorld.Gravity * 0.001f;
+		var windStep = new Vector3( windForce / 2f, 0f, 0f );
+
+		var hitPos = pos;
+		var hitSomething = false;
+
+		for ( var i = 0; i < 160; i++ )
+		{
+			vel -= windStep;
+			vel -= gravStep;
+			var nextPos = (pos - vel).WithY( PlayPlaneY );
+
+			var tr = scene.Trace.Ray( pos, nextPos )
+				.Size( 4f )
+				.WithAnyTags( "solid", "terrain", "player" )
+				.WithoutTags( "dead" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+
+			if ( tr.Hit )
+			{
+				hitPos = tr.HitPosition.WithY( PlayPlaneY );
+				hitSomething = true;
+				break;
+			}
+
+			if ( nextPos.z <= 0f )
+				return default;
+
+			pos = nextPos;
+		}
+
+		if ( !hitSomething )
+			return default;
+
+		return BuildExplosionSolution( scene, standPos, shooter, facing, pitch, charge, Vector3.Zero, Vector3.Zero, hitPos, 50f, 100f, enemies, friendlies );
+	}
+
+	private static AimSolution SolvePhysicsProjectile(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		Weapon weapon,
+		string name,
+		float windForce )
+	{
+		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var dx = primaryTarget.WorldPosition.x - standPos.x;
+		var facing = dx >= 0f ? 1 : -1;
+
+		// Match each weapon's real PhysicsProjectile stats
+		float speed = 800f, mass = 57f, gravScale = 1f, blastDamage = 50f, blastRadius = 100f;
+		bool explodeOnHit = false;
+		float bounceDamping = 0.55f;
+		bool isFixedCharge = weapon.FiringType != FiringType.Charged;
+
+		if ( name.Contains( "banana" ) )
+		{
+			blastDamage = 95f; blastRadius = 165f; bounceDamping = 0.85f;
+		}
+		else if ( name.Contains( "cluster" ) )
+		{
+			blastDamage = 65f; blastRadius = 130f;
+		}
+		else if ( name.Contains( "petrol" ) )
+		{
+			speed = 1000f; blastDamage = 50f; blastRadius = 75f; explodeOnHit = true;
+		}
+		else if ( name.Contains( "gas" ) || name.Contains( "poison" ) )
+		{
+			blastDamage = 35f; blastRadius = 85f;
+		}
+		else if ( name.Contains( "elemental" ) )
+		{
+			speed = 200f; mass = 25f; gravScale = 0.2f; blastDamage = 35f; blastRadius = 60f; explodeOnHit = true;
+		}
+		else if ( name.Contains( "rocket" ) || name.Contains( "mrl" ) )
+		{
+			speed = 150f; mass = 25f; gravScale = 1f; blastDamage = 75f; blastRadius = 80f; explodeOnHit = true;
+		}
+
+		int[] charges = isFixedCharge ? [100] : [35, 60, 80, 100];
+		var best = default( AimSolution );
+		var bestScore = float.NegativeInfinity;
+
+		for ( var elev = -20f; elev <= 75f; elev += 12f )
+		{
+			var pitch = facing == 1 ? -elev : elev;
+			var dir = PitchToDirection( facing, pitch );
+
+			foreach ( var charge in charges )
+			{
+				var hitPos = SimulatePhysicsFlight( scene, shooter, muzzle, dir, charge, speed, mass, gravScale, windForce, explodeOnHit, bounceDamping );
+				if ( !hitPos.HasValue )
+					continue;
+
+				var candidate = BuildExplosionSolution( scene, standPos, shooter, facing, pitch, charge, Vector3.Zero, Vector3.Zero, hitPos.Value, blastDamage, blastRadius, enemies, friendlies );
+				if ( !candidate.Valid )
+					continue;
+
+				var score = ScoreImpact( candidate );
+				if ( score > bestScore )
+				{
+					bestScore = score;
+					best = candidate;
+				}
+			}
+		}
+
+		return best;
+	}
+
+	private static Vector3? SimulatePhysicsFlight(
+		Scene scene,
+		Grub shooter,
+		Vector3 muzzle,
+		Vector3 dir,
+		int charge,
+		float speed,
+		float mass,
+		float gravScale,
+		float windForce,
+		bool explodeOnHit,
+		float bounceDamping )
+	{
+		var pos = muzzle + dir * 18f;
+		var vel = dir * (charge * speed / MathF.Max( mass, 1f ));
+		var windAccelX = (windForce * 7500f) / MathF.Max( mass, 1f );
+		const float dt = 0.05f;
+		var bounces = 0;
+
+		for ( var step = 0; step < 80; step++ ) // 4.0 seconds fuse
+		{
+			vel.x += windAccelX * dt;
+			vel.z -= Gravity * gravScale * dt;
+			var nextPos = (pos + vel * dt).WithY( PlayPlaneY );
+
+			var tr = scene.Trace.Ray( pos, nextPos )
+				.Size( 4f )
+				.WithAnyTags( "solid", "terrain", "player" )
+				.WithoutTags( "dead" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+
+			if ( tr.Hit )
+			{
+				if ( explodeOnHit )
+					return tr.HitPosition.WithY( PlayPlaneY );
+
+				// Bounce & continue until fuse expires or velocity settles
+				pos = (tr.HitPosition + tr.Normal * 5f).WithY( PlayPlaneY );
+				vel = Vector3.Reflect( vel, tr.Normal ) * bounceDamping;
+				bounces++;
+				if ( bounces >= 4 || vel.Length < 45f )
+					return pos;
+			}
+			else
+			{
+				pos = nextPos;
+			}
+
+			if ( pos.z <= 2f )
+				return null;
+		}
+
+		return pos;
+	}
+
+	private static AimSolution SolveTargeting(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		TargetingWeapon targeting,
+		string name,
+		float windForce )
+	{
+		var terrain = GrubsTerrain.Instance;
+		var maxHeight = (terrain.IsValid() && terrain.WorldTextureHeight > 0 ? terrain.WorldTextureHeight : GrubsConfig.TerrainHeight) + 200f;
+		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+
+		// Check if sky above primary target is open.
+		var skyTr = scene.Trace.Ray( targetPos + Vector3.Up * 48f, new Vector3( targetPos.x, PlayPlaneY, maxHeight ) )
+			.WithAnyTags( "solid", "terrain" )
+			.Run();
+		var hasOpenSky = !skyTr.Hit;
+
+		// 1. Bunker Buster: shines when enemy is UNDER terrain / roof!
+		if ( name.Contains( "bunker" ) )
+		{
+			if ( hasOpenSky )
+				return default; // Save Bunker Buster for enemies under cover!
+
+			// Target terrain directly above the enemy (CanTargetTerrain = true).
+			var cursor = (skyTr.HitPosition + Vector3.Up * 12f).WithY( PlayPlaneY );
+			var sol = BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, Vector3.Zero, targetPos, 45f, 100f, enemies, friendlies );
+			if ( !sol.Valid )
+				return default;
+			return sol with { ExpectedEnemyDamage = sol.ExpectedEnemyDamage + 25f };
+		}
+
+		// 2. Airstrike: evaluate Forward (+X) and Backward (-X) 5-bomb carpet sweeps under open sky.
+		if ( name.Contains( "airstrike" ) )
+		{
+			if ( !hasOpenSky )
+				return default;
+
+			// Find valid open-air cursor slightly above enemy
+			var cursor = (targetPos + Vector3.Up * 36f).WithY( PlayPlaneY );
+			var best = default( AimSolution );
+			var bestScore = float.NegativeInfinity;
+
+			foreach ( var dir in new[] { Vector3.Forward, Vector3.Backward } )
+			{
+				var totalEnemyDmg = 0f;
+				var totalSelfDmg = 0f;
+				var totalFriendlyDmg = 0f;
+				var totalWater = 0f;
+				var kills = false;
+
+				for ( var b = -2; b <= 2; b++ )
+				{
+					var dropX = targetPos.x + dir.x * (b * 65f) + windForce * 18f;
+					var bombTr = scene.Trace.Ray( new Vector3( dropX, PlayPlaneY, maxHeight ), new Vector3( dropX, PlayPlaneY, 0f ) )
+						.WithAnyTags( "solid", "terrain", "player" )
+						.Run();
+					if ( !bombTr.Hit )
+						continue;
+
+					var bombSol = BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, dir, bombTr.HitPosition.WithY( PlayPlaneY ), 35f, 125f, enemies, friendlies );
+					totalEnemyDmg += bombSol.ExpectedEnemyDamage;
+					totalSelfDmg += bombSol.ExpectedSelfDamage;
+					totalFriendlyDmg += bombSol.ExpectedFriendlyDamage;
+					totalWater += bombSol.WaterKillScore * 0.5f;
+					kills |= bombSol.KillsAnyEnemy;
+				}
+
+				if ( totalSelfDmg > 10f || totalFriendlyDmg > 20f || totalEnemyDmg < 15f )
+					continue;
+
+				var cand = new AimSolution( true, 1, 0f, 100, cursor, dir, targetPos, totalEnemyDmg, totalSelfDmg, totalFriendlyDmg, totalWater, kills );
+				var score = ScoreImpact( cand );
+				if ( score > bestScore )
+				{
+					bestScore = score;
+					best = cand;
+				}
+			}
+
+			return best;
+		}
+
+		// 3. Concrete Garry: massive bouncing vertical bomb under open sky.
+		if ( name.Contains( "garry" ) || name.Contains( "concrete" ) )
+		{
+			if ( !hasOpenSky )
+				return default;
+
+			var cursor = (targetPos + Vector3.Up * 40f).WithY( PlayPlaneY );
+			return BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, Vector3.Zero, targetPos, 90f, 180f, enemies, friendlies );
+		}
+
+		// 4. Homing Bazooka: lock open-air cursor near enemy, launch upward into clear sky.
+		if ( name.Contains( "homing" ) )
+		{
+			var cursor = (targetPos + Vector3.Up * 28f).WithY( PlayPlaneY );
+			var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
+			var facing = targetPos.x >= standPos.x ? 1 : -1;
+
+			// Pick an upward launch direction with at least 180u clearance for the 1s pre-homing arc.
+			foreach ( var elev in new[] { 65f, 50f, 75f, 35f } )
+			{
+				var pitch = facing == 1 ? -elev : elev;
+				var dir = PitchToDirection( facing, pitch );
+				var clearTr = scene.Trace.Ray( muzzle + dir * 16f, muzzle + dir * 220f )
+					.Size( 8f )
+					.WithAnyTags( "solid", "terrain" )
+					.IgnoreGameObjectHierarchy( shooter.GameObject )
+					.Run();
+				if ( !clearTr.Hit )
+				{
+					return BuildExplosionSolution( scene, standPos, shooter, facing, pitch, 65, cursor, Vector3.Zero, targetPos, 30f, 100f, enemies, friendlies );
+				}
+			}
+		}
+
+		return default;
+	}
+
+	private static AimSolution SolveGoat(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies )
+	{
+		var dx = primaryTarget.WorldPosition.x - standPos.x;
+		var dist = MathF.Abs( dx );
+		if ( dist < 90f || dist > 650f )
+			return default;
+
+		var facing = dx >= 0f ? 1 : -1;
+		// Check immediate forward space isn't a sheer wall or instant water pit.
+		var ahead = (standPos + new Vector3( facing * 48f, 0f, 24f )).WithY( PlayPlaneY );
+		var wallTr = scene.Trace.Ray( (standPos + Vector3.Up * 24f).WithY( PlayPlaneY ), ahead )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		if ( wallTr.Hit )
+			return default;
+
+		return BuildExplosionSolution( scene, standPos, shooter, facing, 0f, 100, Vector3.Zero, Vector3.Zero, primaryTarget.WorldPosition.WithY( PlayPlaneY ), 75f, 150f, enemies, friendlies );
+	}
+
+	private static AimSolution SolveDroppable(
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		string name )
+	{
+		var isDynamite = name.Contains( "dynamite" );
+		var radius = isDynamite ? 150f : 80f;
+		var dmg = isDynamite ? 75f : 60f;
+
+		var dist = Vector3.DistanceBetween( standPos, primaryTarget.WorldPosition );
+		if ( dist > radius * 0.75f )
+			return default;
+
+		// Ignore self-damage here because BotBrain will immediately retreat during the 4s grace period!
+		var enemyDmg = 0f;
+		var friendlyDmg = 0f;
+		var kills = false;
+
+		foreach ( var e in enemies )
+		{
+			if ( !e.IsValid() ) continue;
+			var d = Vector3.DistanceBetween( standPos, e.WorldPosition );
+			if ( d < radius )
+			{
+				var ed = dmg * (1f - d / radius);
+				enemyDmg += ed;
+				if ( ed >= e.Health.CurrentHealth ) kills = true;
+			}
+		}
+
+		foreach ( var f in friendlies )
+		{
+			if ( !f.IsValid() ) continue;
+			var d = Vector3.DistanceBetween( standPos, f.WorldPosition );
+			if ( d < radius && d > 8f )
+				friendlyDmg += dmg * (1f - d / radius);
+		}
+
+		if ( enemyDmg < 15f || friendlyDmg > 20f )
+			return default;
+
+		var facing = primaryTarget.WorldPosition.x >= standPos.x ? 1 : -1;
+		return new AimSolution( true, facing, 0f, 100, Vector3.Zero, Vector3.Zero, standPos, enemyDmg, 0f, friendlyDmg, 0f, kills );
+	}
+
+	private static AimSolution SolveSpray(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		string name )
+	{
+		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var delta = targetPos - muzzle;
+		var dist = delta.Length;
+		if ( dist > 230f || dist < 15f )
+			return default;
+
+		var tr = scene.Trace.Ray( muzzle, targetPos )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		if ( tr.Hit && Vector3.DistanceBetween( tr.HitPosition, targetPos ) > 32f )
+			return default;
+
+		var facing = delta.x >= 0f ? 1 : -1;
+		var aimDir = (delta.Normal + Vector3.Up * 0.22f).Normal;
+		var pitch = DirectionToControllerPitch( aimDir, facing );
+		var dmg = name.Contains( "flame" ) ? 45f : 30f;
+
+		return new AimSolution( true, facing, pitch, 100, Vector3.Zero, Vector3.Zero, targetPos, dmg, 0f, 0f, 0f, dmg >= primaryTarget.Health.CurrentHealth );
+	}
+
+	private static AimSolution BuildExplosionSolution(
+		Scene scene,
+		Vector3 standPos,
+		Grub shooter,
+		int facing,
+		float pitch,
+		int charge,
+		Vector3 cursorTarget,
+		Vector3 airstrikeDir,
+		Vector3 impactPos,
+		float maxDamage,
+		float radius,
+		List<Grub> enemies,
+		List<Grub> friendlies )
+	{
+		var enemyDmg = 0f;
+		var selfDmg = 0f;
+		var friendlyDmg = 0f;
+		var waterScore = 0f;
+		var kills = false;
+
+		var selfDist = Vector3.DistanceBetween( standPos + Vector3.Up * 24f, impactPos );
+		if ( selfDist < radius )
+		{
+			selfDmg = maxDamage * (1f - selfDist / radius);
+		}
+
+		// Never willingly blow ourselves up severely!
+		if ( selfDmg > 18f )
+			return default;
+
+		foreach ( var e in enemies )
+		{
+			if ( !e.IsValid() ) continue;
+			var ePos = (e.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+			var d = Vector3.DistanceBetween( ePos, impactPos );
+			if ( d < radius )
+			{
+				var factor = 1f - d / radius;
+				var dmg = maxDamage * factor;
+				enemyDmg += dmg;
+				if ( dmg >= e.Health.CurrentHealth )
+					kills = true;
+
+				var pushDir = (ePos - impactPos).Normal;
+				if ( pushDir.IsNearlyZero() ) pushDir = Vector3.Up;
+				waterScore += EstimateKnockbackWaterBonus( scene, e.WorldPosition, pushDir * (260f * factor) );
+			}
+		}
+
+		foreach ( var f in friendlies )
+		{
+			if ( !f.IsValid() || f == shooter ) continue;
+			var fPos = (f.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+			var d = Vector3.DistanceBetween( fPos, impactPos );
+			if ( d < radius )
+			{
+				friendlyDmg += maxDamage * (1f - d / radius);
+			}
+		}
+
+		if ( enemyDmg < 8f && waterScore < 20f )
+			return default;
+
+		return new AimSolution(
+			Valid: true,
+			Facing: facing,
+			TargetPitch: pitch,
+			TargetCharge: charge,
+			CursorTarget: cursorTarget,
+			AirstrikeDirection: airstrikeDir,
+			ImpactPoint: impactPos,
+			ExpectedEnemyDamage: enemyDmg,
+			ExpectedSelfDamage: selfDmg,
+			ExpectedFriendlyDamage: friendlyDmg,
+			WaterKillScore: waterScore,
+			KillsAnyEnemy: kills
+		);
+	}
+
+	private static float EstimateKnockbackWaterBonus( Scene scene, Vector3 enemyPos, Vector3 knockVel )
+	{
+		if ( knockVel.Length < 40f )
+			return 0f;
+
+		var pos = (enemyPos + Vector3.Up * 16f).WithY( PlayPlaneY );
+		var vel = knockVel;
+		const float dt = 0.08f;
+
+		for ( var i = 0; i < 20; i++ )
+		{
+			vel.z -= Gravity * dt;
+			var next = (pos + vel * dt).WithY( PlayPlaneY );
+
+			if ( next.z <= 8f )
+				return 95f; // High chance of knocking enemy into water!
+
+			var tr = scene.Trace.Ray( pos, next )
+				.WithAnyTags( "solid", "terrain" )
+				.Run();
+			if ( tr.Hit )
+				return 0f;
+
+			pos = next;
+		}
+
+		return 0f;
+	}
+
+	private static float ScoreImpact( AimSolution s )
+	{
+		return s.ExpectedEnemyDamage
+			+ s.WaterKillScore
+			+ (s.KillsAnyEnemy ? 45f : 0f)
+			- s.ExpectedSelfDamage * 3.0f
+			- s.ExpectedFriendlyDamage * 2.5f;
+	}
+
+	private static float PointToSegmentDist( Vector3 p, Vector3 a, Vector3 b )
+	{
+		var ab = b - a;
+		var lenSq = ab.LengthSquared;
+		if ( lenSq < 0.001f )
+			return Vector3.DistanceBetween( p, a );
+		var t = (Vector3.Dot( p - a, ab ) / lenSq).Clamp( 0f, 1f );
+		return Vector3.DistanceBetween( p, a + ab * t );
+	}
+}

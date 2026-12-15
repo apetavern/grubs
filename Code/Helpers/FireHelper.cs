@@ -14,7 +14,7 @@ public sealed class FireHelper : Component
 	[Property] private float FireLifetime { get; set; } = 3f;
 	[Property] private float MinParticleSpeed { get; set; } = 100f;
 
-	[Sync] private NetList<FireParticle> FireParticles { get; set; } = new();
+	[Sync] public NetList<FireParticle> FireParticles { get; private set; } = new();
 	private List<GameObject> FireObjects { get; set; } = new();
 
 	public FireHelper()

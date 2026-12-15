@@ -1,6 +1,7 @@
 ﻿using Grubs.Equipment.Gadgets.Projectiles;
 using Grubs.Pawn;
 using Grubs.Systems.GameMode;
+using Grubs.Systems.Pawn;
 using Grubs.UI;
 
 namespace Grubs.Equipment.Weapons;
@@ -65,16 +66,19 @@ public partial class Weapon : Component
 		if ( TimesUsed >= MaxUses )
 			return;
 
+		var input = OwnerInput;
+		var isBot = IsBotOwner;
+
 		if ( FiringType is FiringType.Charged )
 		{
-			if ( Input.Down( "fire" ) )
+			if ( input?.FireDown ?? Input.Down( "fire" ) )
 			{
 				OnChargedHeld();
 				if ( _weaponCharge < 100 )
 					return;
 			}
 
-			if ( Input.Released( "fire" ) || _weaponCharge >= 100 )
+			if ( (input?.FireReleased ?? Input.Released( "fire" )) || _weaponCharge >= 100 )
 			{
 				IsFiring = true;
 				IsCharging = false;
@@ -98,7 +102,7 @@ public partial class Weapon : Component
 		}
 		else if ( FiringType is FiringType.Instant )
 		{
-			if ( Input.Pressed( "fire" ) )
+			if ( input?.FirePressed ?? Input.Pressed( "fire" ) )
 			{
 				IsFiring = true;
 
@@ -111,12 +115,12 @@ public partial class Weapon : Component
 
 				TimeSinceLastUsed = 0;
 
-				if ( Input.UsingController ) Input.TriggerHaptics( 0, 0.25f, rightTrigger: 0.25f );
+				if ( !isBot && Input.UsingController ) Input.TriggerHaptics( 0, 0.25f, rightTrigger: 0.25f );
 			}
 		}
 		else if ( FiringType is FiringType.Cursor )
 		{
-			if ( Input.Pressed( "fire" ) )
+			if ( input?.FirePressed ?? Input.Pressed( "fire" ) )
 			{
 				IsFiring = true;
 
@@ -127,7 +131,7 @@ public partial class Weapon : Component
 
 				TimeSinceLastUsed = 0;
 
-				if ( Input.UsingController ) Input.TriggerHaptics( 0, 0.25f, rightTrigger: 0.25f );
+				if ( !isBot && Input.UsingController ) Input.TriggerHaptics( 0, 0.25f, rightTrigger: 0.25f );
 			}
 		}
 		else if ( FiringType is FiringType.Complex )
@@ -136,7 +140,7 @@ public partial class Weapon : Component
 		}
 		else if ( FiringType is FiringType.Continuous )
 		{
-			if ( Input.Down( "fire" ) && TimesUsed < MaxUses && TimeSinceLastUsed > Cooldown )
+			if ( (input?.FireDown ?? Input.Down( "fire" )) && TimesUsed < MaxUses && TimeSinceLastUsed > Cooldown )
 			{
 				IsFiring = true;
 
@@ -147,16 +151,20 @@ public partial class Weapon : Component
 				else
 					FireImmediate();
 
-				if ( Input.UsingController ) Input.TriggerHaptics( 0, 0.25f, rightTrigger: 0.25f );
+				if ( !isBot && Input.UsingController ) Input.TriggerHaptics( 0, 0.25f, rightTrigger: 0.25f );
 
 				TimeSinceLastUsed = 0;
-				if ( StartMultiplier > 1 && Input.Pressed( "fire" ) )
+				if ( StartMultiplier > 1 && (input?.FirePressed ?? Input.Pressed( "fire" )) )
 					TimesUsed += StartMultiplier - 1;
 
 				FireFinished();
 			}
 		}
 	}
+
+	protected PlayerInput OwnerInput => Equipment?.Grub?.Owner?.PlayerInput;
+	protected bool IsBotOwner => Equipment?.Grub?.Owner?.IsBot ?? false;
+	public int CurrentCharge => _weaponCharge;
 
 	protected virtual void FireImmediate() { }
 	protected virtual void FireCharged( int charge ) { }
@@ -263,7 +271,7 @@ public partial class Weapon : Component
 
 		_weaponCharge = (int)Math.Clamp( _startedCharging / 2f * 100f, 0f, 100f );
 
-		if ( Input.UsingController ) Input.TriggerHaptics( 0, _weaponCharge / 100f, rightTrigger: _weaponCharge / 100f );
+		if ( !IsBotOwner && Input.UsingController ) Input.TriggerHaptics( 0, _weaponCharge / 100f, rightTrigger: _weaponCharge / 100f );
 	}
 
 	public Vector3 GetStartPosition( bool isDroppable = false )

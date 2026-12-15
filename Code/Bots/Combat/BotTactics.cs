@@ -1,0 +1,498 @@
+using Grubs.Bots.Navigation;
+using Grubs.Drops;
+using Grubs.Equipment;
+using Grubs.Equipment.Tools;
+using Grubs.Equipment.Weapons;
+using Grubs.Systems.Pawn;
+using Grubs.Systems.Pawn.Grubs;
+
+namespace Grubs.Bots.Combat;
+
+public enum BotPlanKind
+{
+	Attack,
+	GrabCrate,
+	Teleport,
+	Girder,
+	Blowtorch,
+	SkipTurn
+}
+
+public sealed class BotPlan
+{
+	public BotPlanKind Kind { get; init; }
+	public NavNode MoveToNode { get; init; }
+	public List<NavStep> Path { get; init; } = new();
+	public Grub TargetGrub { get; init; }
+	public Equipment.Equipment Equipment { get; init; }
+	public AimSolution Solution { get; init; }
+	public float Score { get; init; }
+}
+
+/// <summary>
+/// Evaluates candidate (FiringPosition, Target, Weapon, AimSolution) tuples across reachable
+/// terrain nodes and picks the highest-utility tactical play, including crate opportunism,
+/// mobility fallbacks (Teleporter / Blowtorch), and post-shot retreat paths.
+/// </summary>
+public static class BotTactics
+{
+	public static BotPlan TryBuildNearbyCratePlan(
+		Scene scene,
+		TerrainNavGraph graph,
+		Grub shooter )
+	{
+		if ( graph == null || !shooter.IsValid() )
+			return null;
+
+		var crates = scene.GetAllComponents<Crate>().Where( c => c.IsValid() ).ToList();
+		if ( crates.Count == 0 )
+			return null;
+
+		NavNode bestNode = null;
+		var bestScore = float.NegativeInfinity;
+
+		foreach ( var crate in crates )
+		{
+			var directDist = Vector3.DistanceBetween( shooter.WorldPosition, crate.WorldPosition );
+			if ( directDist > 260f )
+				continue;
+
+			// Skip health crates if already basically full HP.
+			if ( crate.DropType == DropType.Health && shooter.HealthPercentage >= 0.92f )
+				continue;
+
+			var node = graph.FindNearestReachableNode( crate.WorldPosition, 64f );
+			if ( node == null || node.Id == graph.StartNodeId )
+				continue;
+
+			// Don't go out of the way or through hazards just for a crate.
+			if ( node.ReachCost > 240f || node.HazardCost >= 40f )
+				continue;
+
+			var value = crate.DropType == DropType.Health
+				? (shooter.HealthPercentage < 0.65f ? 120f : 70f)
+				: 100f;
+			var score = value - node.ReachCost * 0.45f - node.HazardCost;
+
+			if ( score > bestScore )
+			{
+				bestScore = score;
+				bestNode = node;
+			}
+		}
+
+		if ( bestNode == null )
+			return null;
+
+		var path = graph.FindPath( bestNode.Id );
+		if ( path.Count == 0 )
+			return null;
+
+		return new BotPlan
+		{
+			Kind = BotPlanKind.GrabCrate,
+			MoveToNode = bestNode,
+			Path = path,
+			Score = bestScore
+		};
+	}
+
+	public static BotPlan ChoosePlan(
+		Scene scene,
+		Player botPlayer,
+		Grub shooter,
+		TerrainNavGraph graph,
+		BotDifficultySettings diff,
+		bool isStuck = false )
+	{
+		var allGrubs = scene.GetAllComponents<Grub>()
+			.Where( g => g.IsValid() && g.Health.IsValid() && g.Health.CurrentHealth > 0f )
+			.ToList();
+
+		var enemies = allGrubs.Where( g => g.Owner != botPlayer ).ToList();
+		var friendlies = allGrubs.Where( g => g.Owner == botPlayer ).ToList();
+
+		var inventory = botPlayer.Inventory;
+		var availableEquipment = inventory.IsValid()
+			? inventory.Equipment.Where( e => e.IsValid() && e.Data.IsValid() && e.Ammo != 0 ).ToList()
+			: new List<Equipment.Equipment>();
+
+		if ( enemies.Count == 0 || availableEquipment.Count == 0 )
+		{
+			return BuildSkipFallback( graph, availableEquipment );
+		}
+
+		// Collect candidate standing nodes: current position + up to 7 diverse reachable tactical nodes
+		// (closest to enemies, highest vantage points, and near crates).
+		var candidateNodes = SelectCandidateFiringNodes( scene, graph, shooter, enemies );
+		var hasSafeRetreat = graph.Nodes.Any( n =>
+			n.Id != graph.StartNodeId
+			&& !float.IsInfinity( n.ReachCost )
+			&& n.ReachCost < 220f
+			&& n.HazardCost < 25f
+			&& Vector3.DistanceBetween( n.Position, shooter.WorldPosition ) > 85f );
+
+		// Filter to usable offensive weapons (exclude pure mobility/skip tools from offensive pass).
+		var offensiveWeapons = availableEquipment.Where( e =>
+		{
+			var w = e.Components.Get<Weapon>();
+			if ( !w.IsValid() ) return false;
+			if ( w is SkipTurnWeapon or TeleportTool or GirderTool or JetpackTool or TorchWeapon )
+				return false;
+			return true;
+		} ).ToList();
+
+		BotPlan bestPlan = null;
+		var bestScore = float.NegativeInfinity;
+
+		// Prioritize up to 3 most relevant enemies (closest + lowest HP).
+		var prioritizedEnemies = enemies
+			.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) * 0.5f + e.Health.CurrentHealth * 2.5f )
+			.Take( 3 )
+			.ToList();
+
+		foreach ( var node in candidateNodes )
+		{
+			var movePenalty = node.ReachCost * 0.08f + node.HazardCost * 0.25f;
+			var crateBonus = EvaluateCrateBonusAtNode( scene, node.Position, shooter );
+
+			foreach ( var enemy in prioritizedEnemies )
+			{
+				foreach ( var eq in offensiveWeapons )
+				{
+					var sol = BotBallistics.SolveWeapon( scene, shooter, node.Position, enemy, enemies, friendlies, eq, diff, hasSafeRetreat );
+					if ( !sol.Valid )
+						continue;
+
+					var score = ScorePlan( sol, eq, movePenalty, crateBonus, diff );
+					if ( score > bestScore )
+					{
+						bestScore = score;
+						bestPlan = new BotPlan
+						{
+							Kind = BotPlanKind.Attack,
+							MoveToNode = node,
+							Path = graph.FindPath( node.Id ),
+							TargetGrub = enemy,
+							Equipment = eq,
+							Solution = sol,
+							Score = score
+						};
+					}
+				}
+			}
+		}
+
+		// If stuck, low HP and exposed, or no strong offensive shot was found, consider Teleporter, Girder bunker, or Blowtorch!
+		var wantsEscapeOrBunker = isStuck || bestPlan == null || bestPlan.Score < 22f;
+		if ( (diff.AllowUtilityTools || isStuck) && wantsEscapeOrBunker )
+		{
+			var telePlan = TryBuildTeleportPlan( scene, shooter, enemies, availableEquipment, isStuck );
+			if ( telePlan != null && (bestPlan == null || telePlan.Score > bestPlan.Score) )
+				bestPlan = telePlan;
+
+			var girderPlan = TryBuildGirderBunkerPlan( scene, shooter, graph, enemies, availableEquipment, isStuck );
+			if ( girderPlan != null && (bestPlan == null || girderPlan.Score > bestPlan.Score) )
+				bestPlan = girderPlan;
+
+			var torchPlan = TryBuildBlowtorchPlan( scene, graph, shooter, enemies, availableEquipment );
+			if ( torchPlan != null && (bestPlan == null || torchPlan.Score > bestPlan.Score) )
+				bestPlan = torchPlan;
+		}
+		else if ( diff.AllowUtilityTools && shooter.HealthPercentage < 0.45f )
+		{
+			// Low-HP bot can proactively bunker itself in with a girder if exposed to open sky and only has a mediocre shot.
+			var girderPlan = TryBuildGirderBunkerPlan( scene, shooter, graph, enemies, availableEquipment, false );
+			if ( girderPlan != null && (bestPlan == null || girderPlan.Score > bestPlan.Score) )
+				bestPlan = girderPlan;
+		}
+
+		return bestPlan ?? BuildSkipFallback( graph, availableEquipment );
+	}
+
+	public static List<NavStep> FindRetreatPath(
+		TerrainNavGraph graph,
+		Vector3 currentPos,
+		Vector3 dangerPos )
+	{
+		if ( graph == null || graph.Nodes.Count == 0 )
+			return new List<NavStep>();
+
+		NavNode best = null;
+		var bestScore = float.NegativeInfinity;
+
+		foreach ( var n in graph.Nodes )
+		{
+			if ( n.Id == graph.StartNodeId || float.IsInfinity( n.ReachCost ) || n.ReachCost > 260f )
+				continue;
+
+			var distFromDanger = Vector3.DistanceBetween( n.Position, dangerPos ).Clamp( 0f, 260f );
+			var heightSafety = MathF.Min( n.Position.z, 250f ) * 0.25f;
+			var coverBonus = n.HasSkyClearance ? 0f : 22f; // Prefer a roof overhead for safety!
+			var score = distFromDanger + heightSafety + coverBonus - n.HazardCost * 1.5f - n.ReachCost * 0.2f;
+
+			if ( score > bestScore )
+			{
+				bestScore = score;
+				best = n;
+			}
+		}
+
+		return best != null ? graph.FindPath( best.Id ) : new List<NavStep>();
+	}
+
+	private static List<NavNode> SelectCandidateFiringNodes(
+		Scene scene,
+		TerrainNavGraph graph,
+		Grub shooter,
+		List<Grub> enemies )
+	{
+		var selected = new List<NavNode>();
+		if ( graph.StartNodeId >= 0 && graph.StartNodeId < graph.Nodes.Count )
+			selected.Add( graph.Nodes[graph.StartNodeId] );
+
+		var reachable = graph.Nodes
+			.Where( n => n.Id != graph.StartNodeId && !float.IsInfinity( n.ReachCost ) && n.ReachCost < 420f && n.HazardCost < 80f )
+			.ToList();
+
+		if ( reachable.Count == 0 )
+			return selected;
+
+		var closestEnemy = enemies.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) ).First();
+
+		// 1. Closest reachable node to nearest enemy (enables melee / dynamite / shotgun!)
+		AddDistinct( selected, reachable.OrderBy( n => Vector3.DistanceBetween( n.Position, closestEnemy.WorldPosition ) ).FirstOrDefault() );
+
+		// 2. Highest reachable vantage point (great for bazooka/grenade arcs)
+		AddDistinct( selected, reachable.OrderByDescending( n => n.Position.z - n.ReachCost * 0.15f ).FirstOrDefault() );
+
+		// 3. Left & right offset nodes (peeking around terrain lips / overhangs)
+		AddDistinct( selected, reachable.Where( n => n.Position.x < shooter.WorldPosition.x - 45f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
+		AddDistinct( selected, reachable.Where( n => n.Position.x > shooter.WorldPosition.x + 45f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
+
+		// 4. Node near any reachable Crate
+		var crates = scene.GetAllComponents<Crate>().Where( c => c.IsValid() ).ToList();
+		foreach ( var crate in crates.Take( 2 ) )
+		{
+			var nearCrate = reachable
+				.Where( n => Vector3.DistanceBetween( n.Position, crate.WorldPosition ) < 80f )
+				.OrderBy( n => n.ReachCost )
+				.FirstOrDefault();
+			AddDistinct( selected, nearCrate );
+		}
+
+		return selected;
+	}
+
+	private static void AddDistinct( List<NavNode> list, NavNode node )
+	{
+		if ( node == null ) return;
+		if ( list.Any( existing => Vector3.DistanceBetween( existing.Position, node.Position ) < 32f ) )
+			return;
+		list.Add( node );
+	}
+
+	private static float EvaluateCrateBonusAtNode( Scene scene, Vector3 nodePos, Grub shooter )
+	{
+		var bonus = 0f;
+		foreach ( var crate in scene.GetAllComponents<Crate>() )
+		{
+			if ( !crate.IsValid() ) continue;
+			if ( Vector3.DistanceBetween( nodePos, crate.WorldPosition ) < 64f )
+			{
+				if ( crate.DropType == DropType.Health )
+					bonus += shooter.HealthPercentage < 0.7f ? 32f : 8f;
+				else
+					bonus += 22f;
+			}
+		}
+		return bonus;
+	}
+
+	private static float ScorePlan(
+		AimSolution sol,
+		Equipment.Equipment eq,
+		float movePenalty,
+		float crateBonus,
+		BotDifficultySettings diff )
+	{
+		var score = sol.ExpectedEnemyDamage * 1.25f
+			+ sol.WaterKillScore * 1.15f
+			+ (sol.KillsAnyEnemy ? 55f : 0f)
+			+ crateBonus
+			- sol.ExpectedSelfDamage * 3.5f
+			- sol.ExpectedFriendlyDamage * 3.0f
+			- movePenalty;
+
+		// Ammo conservation: slightly prefer infinite weapons (-1) unless limited weapon gives strong payoff.
+		if ( eq.Ammo > 0 )
+		{
+			var isRare = eq.Data.DropChance > 0f && eq.Data.DefaultAmmo == 0;
+			score -= isRare ? 12f : 4f;
+		}
+
+		// Slight variety noise so bots don't repeat the exact same weapon every turn.
+		score += Game.Random.Float( -diff.UtilityNoise, diff.UtilityNoise );
+		return score;
+	}
+
+	private static BotPlan TryBuildTeleportPlan(
+		Scene scene,
+		Grub shooter,
+		List<Grub> enemies,
+		List<Equipment.Equipment> available,
+		bool isStuck )
+	{
+		var teleEq = available.FirstOrDefault( e => e.Components.Get<TeleportTool>().IsValid() );
+		if ( teleEq == null )
+			return null;
+
+		var target = enemies.OrderBy( e => e.Health.CurrentHealth ).First();
+		var bestSpot = Vector3.Zero;
+		var bestScore = float.NegativeInfinity;
+
+		// Sample high, open, safe spots around the map near an enemy or high ground.
+		for ( var dx = -300f; dx <= 300f; dx += 60f )
+		{
+			var x = target.WorldPosition.x + dx;
+			var tr = scene.Trace.Ray( new Vector3( x, TerrainNavGraph.PlayPlaneY, 900f ), new Vector3( x, TerrainNavGraph.PlayPlaneY, 48f ) )
+				.WithAnyTags( "solid", "terrain" )
+				.Run();
+
+			if ( !tr.Hit || tr.HitPosition.z < 64f || tr.Normal.z < 0.7f )
+				continue;
+
+			var candidate = (tr.HitPosition + Vector3.Up * 16f).WithY( TerrainNavGraph.PlayPlaneY );
+			if ( Vector3.DistanceBetween( candidate, shooter.WorldPosition ) < 100f )
+				continue;
+
+			var box = scene.Trace.Box( shooter.CharacterController.BoundingBox, candidate, candidate )
+				.WithAnyTags( "solid", "terrain" )
+				.Run();
+			if ( box.Hit )
+				continue;
+
+			var score = candidate.z * 0.2f + (320f - MathF.Abs( dx )) * 0.1f;
+			if ( score > bestScore )
+			{
+				bestScore = score;
+				bestSpot = candidate;
+			}
+		}
+
+		if ( bestSpot == Vector3.Zero )
+			return null;
+
+		return new BotPlan
+		{
+			Kind = BotPlanKind.Teleport,
+			TargetGrub = target,
+			Equipment = teleEq,
+			Solution = new AimSolution( true, 1, 0f, 100, bestSpot, Vector3.Zero, bestSpot, 0f, 0f, 0f, 0f, false ),
+			Score = isStuck ? 38f : 26f
+		};
+	}
+
+	private static BotPlan TryBuildGirderBunkerPlan(
+		Scene scene,
+		Grub shooter,
+		TerrainNavGraph graph,
+		List<Grub> enemies,
+		List<Equipment.Equipment> available,
+		bool isStuck )
+	{
+		var girderEq = available.FirstOrDefault( e => e.Components.Get<GirderTool>().IsValid() );
+		if ( girderEq == null )
+			return null;
+
+		var girderTool = girderEq.Components.Get<GirderTool>();
+		if ( !girderTool.IsValid() || !girderTool.CursorCollider.IsValid() || girderTool.CursorCollider.Model is null )
+			return null;
+
+		// Only bunker if currently exposed to open sky (no roof already protecting the bot).
+		var startNode = graph.StartNodeId >= 0 && graph.StartNodeId < graph.Nodes.Count ? graph.Nodes[graph.StartNodeId] : null;
+		if ( startNode != null && !startNode.HasSkyClearance && !isStuck )
+			return null;
+
+		var bounds = girderTool.CursorCollider.Model.Bounds.Grow( -2f );
+		var basePos = shooter.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+
+		// Try placing a protective roof girder right above the grub's head at several offsets.
+		Vector3[] offsets =
+		[
+			new Vector3( 0f, 0f, 82f ),
+			new Vector3( 0f, 0f, 96f ),
+			new Vector3( 24f, 0f, 84f ),
+			new Vector3( -24f, 0f, 84f ),
+			new Vector3( 0f, 0f, 112f )
+		];
+
+		foreach ( var offset in offsets )
+		{
+			var candidate = basePos + offset;
+			if ( candidate.Distance( shooter.WorldPosition ) > 240f )
+				continue;
+
+			var tr = scene.Trace.Box( bounds, candidate, candidate )
+				.Rotated( Rotation.Identity )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+
+			if ( !tr.Hit )
+			{
+				var score = isStuck ? 30f : (shooter.HealthPercentage < 0.45f ? 32f : 22f);
+				return new BotPlan
+				{
+					Kind = BotPlanKind.Girder,
+					TargetGrub = enemies.FirstOrDefault(),
+					Equipment = girderEq,
+					Solution = new AimSolution( true, 1, 0f, 100, candidate, Vector3.Zero, candidate, 0f, 0f, 0f, 0f, false ),
+					Score = score
+				};
+			}
+		}
+
+		return null;
+	}
+
+	private static BotPlan TryBuildBlowtorchPlan(
+		Scene scene,
+		TerrainNavGraph graph,
+		Grub shooter,
+		List<Grub> enemies,
+		List<Equipment.Equipment> available )
+	{
+		var torchEq = available.FirstOrDefault( e => e.Components.Get<TorchWeapon>().IsValid() );
+		if ( torchEq == null )
+			return null;
+
+		var closest = enemies.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) ).First();
+		var delta = closest.WorldPosition - shooter.WorldPosition;
+		if ( delta.Length > 260f )
+			return null;
+
+		var dir = delta.Normal;
+		var facing = dir.x >= 0f ? 1 : -1;
+		var pitch = BotBallistics.DirectionToControllerPitch( dir, facing );
+
+		return new BotPlan
+		{
+			Kind = BotPlanKind.Blowtorch,
+			TargetGrub = closest,
+			Equipment = torchEq,
+			Solution = new AimSolution( true, facing, pitch, 100, Vector3.Zero, Vector3.Zero, closest.WorldPosition, 12f, 0f, 0f, 0f, false ),
+			Score = 16f
+		};
+	}
+
+	private static BotPlan BuildSkipFallback( TerrainNavGraph graph, List<Equipment.Equipment> available )
+	{
+		var skipEq = available.FirstOrDefault( e => e.Components.Get<SkipTurnWeapon>().IsValid() );
+		return new BotPlan
+		{
+			Kind = BotPlanKind.SkipTurn,
+			Equipment = skipEq,
+			Score = -100f
+		};
+	}
+}

@@ -37,7 +37,8 @@ public sealed class GirderTool : Tool
 		if ( !CursorVisual.IsValid() || !CursorCollider.IsValid() )
 			return;
 
-		Cursor.Enabled( "clicktool", Equipment.Deployed );
+		if ( !IsBotOwner )
+			Cursor.Enabled( "clicktool", Equipment.Deployed );
 		CursorVisual.Enabled = Equipment.Deployed;
 		CursorCollider.Enabled = Equipment.Deployed;
 
@@ -51,12 +52,15 @@ public sealed class GirderTool : Tool
 			return;
 		
 		CursorVisual.WorldPosition = player.MousePosition;
-		CursorVisual.WorldRotation *= Rotation.FromPitch( Input.UsingController ? Input.GetAnalog( InputAnalog.LeftStickY ) : Input.MouseWheel.y * 10f );
+		var wheelDelta = IsBotOwner
+			? (OwnerInput?.MouseWheelY ?? 0f) * 10f
+			: (Input.UsingController ? Input.GetAnalog( InputAnalog.LeftStickY ) : Input.MouseWheel.y * 10f);
+		CursorVisual.WorldRotation *= Rotation.FromPitch( wheelDelta );
 
-		if ( Input.UsingController )
+		if ( !IsBotOwner && Input.UsingController )
 			GrubFollowCamera.Local?.PanCamera();
 
-		if ( GrubFollowCamera.Local.IsValid() )
+		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.Distance = 1024f;
 		
 		var isValidPlacement = CheckValidPlacement();
@@ -67,15 +71,18 @@ public sealed class GirderTool : Tool
 	{
 		base.OnDeploy();
 
-		if ( GrubFollowCamera.Local.IsValid() )
+		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.AutomaticRefocus = false;
+
+		if ( IsBotOwner && CursorVisual.IsValid() )
+			CursorVisual.WorldRotation = Rotation.Identity;
 	}
 
 	public override void OnHolster()
 	{
 		base.OnHolster();
 
-		if ( GrubFollowCamera.Local.IsValid() )
+		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.AutomaticRefocus = true;
 	}
 

@@ -24,7 +24,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 	
 	protected override void OnStart()
 	{
-		if ( IsProxy )
+		if ( IsProxy || (Player.IsValid() && Player.IsBot) )
 			return;
 
 		Local = this;
@@ -94,7 +94,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 	{
 		base.OnUpdate();
 
-		if ( IsProxy )
+		if ( IsProxy || (Player.IsValid() && Player.IsBot) )
 			return;
 	
 		if ( Input.Pressed( "toggle_inventory" ) )

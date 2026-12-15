@@ -7,12 +7,21 @@
 
 <root>
     <div class="avatar-container bg-@Color-med" style="transform: rotate(@(Game.Random.Int(-2, 2))deg);)">
-        <img class="avatar" src="avatar:@Player.Network.Owner.SteamId" />
+        @if (Player.IsBot)
+        {
+            <div class="avatar bg-@Color-dark" style="width: 52px; height: 52px; border-radius: 4px; align-items: center; justify-content: center;">
+                <i class="text-@Color-light" style="font-size: 36px; align-items: center; justify-content: center;">smart_toy</i>
+            </div>
+        }
+        else
+        {
+            <img class="avatar" src="avatar:@Player.Network.Owner.SteamId" />
+        }
         <div class="health-percentage text-stroke-@Color-med text-@Color-light">@Player.GetHealthPercentage%</div>
     </div>
     <div class="name-bar bg-@Color-dark">
         <div class="percentage-bar bg-@Color-med" style="width: @Player.GetHealthPercentage%" />
-        <label class="text-@Color-light">@Player.Network.Owner.DisplayName</label>
+        <label class="text-@Color-light">@Player.DisplayName</label>
     </div>
     @* <i class="icon" style="color: green; opacity: @(IsTalking() ? 1 : 0); transform: scale(@AmplitudeToScale())">record_voice_over</i> *@
     @* <i class="icon" style="color: red; opacity: @(IsMuted() ? 1 : 0)">voice_over_off</i> *@

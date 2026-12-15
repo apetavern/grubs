@@ -1,30 +1,48 @@
 ﻿@namespace Grubs.UI.GameLanding
 
+@using Grubs.Systems.Network
 @using Grubs.Systems.Pawn
 @using Sandbox.Services
 
 @inherits Panel
 
-@if (!Player.IsValid() || Connection is null)
+@if (!Player.IsValid() || (!Player.IsBot && Connection is null))
 {
-    Log.Info( $"{Connection} (Connection) is null?" );
     return;
 }
 
 <root>
     <div class="avatar bg-@Color-med" style="transform: rotate(@(AvatarRotationDegrees)deg)">
-        <img src="avatar:@Connection.SteamId"/>
+        @if (Player.IsBot)
+        {
+            <div class="bot-avatar bg-@Color-dark">
+                <i class="bot-icon text-@Color-light">smart_toy</i>
+            </div>
+        }
+        else
+        {
+            <img src="avatar:@Connection.SteamId"/>
+        }
     </div>
     <div class="info bg-@Color-med text-@Color-light">
-        <div class="name">
-            <label class="name-text">@Connection.DisplayName</label>
+        <div class="header-row">
+            <label class="name-text">@Player.DisplayName</label>
+            @if (Player.IsBot && IsHost)
+            {
+                <button class="bot-remove bg-@Color-dark text-@Color-light" onclick=@RemoveBot>
+                    <i>close</i>
+                </button>
+            }
         </div>
-        @* <div class="stats"> *@
-        @*     @foreach (var stat in GetStats(2)) *@
-        @*     { *@
-        @*         <label>@stat.Title: @stat.Value</label> *@
-        @*     } *@
-        @* </div> *@
+        @if (Player.IsBot)
+        {
+            <div class="sub-row">
+                <label class="role-tag">BOT</label>
+                <button class="bot-diff bg-@Color-dark text-@Color-light" onclick=@CycleDifficulty>
+                    @Player.BotDifficulty.ToString()
+                </button>
+            </div>
+        }
     </div>
 </root>
 
@@ -33,6 +51,21 @@
     public Player Player { get; set; }
     private Connection Connection => Player.Network.Owner;
     private string Color => Player?.PlayerColor.ToString();
+    private bool IsHost => Connection.Local == Connection.Host;
+
+    private void CycleDifficulty()
+    {
+        if (!IsHost || !Player.IsValid() || !Player.IsBot)
+            return;
+        GrubsNetworkManager.Instance?.CycleBotDifficulty(Player);
+    }
+
+    private void RemoveBot()
+    {
+        if (!IsHost || !Player.IsValid() || !Player.IsBot)
+            return;
+        GrubsNetworkManager.Instance?.RemoveBot(Player);
+    }
 
     private int _statIndex = 0;
     private TimeSince _timeSinceStatsChanged;
@@ -77,6 +110,6 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(Player, Player?.PlayerColor, Connection?.Id, _statIndex);
+        return HashCode.Combine(Player, Player?.PlayerColor, Player?.IsBot, Player?.BotDifficulty, Player?.BotName, Connection?.Id, _statIndex);
     }
 }

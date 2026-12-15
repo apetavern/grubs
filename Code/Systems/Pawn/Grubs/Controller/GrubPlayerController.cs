@@ -16,11 +16,16 @@ public sealed partial class GrubPlayerController : Component
 	[Property] public Vector3 Gravity { get; set; } = new( 0, 0, 800 );
 	[Property] public float WishSpeed { get; set; } = 80f;
 
-	public float MouseLookInput => Input.Down( "precision_aim" ) ? Mouse.Delta.y * -0.25f : 0f;
-	public float MoveInput => ShouldAcceptInput() ? Input.AnalogMove.y : 0f;
+	private bool IsBotOwner => Grub.IsValid() && Grub.Owner.IsValid() && Grub.Owner.IsBot;
+	private PlayerInput OwnerInput => Grub.IsValid() && Grub.Owner.IsValid() ? Grub.Owner.PlayerInput : null;
+
+	public float MouseLookInput => !IsBotOwner && Input.Down( "precision_aim" ) ? Mouse.Delta.y * -0.25f : 0f;
+	public float MoveInput => ShouldAcceptInput() ? (OwnerInput?.AnalogMove.y ?? Input.AnalogMove.y) : 0f;
 
 	public float LookInput => ShouldAcceptInput()
-		? Input.UsingController ? -Input.GetAnalog( InputAnalog.RightStickY ) : Input.AnalogMove.x + MouseLookInput
+		? IsBotOwner
+			? (OwnerInput?.BotLookInput ?? 0f)
+			: (Input.UsingController ? -Input.GetAnalog( InputAnalog.RightStickY ) : Input.AnalogMove.x + MouseLookInput)
 		: 0f;
 
 	[Sync] public Angles LookAngles { get; set; }
@@ -117,7 +122,7 @@ public sealed partial class GrubPlayerController : Component
 		if ( IsChargingBackflip || !IsGrounded || !ShouldAcceptMoveInput() )
 			return;
 
-		if ( Input.Pressed( "jump" ) )
+		if ( OwnerInput?.ConsumeJumpPressed() ?? Input.Pressed( "jump" ) )
 		{
 			CharacterController.SetVelocity( new Vector3( Facing * 175f, 0f, 220f ) );
 			CharacterController.ReleaseFromGround();
@@ -133,10 +138,11 @@ public sealed partial class GrubPlayerController : Component
 			BackflipCharge = 0f;
 		}
 
-		if ( !Input.Down( "backflip" ) && IsChargingBackflip )
+		var backflipDown = OwnerInput?.BackflipDown ?? Input.Down( "backflip" );
+		if ( !backflipDown && IsChargingBackflip )
 			DoBackflip();
 
-		if ( Input.Down( "backflip" ) && IsGrounded && ShouldAcceptMoveInput() )
+		if ( backflipDown && IsGrounded && ShouldAcceptMoveInput() )
 		{
 			IsChargingBackflip = true;
 			BackflipCharge += 0.02f;
@@ -215,7 +221,7 @@ public sealed partial class GrubPlayerController : Component
 		if ( !Grub.IsActive() )
 			return false;
 
-		if ( Input.UsingController && Cursor.IsEnabled() )
+		if ( !IsBotOwner && Input.UsingController && Cursor.IsEnabled() )
 			return false;
 		
 		return true;

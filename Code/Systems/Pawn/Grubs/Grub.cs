@@ -47,7 +47,7 @@ public sealed class Grub : Component, IResolvable
 		if ( !IsProxy )
 			Name = Game.Random.FromList( GrubsConfig.PresetGrubNames );
 
-		if ( Networking.IsHost )
+		if ( Networking.IsHost && !(Owner.IsValid() && Owner.IsBot) )
 		{
 			var avatarData = Network.Owner.GetUserData( "avatar" );
 			DressGrub( avatarData );

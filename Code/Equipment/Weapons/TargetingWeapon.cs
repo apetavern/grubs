@@ -31,7 +31,8 @@ public sealed class TargetingWeapon : Weapon
 		if ( IsProxy || !Equipment.IsValid() )
 			return;
 
-		Cursor.Enabled( "clicktool", Equipment.Deployed && ProjectileTarget == Vector3.Zero && CursorModel is null );
+		if ( !IsBotOwner )
+			Cursor.Enabled( "clicktool", Equipment.Deployed && ProjectileTarget == Vector3.Zero && CursorModel is null );
 		
 		if ( CursorModel.IsValid() )
 			CursorModel.GameObject.Enabled = Equipment.Deployed;
@@ -41,14 +42,16 @@ public sealed class TargetingWeapon : Weapon
 	{
 		base.OnDeploy();
 
-		GrubFollowCamera.Local.AutomaticRefocus = false;
+		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
+			GrubFollowCamera.Local.AutomaticRefocus = false;
 	}
 
 	public override void OnHolster()
 	{
 		base.OnHolster();
 
-		GrubFollowCamera.Local.AutomaticRefocus = true;
+		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
+			GrubFollowCamera.Local.AutomaticRefocus = true;
 	}
 
 	protected override void HandleComplexFiringInput()
@@ -76,7 +79,10 @@ public sealed class TargetingWeapon : Weapon
 		var isValidPlacement = CheckValidPlacement();
 		CursorModel.Tint = isValidPlacement ? Color.Green : Color.Red;
 
-		if ( Input.UsingController )
+		var input = OwnerInput;
+		var isBot = IsBotOwner;
+
+		if ( !isBot && Input.UsingController && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.PanCamera();
 
 		if ( Directional )
@@ -86,36 +92,23 @@ public sealed class TargetingWeapon : Weapon
 				Direction = Vector3.Forward;
 			}
 			
-			if ( Input.Pressed( "fire_option" ) )
+			if ( input?.FireOptionPressed ?? Input.Pressed( "fire_option" ) )
 			{
 				Direction = Direction == Vector3.Forward ? Vector3.Backward : Vector3.Forward;
 			}
-			// if ( Direction == Vector3.Zero )
-			// {
-			// 	Direction = Vector3.Forward;
-			// }
-			//
-			// if ( Input.AnalogMove.y > 0.5f )
-			// {
-			// 	Direction = Vector3.Backward;
-			// }
-			//
-			// if ( Input.AnalogMove.y < -0.5f )
-			// {
-			// 	Direction = Vector3.Forward;
-			// }
 
 			CursorModel.SetBodyGroup( "arrow_direction", Direction == Vector3.Forward ? 1 : 0 );
 		}
 
-		if ( isValidPlacement && Input.Pressed( "fire" ) )
+		if ( isValidPlacement && (input?.FirePressed ?? Input.Pressed( "fire" )) )
 		{
 			ProjectileTarget = CursorModel.WorldPosition.WithY( 512f );
 		}
 
-		if ( Input.Released( "fire" ) && ProjectileTarget != Vector3.Zero )
+		if ( (input?.FireReleased ?? Input.Released( "fire" )) && ProjectileTarget != Vector3.Zero )
 		{
-			GrubFollowCamera.Local.AutomaticRefocus = true;
+			if ( !isBot && GrubFollowCamera.Local.IsValid() )
+				GrubFollowCamera.Local.AutomaticRefocus = true;
 
 			switch ( SecondaryFiringType )
 			{
@@ -129,7 +122,7 @@ public sealed class TargetingWeapon : Weapon
 
 					TimeSinceLastUsed = 0;
 
-					if ( Input.UsingController ) 
+					if ( !isBot && Input.UsingController ) 
 						Input.TriggerHaptics( 0, 0.25f, rightTrigger: 0.25f );
 					
 					break;

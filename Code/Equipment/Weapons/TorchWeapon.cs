@@ -39,14 +39,15 @@ public sealed class TorchWeapon : Weapon
 		var pc = Equipment.Grub.PlayerController;
 		var startPos = GetStartPosition();
 
-		IsFiring |= Input.Down( "fire" );
+		var input = OwnerInput;
+		IsFiring |= input?.FireDown ?? Input.Down( "fire" );
 
 		if ( !IsProxy )
 			TorchFlameEnabled = IsFiring && Equipment.Deployed;
 
 		if ( IsFiring )
 		{
-			TimesUsed += Time.Delta * (Input.Pressed( "fire" ) ? StartMultiplier : 1f);
+			TimesUsed += Time.Delta * ((input?.FirePressed ?? Input.Pressed( "fire" )) ? StartMultiplier : 1f);
 
 			if ( TimesUsed >= MaxUses )
 			{

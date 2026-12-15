@@ -1,69 +1,109 @@
 @import '../common.scss';
 
 PlayerCard {
-    width: 500px;
-    height: 100px;
-    border-radius: 4px;
+    width: 360px;
+    height: 76px;
+    border-radius: 6px;
     flex-direction: row;
     align-items: center;
 
     .avatar {
-        width: 100px;
-        height: 100px;
-        padding: 12px;
+        width: 72px;
+        height: 72px;
+        padding: 6px;
+        border-radius: 6px;
         flex-shrink: 0;
-        
+        align-items: center;
+        justify-content: center;
+        z-index: 2;
+
         > img {
-            width: 80px;
-            height: 80px;
+            width: 60px;
+            height: 60px;
+            border-radius: 4px;
+        }
+
+        .bot-avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 4px;
+            align-items: center;
+            justify-content: center;
+
+            > .bot-icon {
+                font-size: 40px;
+                align-items: center;
+                justify-content: center;
+            }
         }
     }
 
     .info {
         flex-direction: column;
-        height: 65%;
-        width: 205px;
+        height: 60px;
+        flex-grow: 1;
+        padding: 6px 12px 6px 20px;
+        border-radius: 0px 6px 6px 0px;
         transform: translateX(-8px);
+        justify-content: center;
+        gap: 3px;
+        overflow: hidden;
 
-        .name {
-            height: 100%;
-            margin: 16px 16px 16px 32px;
-            overflow: hidden;
-            text-overflow: ellipsis;
+        .header-row {
+            flex-direction: row;
             align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            gap: 8px;
 
             > .name-text {
                 font-size: 24px;
-                flex-shrink: 0;
+                font-weight: bold;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                flex-shrink: 1;
             }
 
-            > .hours-text {
-                text-stroke: 3px black;
+            .bot-remove {
+                width: 24px;
+                height: 24px;
+                border-radius: 4px;
                 font-size: 16px;
                 flex-shrink: 0;
-                margin-left: 8px;
-                margin-top: 4px;
-            }
+                align-items: center;
+                justify-content: center;
 
-            > .line {
-                width: 100%;
-                margin-left: 12px;
-                border-radius: 1px;
-                height: 3px;
-                background-color: darken(rgb(233, 239, 232), 20%);
+                &:hover {
+                    sound-in: ui_button_hover;
+                    transform: scale(1.08);
+                }
             }
         }
-    }
 
-    .stats {
-        align-items: center;
-        height: 50%;
-        margin-top: 16px;
+        .sub-row {
+            flex-direction: row;
+            align-items: center;
+            gap: 8px;
 
-        > label {
-            width: 50%;
-            font-size: 16px;
-            font-weight: light;
+            .role-tag {
+                font-size: 13px;
+                font-weight: bold;
+                opacity: 0.75;
+                letter-spacing: 1px;
+            }
+
+            .bot-diff {
+                padding: 1px 10px;
+                font-size: 14px;
+                font-weight: bold;
+                border-radius: 4px;
+
+                &:hover {
+                    sound-in: ui_button_hover;
+                    transform: scale(1.05);
+                }
+            }
         }
     }
 }

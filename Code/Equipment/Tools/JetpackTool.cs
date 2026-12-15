@@ -126,7 +126,8 @@ public sealed class JetpackTool : Tool
 	{
 		base.HandleComplexFiringInput();
 
-		if ( Input.Pressed( "fire" ) && !IsFiring )
+		var input = OwnerInput;
+		if ( (input?.FirePressed ?? Input.Pressed( "fire" )) && !IsFiring )
 		{
 			FireEffects();
 			IsFiring = true;
@@ -134,23 +135,24 @@ public sealed class JetpackTool : Tool
 
 		if ( IsFiring )
 		{
+			var analogMove = input?.AnalogMove ?? Input.AnalogMove;
 			var characterController = Equipment.Grub.CharacterController;
 			var animator = Equipment.Grub.Animator;
 			animator.IsOnJetpack = true;
 
-			_jetpackDir = Vector3.Dot( new Vector3( -Input.AnalogMove.y, 0, 0 ), characterController.Velocity.Normal );
-			Volume = (Input.AnalogMove.Length + 0.1f) * 0.5f;
+			_jetpackDir = Vector3.Dot( new Vector3( -analogMove.y, 0, 0 ), characterController.Velocity.Normal );
+			Volume = (analogMove.Length + 0.1f) * 0.5f;
 
-			if ( Input.AnalogMove.x > 0 && characterController.IsOnGround )
+			if ( analogMove.x > 0 && characterController.IsOnGround )
 			{
 				characterController.ReleaseFromGround();
 			}
 
 			if ( !characterController.IsOnGround )
 			{
-				TimesUsed += Time.Delta * Input.AnalogMove.Length;
+				TimesUsed += Time.Delta * analogMove.Length;
 				UpdateRotation();
-				characterController.Accelerate( new Vector3( -Input.AnalogMove.y, 0, 0.75f + Input.AnalogMove.x * 1.5f ) * 72f );
+				characterController.Accelerate( new Vector3( -analogMove.y, 0, 0.75f + analogMove.x * 1.5f ) * 72f );
 				characterController.CurrentGroundAngle = 0;
 			}
 			else

@@ -1,4 +1,5 @@
-﻿using Grubs.Common;
+﻿using Grubs.Bots;
+using Grubs.Common;
 using Grubs.Equipment.Weapons;
 using Grubs.Systems.GameMode;
 using Grubs.Systems.Pawn.Grubs;
@@ -33,6 +34,22 @@ public sealed class Player : LocalComponent<Player>
 	
 	[Sync( SyncFlags.FromHost )]
 	public bool IsDisconnected { get; set; }
+
+	[Sync( SyncFlags.FromHost )]
+	public bool IsBot { get; set; }
+
+	[Sync( SyncFlags.FromHost )]
+	public BotDifficulty BotDifficulty { get; set; } = BotDifficulty.Normal;
+
+	[Sync( SyncFlags.FromHost )]
+	public string BotName { get; set; }
+
+	public string DisplayName => IsBot
+		? (string.IsNullOrWhiteSpace( BotName ) ? "Bot" : BotName)
+		: (Network.Owner?.DisplayName ?? "Player");
+
+	private PlayerInput _input;
+	public PlayerInput PlayerInput => _input ??= new PlayerInput( this );
 	
 	[Sync]
 	public bool HasFiredThisTurn { get; private set; }
@@ -55,7 +72,7 @@ public sealed class Player : LocalComponent<Player>
 
 	protected override void OnStart()
 	{
-		if ( IsProxy )
+		if ( IsProxy || IsBot )
 			return;
 
 		Local = this;
@@ -63,6 +80,12 @@ public sealed class Player : LocalComponent<Player>
 
 	protected override void OnUpdate()
 	{
+		if ( IsBot )
+			return;
+
+		if ( !Scene.Camera.IsValid() )
+			return;
+
 		var cursorRay = Scene.Camera.ScreenPixelToRay( Input.UsingController
 			? new Vector2( Screen.Width / 2, Screen.Height / 2 )
 			: Mouse.Position );
@@ -70,9 +93,14 @@ public sealed class Player : LocalComponent<Player>
 		MousePosition = endPos ?? new Vector3( 0f, 512f, 0f );
 	}
 
+	public void SetBotMousePosition( Vector3 worldPos )
+	{
+		MousePosition = worldPos.WithY( 512f );
+	}
+
 	public void AddGrub( Vector3 spawnPosition )
 	{
-		Log.Info( $"Adding new grub for player {Network.Owner.DisplayName} at {spawnPosition}." );
+		Log.Info( $"Adding new grub for player {DisplayName} at {spawnPosition}." );
 		
 		var grubObj = GrubPrefab.Clone();
 		grubObj.WorldPosition = spawnPosition;
@@ -142,7 +170,8 @@ public sealed class Player : LocalComponent<Player>
 	[Rpc.Owner( NetFlags.HostOnly )]
 	public void OnTurnStart( Grub grub )
 	{
-		Sound.Play( "ui_turn_indicator" );
+		if ( !IsBot )
+			Sound.Play( "ui_turn_indicator" );
 		
 		if ( grub.IsValid() )
 			grub.OnTurnStart();
@@ -152,6 +181,8 @@ public sealed class Player : LocalComponent<Player>
 	public void OnTurnEnd( Grub grub )
 	{
 		HasFiredThisTurn = false;
+		if ( IsBot )
+			PlayerInput.ResetBotInputs();
 		Inventory?.HolsterActive();
 
 		if ( grub.IsValid() )
