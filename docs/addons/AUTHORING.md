@@ -70,32 +70,31 @@ Verified `ProjectConfig` fields are `Title`, `Type`, `Org`, `OrgTitle`, `Ident`,
 
 ### Playtesting before uploading
 
-You can run your add-on inside Grubs without publishing it. The add-on project's parent package
-(`apetavern.grubs`) is mounted read-only, your project's `Assets/` are mounted on top, and
-`AddonCatalog` automatically detects the open add-on project and includes it as a local add-on
-(`project:<Org>.<Ident>`, or `workshop:<WorkshopId>` once `Metadata.WorkshopId` is set) without
-publishing.
+The sample ships a complete, ready-to-play test scene at
+`samples/addons/example_garden_party/Assets/scenes/addon_test.scene`. It is a copy of Grubs' main
+`beach.scene` (network manager with `AddonManager`, terrain, lobby UI, game modes), so it works on
+its own.
 
-**Option A — test scene inside the add-on project (works immediately):**
+**To test your add-on locally:**
 
-1. Copy `Assets/scenes/beach.scene` from the Grubs repo (or from the sample add-on) into your
-   add-on project as `Assets/scenes/addon_test.scene`.
-2. Set `"Metadata": { "StartupScene": "scenes/addon_test.scene" }` in your `.sbproj`.
-3. Open the add-on project in s&box and press **Play**. Grubs' lobby loads, your local add-on
-   shows as included in **Lobby → Add-ons**, and your maps/weapons/tools are live.
+1. In your add-on project, copy `Assets/scenes/addon_test.scene` (and its `.meta`) from the sample
+   project into your project's `Assets/scenes/` — or simply open the sample project itself.
+2. Optionally set `"Metadata": { "StartupScene": "scenes/addon_test.scene" }` in your `.sbproj` so
+   the editor opens the scene automatically. Otherwise just open `Assets/scenes/addon_test.scene`
+   in the editor.
+3. Press **Play**. Grubs' lobby loads, your local add-on project shows as included in
+   **Lobby → Add-ons**, and your maps/weapons/tools are live without publishing.
 
-`beach.scene` is Grubs' main scene: it has the `Network Manager` (with `AddonManager`), terrain,
-lobby UI and game modes. In the add-on project editor it opens from the parent package read-only
-(the engine marks mounted scenes save-as-copy). Note: the test scene lives in your project's
-`Assets/`, so it is uploaded with the add-on unless you remove it or exclude it before publishing.
+The add-on project's parent package (`apetavern.grubs`) is mounted read-only and your project's
+`Assets/` are mounted on top, so you do not need to copy Grubs code or assets. `AddonCatalog`
+automatically detects the open add-on project and includes it as a local add-on
+(`project:<Org>.<Ident>`, or `workshop:<WorkshopId>` once `Metadata.WorkshopId` is set).
 
-**Option B — Grubs editor menu (no copy, once Grubs is republished with the editor tool):**
+If a Grubs build includes the editor tool, **Grubs → Open Add-on Test Scene** /
+**Grubs → Play Add-on Test Scene** also opens and plays this scene.
 
-With the latest Grubs package installed, an add-on project's editor menu shows
-**Grubs → Open Add-on Test Scene** (opens `scenes/beach.scene` from the parent package) and
-**Grubs → Play Add-on Test Scene** (opens and starts Play). Use these instead of copying a scene.
-(The menu only exists in Grubs builds that include `Editor/AddonTestSceneTools.cs`, so older
-published Grubs packages will not show it.)
+Note: a test scene copied into your project's `Assets/` is uploaded with the add-on unless you
+remove or exclude it before publishing.
 
 **Testing maps:** the test scene's map defaults to the host's saved selection
 (`AddonSettings`/session), so open **Terrain → Maps** in the lobby, pick your add-on map (it
@@ -124,7 +123,7 @@ your_addon/
     tools/<tool>/<ToolScript>.csx
     maps/<map>/<map>.gmap
     maps/<map>/<map>.png          # RGBA: RGB art + alpha SDF mask
-    scenes/addon_test.scene       # copy of Grubs' scene for Play-testing (see above)
+    scenes/addon_test.scene       # copy of the sample's ready-to-play test scene (see above)
 ```
 
 All resource references inside `.geq`, `.gmap`, and prefabs are paths relative to the
