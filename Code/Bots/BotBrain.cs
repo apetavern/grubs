@@ -382,7 +382,13 @@ public sealed class BotBrain : Component
 				return;
 			}
 
-			PauseThen( Game.Random.Float( 0.55f, 1.15f ), BotState.Equipping, ffa );
+			// Verify close-range weapons (Melee / Dynamite / Landmine) are actually in range after arriving!
+			if ( !IsStillInRangeForPlan( grub ) )
+			{
+				ReplanFromCurrentPosition( grub, diff, isStuck: false );
+			}
+
+			PauseThen( Game.Random.Float( 0.35f, 0.75f ), BotState.Equipping, ffa );
 		}
 		else if ( status == NavStatus.Stuck )
 		{
@@ -402,12 +408,35 @@ public sealed class BotBrain : Component
 		}
 	}
 
+	private bool IsStillInRangeForPlan( Grub grub )
+	{
+		if ( _plan == null || _plan.Kind != BotPlanKind.Attack || !_plan.Equipment.IsValid() || !_plan.TargetGrub.IsValid() )
+			return true;
+
+		var weapon = _plan.Equipment.Components.Get<Weapon>();
+		if ( weapon is MeleeWeapon or MultiHitMeleeWeapon )
+		{
+			var reach = BotBallistics.GetMeleeReach( weapon );
+			var dist = Vector3.DistanceBetween( BotBallistics.GetGrubCenter( grub ), BotBallistics.GetGrubCenter( _plan.TargetGrub ) );
+			return dist <= reach;
+		}
+
+		var eqName = _plan.Equipment.Data?.Name?.ToLowerInvariant() ?? "";
+		if ( eqName.Contains( "dynamite" ) || eqName.Contains( "mine" ) )
+		{
+			var maxDist = eqName.Contains( "dynamite" ) ? 96f : 64f;
+			return Vector3.DistanceBetween( grub.WorldPosition, _plan.TargetGrub.WorldPosition ) <= maxDist;
+		}
+
+		return true;
+	}
+
 	private void ReplanFromCurrentPosition( Grub grub, BotDifficultySettings diff, bool isStuck = false )
 	{
-		// Quick local re-solve from wherever the grub ended up so our aim matches the actual position
-		// (and if stuck, allows Teleporter escape or Girder bunkering).
+		// Quick local re-solve strictly from wherever the grub ended up (standOnly = true)
+		// so we never pick a melee/droppable plan meant for a distant node and fire it from here!
 		_graph = TerrainNavGraph.Build( Scene, grub.WorldPosition, false, grub.GameObject );
-		var localPlan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, isStuck, _recentWeapons );
+		var localPlan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, isStuck, _recentWeapons, standOnly: true );
 		if ( localPlan != null )
 		{
 			_plan = new BotPlan
@@ -747,7 +776,17 @@ public sealed class BotBrain : Component
 		CameraFocusPoint = Vector3.Zero;
 		_dangerOrigin = _plan?.Solution.Valid == true ? _plan.Solution.ImpactPoint : grub.WorldPosition;
 		_retreatPlanned = false;
-		PauseThen( Game.Random.Float( 0.5f, 0.9f ), BotState.Retreating, ffa );
+
+		// Sprint away immediately after dropping Dynamite or Landmine instead of pausing next to a live fuse!
+		var firedName = _plan?.Equipment?.Data?.Name?.ToLowerInvariant() ?? "";
+		if ( firedName.Contains( "dynamite" ) || firedName.Contains( "mine" ) )
+		{
+			SetState( BotState.Retreating );
+		}
+		else
+		{
+			PauseThen( Game.Random.Float( 0.4f, 0.75f ), BotState.Retreating, ffa );
+		}
 	}
 
 	private void TickRetreating( Grub grub, PlayerInput input, BotDifficultySettings diff )

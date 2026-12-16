@@ -47,13 +47,13 @@ public readonly record struct BotDifficultySettings(
 			AllowUtilityTools: true
 		),
 		_ => new(
-			AimAngleJitterDeg: 2.5f,
-			ChargeErrorPercent: 5f,
-			WindAwareness: 0.8f,
-			AimSpeedDegPerSec: 70f,
-			ThinkTimeMin: 0.7f,
-			ThinkTimeMax: 1.15f,
-			UtilityNoise: 10f,
+			AimAngleJitterDeg: 1.8f,
+			ChargeErrorPercent: 3.5f,
+			WindAwareness: 0.88f,
+			AimSpeedDegPerSec: 80f,
+			ThinkTimeMin: 0.6f,
+			ThinkTimeMax: 1.0f,
+			UtilityNoise: 6f,
 			AllowBackflips: true,
 			AllowRetreat: true,
 			AllowUtilityTools: true

@@ -104,7 +104,8 @@ public static class BotTactics
 		TerrainNavGraph graph,
 		BotDifficultySettings diff,
 		bool isStuck = false,
-		IReadOnlyList<string> recentWeapons = null )
+		IReadOnlyList<string> recentWeapons = null,
+		bool standOnly = false )
 	{
 		var allGrubs = scene.GetAllComponents<Grub>()
 			.Where( g => g.IsValid() && g.Health.IsValid() && g.Health.CurrentHealth > 0f )
@@ -123,15 +124,16 @@ public static class BotTactics
 			return BuildSkipFallback( graph, availableEquipment );
 		}
 
-		// Collect candidate standing nodes: current position + up to 7 diverse reachable tactical nodes
-		// (closest to enemies, highest vantage points, and near crates).
-		var candidateNodes = SelectCandidateFiringNodes( scene, graph, shooter, enemies );
-		var hasSafeRetreat = graph.Nodes.Any( n =>
-			n.Id != graph.StartNodeId
-			&& !float.IsInfinity( n.ReachCost )
-			&& n.ReachCost < 220f
-			&& n.HazardCost < 25f
-			&& Vector3.DistanceBetween( n.Position, shooter.WorldPosition ) > 85f );
+		// Prioritize up to 3 most relevant enemies (closest + lowest HP).
+		var prioritizedEnemies = enemies
+			.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) * 0.5f + e.Health.CurrentHealth * 2.5f )
+			.Take( 3 )
+			.ToList();
+
+		// Collect candidate standing nodes: if standOnly (replanning after movement/stuck), only evaluate current spot!
+		var candidateNodes = standOnly
+			? (graph.StartNodeId >= 0 && graph.StartNodeId < graph.Nodes.Count ? new List<NavNode> { graph.Nodes[graph.StartNodeId] } : new List<NavNode>())
+			: SelectCandidateFiringNodes( scene, graph, shooter, prioritizedEnemies );
 
 		// Filter to usable offensive weapons (exclude pure mobility/skip tools from offensive pass).
 		var offensiveWeapons = availableEquipment.Where( e =>
@@ -145,34 +147,55 @@ public static class BotTactics
 
 		var bestByWeapon = new Dictionary<Equipment.Equipment, BotPlan>();
 
-		// Prioritize up to 3 most relevant enemies (closest + lowest HP).
-		var prioritizedEnemies = enemies
-			.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) * 0.5f + e.Health.CurrentHealth * 2.5f )
-			.Take( 3 )
-			.ToList();
-
 		foreach ( var node in candidateNodes )
 		{
-			var movePenalty = node.ReachCost * 0.035f + node.HazardCost * 0.25f;
+			var isMoved = node.Id != graph.StartNodeId;
+			var movePenalty = node.ReachCost * 0.018f + node.HazardCost * 0.25f;
 			var crateBonus = EvaluateCrateBonusAtNode( scene, node.Position, shooter );
-			var repositionBonus = (node.Id != graph.StartNodeId && node.Position.z > shooter.WorldPosition.z + 24f) ? 8f : 0f;
+
+			// Encourage natural player-like repositioning instead of standing rooted like a turret.
+			var repositionBonus = 0f;
+			if ( isMoved )
+			{
+				var distFromStart = Vector3.DistanceBetween( node.Position, shooter.WorldPosition );
+				if ( distFromStart >= 40f && node.ReachCost < 280f && node.HazardCost < 20f )
+					repositionBonus += 7f;
+				if ( node.Position.z > shooter.WorldPosition.z + 20f )
+					repositionBonus += 10f;
+				if ( shooter.WorldPosition.z < 90f && node.Position.z > shooter.WorldPosition.z + 15f )
+					repositionBonus += 12f;
+			}
+
+			// Check if we can safely retreat away from this firing node (required for Dynamite / Landmine!).
+			var hasSafeRetreatFromNode = diff.AllowRetreat && graph.Nodes.Any( n =>
+				!float.IsInfinity( n.ReachCost )
+				&& n.HazardCost < 25f
+				&& Vector3.DistanceBetween( n.Position, node.Position ) > 110f
+				&& Vector3.DistanceBetween( n.Position, node.Position ) < 340f );
 
 			foreach ( var enemy in prioritizedEnemies )
 			{
 				foreach ( var eq in offensiveWeapons )
 				{
-					var sol = BotBallistics.SolveWeapon( scene, shooter, node.Position, enemy, enemies, friendlies, eq, diff, hasSafeRetreat );
+					var sol = BotBallistics.SolveWeapon( scene, shooter, node.Position, enemy, enemies, friendlies, eq, diff, hasSafeRetreatFromNode );
 					if ( !sol.Valid )
 						continue;
 
-					var score = ScorePlan( sol, eq, movePenalty, crateBonus + repositionBonus, diff, recentWeapons );
+					// Reward bold close-range ambush plays (Dynamite, Landmine, Melee) when reachable!
+					var eqName = eq.Data.Name?.ToLowerInvariant() ?? "";
+					var w = eq.Components.Get<Weapon>();
+					var closeRangeBonus = (w is MeleeWeapon or MultiHitMeleeWeapon || eqName.Contains( "dynamite" ) || eqName.Contains( "mine" ))
+						? 14f
+						: 0f;
+
+					var score = ScorePlan( sol, eq, movePenalty, crateBonus + repositionBonus + closeRangeBonus, diff, recentWeapons );
 					if ( !bestByWeapon.TryGetValue( eq, out var existing ) || score > existing.Score )
 					{
 						bestByWeapon[eq] = new BotPlan
 						{
 							Kind = BotPlanKind.Attack,
 							MoveToNode = node,
-							Path = graph.FindPath( node.Id ),
+							Path = standOnly ? new List<NavStep>() : graph.FindPath( node.Id ),
 							TargetGrub = enemy,
 							Equipment = eq,
 							Solution = sol,
@@ -225,13 +248,13 @@ public static class BotTactics
 
 		foreach ( var n in graph.Nodes )
 		{
-			if ( n.Id == graph.StartNodeId || float.IsInfinity( n.ReachCost ) || n.ReachCost > 260f )
+			if ( n.Id == graph.StartNodeId || float.IsInfinity( n.ReachCost ) || n.ReachCost > 360f )
 				continue;
 
-			var distFromDanger = Vector3.DistanceBetween( n.Position, dangerPos ).Clamp( 0f, 260f );
+			var distFromDanger = Vector3.DistanceBetween( n.Position, dangerPos ).Clamp( 0f, 340f );
 			var heightSafety = MathF.Min( n.Position.z, 250f ) * 0.25f;
 			var coverBonus = n.HasSkyClearance ? 0f : 22f; // Prefer a roof overhead for safety!
-			var score = distFromDanger + heightSafety + coverBonus - n.HazardCost * 1.5f - n.ReachCost * 0.2f;
+			var score = distFromDanger + heightSafety + coverBonus - n.HazardCost * 1.5f - n.ReachCost * 0.15f;
 
 			if ( score > bestScore )
 			{
@@ -271,15 +294,21 @@ public static class BotTactics
 		foreach ( var ln in losNodes )
 			AddDistinct( selected, ln );
 
-		// 2. Closest reachable node to nearest enemy (enables melee / dynamite / close-range shots!)
-		AddDistinct( selected, reachable.OrderBy( n => Vector3.DistanceBetween( n.Position, closestEnemy.WorldPosition ) ).FirstOrDefault() );
+		// 2. Closest reachable node to EACH prioritized enemy (enables Dynamite / Landmine / Melee / Shotgun ambushes!)
+		foreach ( var enemy in enemies )
+		{
+			var nearEnemy = reachable
+				.OrderBy( n => Vector3.DistanceBetween( n.Position, enemy.WorldPosition ) )
+				.FirstOrDefault();
+			AddDistinct( selected, nearEnemy );
+		}
 
 		// 3. Highest reachable vantage point (great for bazooka/grenade arcs over hills)
 		AddDistinct( selected, reachable.OrderByDescending( n => n.Position.z - n.ReachCost * 0.12f ).FirstOrDefault() );
 
-		// 4. Meaningful left & right flank/peek nodes (100-280u away to step around walls/overhangs)
-		AddDistinct( selected, reachable.Where( n => n.Position.x < shooter.WorldPosition.x - 90f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
-		AddDistinct( selected, reachable.Where( n => n.Position.x > shooter.WorldPosition.x + 90f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
+		// 4. Meaningful left & right flank/peek nodes (60-240u away to reposition naturally before shooting)
+		AddDistinct( selected, reachable.Where( n => n.Position.x < shooter.WorldPosition.x - 55f && n.ReachCost < 260f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
+		AddDistinct( selected, reachable.Where( n => n.Position.x > shooter.WorldPosition.x + 55f && n.ReachCost < 260f ).OrderBy( n => n.ReachCost ).FirstOrDefault() );
 
 		// 5. Node near any reachable Crate
 		var crates = scene.GetAllComponents<Crate>().Where( c => c.IsValid() ).ToList();
@@ -344,8 +373,8 @@ public static class BotTactics
 
 		// Keep competitive viable weapons within a score band of the best play so bots shuffle their arsenal
 		// without throwing away huge tactical advantages (like guaranteed lethal kills).
-		var maxGap = diff.UtilityNoise <= 5f ? 26f : (diff.UtilityNoise >= 15f ? 42f : 34f);
-		var temperature = diff.UtilityNoise <= 5f ? 14f : (diff.UtilityNoise >= 15f ? 26f : 20f);
+		var maxGap = diff.UtilityNoise <= 5f ? 18f : (diff.UtilityNoise >= 14f ? 38f : 22f);
+		var temperature = diff.UtilityNoise <= 5f ? 12f : (diff.UtilityNoise >= 14f ? 24f : 14f);
 		var minScore = MathF.Max( 12f, top.Score - maxGap );
 
 		var viable = list.Where( p => p.Score >= minScore ).ToList();

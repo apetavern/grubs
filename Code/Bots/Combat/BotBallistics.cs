@@ -143,7 +143,7 @@ public static class BotBallistics
 			if ( !hasSafeRetreat )
 				return default;
 
-			return SolveDroppable( standPos, primaryTarget, enemies, friendlies, name );
+			return SolveDroppable( scene, standPos, primaryTarget, enemies, friendlies, name );
 		}
 
 		// 7. Continuous close-range sprays (Flamethrower, Gas Spray)
@@ -253,6 +253,15 @@ public static class BotBallistics
 		);
 	}
 
+	public static float GetMeleeReach( Weapon weapon )
+	{
+		if ( weapon is MultiHitMeleeWeapon multi )
+			return MathF.Max( multi.HitDistance, 20f ) + 14f;
+		if ( weapon is MeleeWeapon melee )
+			return MathF.Max( melee.HitSize.x, 36f ) + 14f;
+		return 36f;
+	}
+
 	private static AimSolution SolveMelee(
 		Scene scene,
 		Grub shooter,
@@ -263,12 +272,21 @@ public static class BotBallistics
 		string name )
 	{
 		var isBat = name.Contains( "bat" );
-		var maxRange = isBat ? 60f : 32f;
+		var maxRange = GetMeleeReach( weapon );
 		var muzzle = GetGrubCenterAt( shooter, standPos );
 		var targetPos = GetGrubCenter( primaryTarget );
 		var delta = targetPos - muzzle;
 		var dist = delta.Length;
 		if ( dist > maxRange || dist < 1f )
+			return default;
+
+		// Ensure no solid wall blocks the swing/punch.
+		var losTr = scene.Trace.Ray( muzzle, targetPos )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
+			.Run();
+		if ( losTr.Hit )
 			return default;
 
 		var dir = delta / dist;
@@ -584,18 +602,38 @@ public static class BotBallistics
 		var maxHeight = (terrain.IsValid() && terrain.WorldTextureHeight > 0 ? terrain.WorldTextureHeight : GrubsConfig.TerrainHeight) + 200f;
 		var targetPos = GetGrubCenter( primaryTarget );
 
-		// Check if sky above primary target is open.
-		var skyTr = scene.Trace.Ray( targetPos + Vector3.Up * 48f, new Vector3( targetPos.x, PlayPlaneY, maxHeight ) )
+		// Measure overhead cover thickness using both top-down and bottom-up traces:
+		// thin ceilings/crusts can still be blasted through by Airstrike/Concrete Garry,
+		// while thick roofs/caves block them and call for Bunker Buster.
+		var skyDown = scene.Trace.Ray( new Vector3( targetPos.x, PlayPlaneY, maxHeight ), targetPos )
 			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
 			.Run();
-		var hasOpenSky = !skyTr.Hit;
 
-		// 1. Bunker Buster: shines when enemy is UNDER terrain / roof!
+		var ceilingThickness = 0f;
+		var roofTopZ = targetPos.z;
+		if ( skyDown.Hit && skyDown.HitPosition.z > targetPos.z + 24f )
+		{
+			roofTopZ = skyDown.HitPosition.z;
+			var skyUp = scene.Trace.Ray( targetPos + Vector3.Up * 12f, new Vector3( targetPos.x, PlayPlaneY, maxHeight ) )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
+				.Run();
+
+			var roofBottomZ = (!skyUp.StartedSolid && skyUp.Hit) ? skyUp.HitPosition.z : targetPos.z + 12f;
+			ceilingThickness = MathF.Max( 0f, roofTopZ - roofBottomZ );
+		}
+
+		var hasOpenSkyForAirstrike = ceilingThickness <= 42f;
+		var hasOpenSkyForGarry = ceilingThickness <= 75f;
+		var isCoveredForBunkerBuster = ceilingThickness > 36f;
+
+		// 1. Bunker Buster: shines when enemy is UNDER substantial terrain / roof!
 		// Drills straight down from the sky and detonates when it reaches ProjectileTarget (the enemy grub itself).
 		if ( name.Contains( "bunker" ) )
 		{
-			if ( hasOpenSky )
-				return default; // Save Bunker Buster for enemies under cover!
+			if ( !isCoveredForBunkerBuster )
+				return default; // Save Bunker Buster for enemies under real cover!
 
 			// Target the enemy grub's own position (slightly below feet into terrain if box-trace hits the grub,
 			// so TargetingWeapon.CheckValidPlacement accepts it and the missile explodes right on the grub!).
@@ -615,14 +653,14 @@ public static class BotBallistics
 			return sol with { ExpectedEnemyDamage = sol.ExpectedEnemyDamage + 8f };
 		}
 
-		// 2. Airstrike: evaluate Forward (+X) and Backward (-X) 5-bomb carpet sweeps under open sky.
+		// 2. Airstrike: evaluate Forward (+X) and Backward (-X) 5-bomb carpet sweeps under open sky or thin ceiling.
 		if ( name.Contains( "airstrike" ) )
 		{
-			if ( !hasOpenSky )
+			if ( !hasOpenSkyForAirstrike )
 				return default;
 
-			// Find valid open-air cursor slightly above enemy
-			var cursor = (targetPos + Vector3.Up * 36f).WithY( PlayPlaneY );
+			// Find valid open-air cursor slightly above enemy (or above a thin ceiling crust).
+			var cursor = new Vector3( targetPos.x, PlayPlaneY, MathF.Max( targetPos.z, roofTopZ ) + 36f );
 			var best = default( AimSolution );
 			var bestScore = float.NegativeInfinity;
 
@@ -666,13 +704,13 @@ public static class BotBallistics
 			return best;
 		}
 
-		// 3. Concrete Garry: massive bouncing vertical bomb under open sky.
+		// 3. Concrete Garry: massive bouncing vertical bomb under open sky or breakable ceiling.
 		if ( name.Contains( "garry" ) || name.Contains( "concrete" ) )
 		{
-			if ( !hasOpenSky )
+			if ( !hasOpenSkyForGarry )
 				return default;
 
-			var cursor = (targetPos + Vector3.Up * 40f).WithY( PlayPlaneY );
+			var cursor = new Vector3( targetPos.x, PlayPlaneY, MathF.Max( targetPos.z, roofTopZ ) + 40f );
 			return BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, Vector3.Zero, targetPos, 90f, 180f, enemies, friendlies );
 		}
 
@@ -730,6 +768,7 @@ public static class BotBallistics
 	}
 
 	private static AimSolution SolveDroppable(
+		Scene scene,
 		Vector3 standPos,
 		Grub primaryTarget,
 		List<Grub> enemies,
@@ -741,12 +780,13 @@ public static class BotBallistics
 		var dmg = isDynamite ? 75f : 60f;
 
 		var dist = Vector3.DistanceBetween( standPos, primaryTarget.WorldPosition );
-		if ( dist > radius * 0.75f )
+		if ( dist > MathF.Min( radius * 0.65f, 82f ) )
 			return default;
 
-		// Ignore self-damage here because BotBrain will immediately retreat during the 4s grace period!
+		// Ignore self-damage here because BotBrain immediately sprints away after dropping!
 		var enemyDmg = 0f;
 		var friendlyDmg = 0f;
+		var waterScore = 0f;
 		var kills = false;
 
 		foreach ( var e in enemies )
@@ -755,9 +795,14 @@ public static class BotBallistics
 			var d = Vector3.DistanceBetween( standPos, e.WorldPosition );
 			if ( d < radius )
 			{
-				var ed = dmg * (1f - d / radius);
+				var factor = 1f - d / radius;
+				var ed = dmg * factor;
 				enemyDmg += ed;
 				if ( ed >= e.Health.CurrentHealth ) kills = true;
+
+				var pushDir = (e.WorldPosition - standPos).WithY( 0f ).Normal;
+				if ( pushDir.IsNearlyZero() ) pushDir = Vector3.Up;
+				waterScore += EstimateKnockbackWaterBonus( scene, e.WorldPosition, (pushDir + Vector3.Up * 0.6f).Normal * (300f * factor) );
 			}
 		}
 
@@ -769,11 +814,11 @@ public static class BotBallistics
 				friendlyDmg += dmg * (1f - d / radius);
 		}
 
-		if ( enemyDmg < 15f || friendlyDmg > 20f )
+		if ( enemyDmg < 22f || friendlyDmg > 18f )
 			return default;
 
 		var facing = primaryTarget.WorldPosition.x >= standPos.x ? 1 : -1;
-		return new AimSolution( true, facing, 0f, 100, Vector3.Zero, Vector3.Zero, standPos, enemyDmg, 0f, friendlyDmg, 0f, kills );
+		return new AimSolution( true, facing, 0f, 100, Vector3.Zero, Vector3.Zero, standPos, enemyDmg, 0f, friendlyDmg, waterScore, kills );
 	}
 
 	private static AimSolution SolveSpray(

@@ -100,7 +100,8 @@ public sealed class BotNavigator
 			for ( var i = maxLookahead; i >= _stepIndex; i-- )
 			{
 				var nodePos = _path[i].TargetNode.Position;
-				if ( MathF.Abs( nodePos.x - pos.x ) < 20f && MathF.Abs( nodePos.z - pos.z ) < 28f )
+				var xTol = i == _path.Count - 1 && _path[i].MoveType is NavMoveType.Walk or NavMoveType.Drop ? 12f : 20f;
+				if ( MathF.Abs( nodePos.x - pos.x ) < xTol && MathF.Abs( nodePos.z - pos.z ) < 28f )
 				{
 					_stepIndex = i + 1;
 					input.SetBackflipDown( false );
