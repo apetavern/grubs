@@ -41,7 +41,11 @@
           "Name": null
         },
         "Tint": "1,1,1,1",
-        "UseAnimGraph": true
+        "UseAnimGraph": true,
+        "Animation": {
+          "Graph": "models/weapons/minigun/minigun.ag",
+          "Parameters": {}
+        }
       },
       {
         "__type": "Grubs.Equipment.Equipment",

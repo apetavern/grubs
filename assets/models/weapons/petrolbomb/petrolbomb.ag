@@ -1,0 +1,51 @@
+{
+  "Version": 1,
+  "nodes": [
+    {
+      "_class": "PoseResultNode",
+      "Pose": {
+        "Identifier": "52cdefed-39fd-4d2e-99ac-14b4303ea260",
+        "Output": "Result"
+      },
+      "Identifier": "9760e4be-9dea-4246-9537-2bd4457de1fa",
+      "Position": "320,0",
+      "HandleOffsets": {}
+    },
+    {
+      "_class": "AnimationClipNode",
+      "Loop": false,
+      "SampleRootMotion": true,
+      "GraphEvents": [],
+      "PlayInReverse": {
+        "Identifier": null,
+        "Output": null
+      },
+      "ResetTime": {
+        "Identifier": null,
+        "Output": null
+      },
+      "DefaultVariationData": {
+        "AnimationName": {
+          "Id": "6539dd3d-9427-4d98-92d4-45b843a11475",
+          "Path": "models/weapons/petrolbomb/clips/petrolbomb.anim"
+        },
+        "SpeedMultiplier": 1,
+        "StartSyncEventOffset": 0
+      },
+      "Overrides": [],
+      "Identifier": "52cdefed-39fd-4d2e-99ac-14b4303ea260",
+      "Position": "0,0",
+      "HandleOffsets": {}
+    }
+  ],
+  "Model": {
+    "Id": "7b5fe975-9a4e-4e22-90a0-18f16292e0ce",
+    "Path": "models/weapons/petrolbomb/petrolbomb.vmdl"
+  },
+  "Skeleton": {
+    "Id": "4844c472-ac7d-4909-834f-d91ce41ca26f",
+    "Path": "models/weapons/petrolbomb/petrolbomb.skel"
+  },
+  "parameters": [],
+  "virtualParameters": []
+}

@@ -58,7 +58,11 @@
           "Blending": false
         },
         "Tint": "1,1,1,1",
-        "UseAnimGraph": true
+        "UseAnimGraph": true,
+        "Animation": {
+          "Graph": "models/weapons/petrolbomb/petrolbomb.ag",
+          "Parameters": {}
+        }
       },
       {
         "__type": "Sandbox.HighlightOutline",

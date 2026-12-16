@@ -38,7 +38,7 @@ public class GoatProjectile : Projectile
 			return;
 		PhysicsBody.ApplyImpulse( dir * Charge * ProjectileSpeed );
 
-		Model.Set( "active", true );
+		Model.Animation.Parameters.Set( "active", true );
 	}
 
 	TimeSince timeSinceLastBleat;
@@ -50,7 +50,7 @@ public class GoatProjectile : Projectile
 
 		base.OnUpdate();
 
-		Model.Set( "active", true );
+		Model.Animation.Parameters.Set( "active", true );
 		TargetLookAt = StartRotation.Forward + Vector3.Up * PhysicsBody.Velocity.z / 750f;
 		WorldRotation = Rotation.Lerp( WorldRotation, Rotation.LookAt( TargetLookAt, Vector3.Up ), Time.Delta * 10f );
 
@@ -62,7 +62,7 @@ public class GoatProjectile : Projectile
 		.IgnoreGameObject( GameObject )
 		.Run();
 
-		Model.Set( "grounded", groundTrace.Hit && !ceilingTrace.Hit );
+		Model.Animation.Parameters.Set( "grounded", groundTrace.Hit && !ceilingTrace.Hit );
 
 		if(groundTrace.Hit && !ceilingTrace.Hit)
 		{

@@ -457,9 +457,10 @@
 			_grubObject.Name = "Preview Grub";
 			_grubObject.WorldPosition = grubPos;
 			_grubObject.WorldRotation = Rotation.FromYaw( _grubBaseYaw + _grubYaw );
-			_grubRenderer = _grubObject.Components.Create<SkinnedModelRenderer>();
-			_grubRenderer.Model = Model.Load( "models/citizenworm.vmdl" );
-			_grubRenderer.Tint = _skinColor;
+		_grubRenderer = _grubObject.Components.Create<SkinnedModelRenderer>();
+		_grubRenderer.Model = Model.Load( "models/citizenworm.vmdl" );
+		_grubRenderer.Animation.Graph = Sandbox.Animation.Graph.Load( "models/citizenworm.ag" );
+		_grubRenderer.Tint = _skinColor;
 
 			// Soft fill light right in front of the grub so dark hats and faces stay crisp.
 			var fillGo = _stageScene.CreateObject();
@@ -563,9 +564,10 @@
 
 		if ( _grubRenderer.IsValid() )
 		{
-			_grubRenderer.Set( "grounded", true );
-			_grubRenderer.Set( "velocity", 0f );
-			_grubRenderer.Set( "holdpose", 0 );
+			var animation = _grubRenderer.Animation.Parameters;
+			animation.Set( "grounded", true );
+			animation.Set( "velocity", 0f );
+			animation.Set( "holdpose", "None" );
 		}
 
 		if ( _refocusNameInput && _nameInput != null )

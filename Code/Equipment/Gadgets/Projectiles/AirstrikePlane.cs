@@ -78,7 +78,7 @@ public sealed class AirstrikePlane : TargetedProjectile
 		if ( MathF.Abs( WorldPosition.x - ProjectileTarget.x ) >= dropBreadth )
 			return;
 	
-		Model.Set( "open", true );
+		Model.Animation.Parameters.Set( "open", true );
 	}
 
 	private async Task FadeOut()
@@ -132,7 +132,7 @@ public sealed class AirstrikePlane : TargetedProjectile
 			return;
 		
 		HasClosedHatch = true;
-		Model.Set( "open", false );
+		Model.Animation.Parameters.Set( "open", false );
 	}
 
 	private void UpdateBombDropping()

@@ -15,7 +15,11 @@
         "Model": "models/tools/teleporter/teleporter.vmdl",
         "RenderType": "On",
         "Tint": "1,1,1,1",
-        "UseAnimGraph": true
+        "UseAnimGraph": true,
+        "Animation": {
+          "Graph": "models/tools/teleporter/teleporter.ag",
+          "Parameters": {}
+        }
       },
       {
         "__type": "Grubs.Equipment.Equipment",
@@ -87,7 +91,11 @@
             "Model": "models/citizenworm.vmdl",
             "RenderType": "On",
             "Tint": "1,1,1,1",
-            "UseAnimGraph": true
+            "UseAnimGraph": true,
+            "Animation": {
+              "Graph": "models/citizenworm.ag",
+              "Parameters": {}
+            }
           }
         ]
       }

@@ -1,0 +1,51 @@
+{
+  "Version": 1,
+  "nodes": [
+    {
+      "_class": "PoseResultNode",
+      "Pose": {
+        "Identifier": "269c3f84-6e9e-4d0c-ae2b-2f0f51e13123",
+        "Output": "Result"
+      },
+      "Identifier": "b18957c1-ff82-4e2f-ac57-302e60ea0a65",
+      "Position": "320,0",
+      "HandleOffsets": {}
+    },
+    {
+      "_class": "AnimationClipNode",
+      "Loop": false,
+      "SampleRootMotion": true,
+      "GraphEvents": [],
+      "PlayInReverse": {
+        "Identifier": null,
+        "Output": null
+      },
+      "ResetTime": {
+        "Identifier": null,
+        "Output": null
+      },
+      "DefaultVariationData": {
+        "AnimationName": {
+          "Id": "14ae7bc7-b3de-4c36-b0b0-fc6895e5b56d",
+          "Path": "models/weapons/smg/clips/equip.anim"
+        },
+        "SpeedMultiplier": 1,
+        "StartSyncEventOffset": 0
+      },
+      "Overrides": [],
+      "Identifier": "269c3f84-6e9e-4d0c-ae2b-2f0f51e13123",
+      "Position": "0,0",
+      "HandleOffsets": {}
+    }
+  ],
+  "Model": {
+    "Id": "ba5e6d94-57e1-4080-975d-bb3eabbdb7c2",
+    "Path": "models/weapons/smg/smg.vmdl"
+  },
+  "Skeleton": {
+    "Id": "fe61a6c6-58c6-456e-81a3-3eb992357e39",
+    "Path": "models/weapons/smg/smg.skel"
+  },
+  "parameters": [],
+  "virtualParameters": []
+}

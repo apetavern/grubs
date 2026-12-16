@@ -1,0 +1,77 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:generic:version{7412167c-06e9-4698-aff2-e63eb59037e7} -->
+{
+	_class = "CSkeletonDocument"
+	m_sourceFilename = "models/citizenworm.fbx"
+	m_additionalSourceFilenames = [  ]
+	m_flGlobalScale = 1.0
+	m_boneMaskSetDefinitions = 
+	[
+		{
+			m_ID = "hands"
+			m_primaryWeightList = 
+			{
+				m_boneIDs = [ "Handsroot", "hand_L", "hand_R" ]
+				m_weights = [ 0, 1, 1 ]
+				m_defaultFloatChannelWeight = 0
+			}
+		},
+		{
+			m_ID = "eyes"
+			m_primaryWeightList = 
+			{
+				m_boneIDs = [ "eye_L", "eye_R", "face_lid_lower_L", "face_lid_lower_R", "face_lid_upper_L", "face_lid_upper_R" ]
+				m_weights = [ 1, 1, 1, 1, 1, 1 ]
+				m_defaultFloatChannelWeight = 0
+			}
+		},
+		{
+			m_ID = "aiming"
+			m_primaryWeightList = 
+			{
+				m_boneIDs = [ "Handsroot", "neck_0", "spine_2" ]
+				m_weights = [ 1, 1, 0 ]
+				m_defaultFloatChannelWeight = 0
+			}
+		},
+		{
+			m_ID = "head_light"
+			m_primaryWeightList = 
+			{
+				m_boneIDs = [ "eye_L", "eye_R", "face_lid_lower_L", "face_lid_lower_R", "face_lid_upper_L", "face_lid_upper_R", "head", "neck_0", "spine_0", "spine_1", "spine_2" ]
+				m_weights = [ 0, 0, 0, 0, 0, 0, 0.146739, 0.23913, 0, 0, 0 ]
+				m_defaultFloatChannelWeight = 0
+			}
+		},
+		{
+			m_ID = "idlemask"
+			m_primaryWeightList = 
+			{
+				m_boneIDs = [ "Handsroot", "head", "neck_0", "spine_2" ]
+				m_weights = [ 1, 1, 1, 0 ]
+				m_defaultFloatChannelWeight = 0
+			}
+		},
+		{
+			m_ID = "uppercut_special"
+			m_primaryWeightList = 
+			{
+				m_boneIDs = [ "Handsroot", "hand_L", "hand_R", "head", "neck_0", "spine_2" ]
+				m_weights = [ 1, 0, 0, 0.709302, 0, 0.505814 ]
+				m_defaultFloatChannelWeight = 0
+			}
+		},
+		{
+			m_ID = "hands_with_root"
+			m_primaryWeightList = 
+			{
+				m_boneIDs = [ "Handsroot" ]
+				m_weights = [ 1 ]
+				m_defaultFloatChannelWeight = 0
+			}
+		},
+	]
+	m_rootBoneName = ""
+	m_highLODBones = [  ]
+	m_floatChannelSets = [  ]
+	m_previewModel = "models/citizenworm.vmdl"
+}

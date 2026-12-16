@@ -1,0 +1,51 @@
+{
+  "Version": 1,
+  "nodes": [
+    {
+      "_class": "PoseResultNode",
+      "Pose": {
+        "Identifier": "cd76920d-ead5-4037-8e3a-6cb89298a9d6",
+        "Output": "Result"
+      },
+      "Identifier": "bfc91af3-7e47-4ef4-96d0-e6ad7e8326c3",
+      "Position": "320,0",
+      "HandleOffsets": {}
+    },
+    {
+      "_class": "AnimationClipNode",
+      "Loop": true,
+      "SampleRootMotion": true,
+      "GraphEvents": [],
+      "PlayInReverse": {
+        "Identifier": null,
+        "Output": null
+      },
+      "ResetTime": {
+        "Identifier": null,
+        "Output": null
+      },
+      "DefaultVariationData": {
+        "AnimationName": {
+          "Id": "e68d30b2-5868-4ad0-b068-54824eae595b",
+          "Path": "models/tools/teleporter/clips/teleporter.anim"
+        },
+        "SpeedMultiplier": 1,
+        "StartSyncEventOffset": 0
+      },
+      "Overrides": [],
+      "Identifier": "cd76920d-ead5-4037-8e3a-6cb89298a9d6",
+      "Position": "0,0",
+      "HandleOffsets": {}
+    }
+  ],
+  "Model": {
+    "Id": "a4524506-9808-49d1-b167-21a6980984a6",
+    "Path": "models/tools/teleporter/teleporter.vmdl"
+  },
+  "Skeleton": {
+    "Id": "392a9d3e-776b-4e99-8ad4-a1a77a88fc71",
+    "Path": "models/tools/teleporter/teleporter.skel"
+  },
+  "parameters": [],
+  "virtualParameters": []
+}

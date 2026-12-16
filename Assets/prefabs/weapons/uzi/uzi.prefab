@@ -8,7 +8,7 @@
       {
         "__type": "Sandbox.SkinnedModelRenderer",
         "__guid": "edf5643c-bb13-4b64-9dd8-675975e96ddc",
-        "AnimationGraph": "models/weapons/smg/smg.vanmgrph",
+        "AnimationGraph": null,
         "BodyGroups": 18446744073709551615,
         "BoneMergeTarget": null,
         "CreateAttachments": false,
@@ -41,7 +41,11 @@
           "Name": null
         },
         "Tint": "1,1,1,1",
-        "UseAnimGraph": true
+        "UseAnimGraph": true,
+        "Animation": {
+          "Graph": "models/weapons/smg/smg.ag",
+          "Parameters": {}
+        }
       },
       {
         "__type": "Grubs.Equipment.Equipment",

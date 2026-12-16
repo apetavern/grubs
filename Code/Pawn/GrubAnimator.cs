@@ -24,37 +24,42 @@ public sealed class GrubAnimator : Component
 		if ( !Grub.IsValid() || !GrubRenderer.IsValid() || !Controller.IsValid() )
 			return;
 
-		GrubRenderer.Set( "aimangle", Controller.EyeRotation.Pitch() * -Controller.Facing );
-		GrubRenderer.Set( "grounded", Controller.IsGrounded );
-		GrubRenderer.Set( "velocity", Controller.Velocity.Length );
-		GrubRenderer.Set( "bot_thinking", Thinking );
-		GrubRenderer.Set( "heightdiff", Controller.IsOnRope ? 15f : 0f );
-		GrubRenderer.Set( "jetpack_active", IsOnJetpack );
-		GrubRenderer.Set( "jetpack_dir", MathX.Lerp( GrubRenderer.GetFloat( "jetpack_dir" ), JetpackDir, Time.Delta * 5f ) );
+		var animation = GrubRenderer.Animation.Parameters;
+
+		animation.Set( "aimangle", Controller.EyeRotation.Pitch() * -Controller.Facing );
+		animation.Set( "grounded", Controller.IsGrounded );
+		animation.Set( "velocity", Controller.Velocity.Length );
+		animation.Set( "bot_thinking", Thinking );
+		animation.Set( "heightdiff", Controller.IsOnRope ? 15f : 0f );
+		animation.Set( "jetpack_active", IsOnJetpack );
+		var jetpackDir = animation.TryGetFloat( "jetpack_dir", out var currentJetpackDir ) ? currentJetpackDir : 0f;
+		animation.Set( "jetpack_dir", MathX.Lerp( jetpackDir, JetpackDir, Time.Delta * 5f ) );
 
 		var holdPose = HoldPose.None;
 		if ( Grub.ActiveEquipment.IsValid() && Controller.ShouldShowWeapon() && Grub.IsActive() )
 			holdPose = Grub.ActiveEquipment.HoldPose;
 
-		GrubRenderer.Set( "holdpose", (int)holdPose );
+		animation.Set( "holdpose", holdPose.ToString() );
 
+		var lowHp = animation.TryGetBool( "lowhp", out var currentLowHp ) && currentLowHp;
 		var shouldLookAt = Controller.IsGrounded && (Grub.ActiveEquipment is null || !Controller.ShouldShowWeapon())
-												 && !GrubRenderer.GetBool( "lowhp" )
+												 && !lowHp
 												 && !Controller.IsChargingBackflip;
 
 		var shouldHideHands = Controller.Velocity.Length > 0 && !Controller.IsChargingBackflip && !IsOnJetpack && (Grub.ActiveEquipment.IsValid() && !Grub.ActiveEquipment.GetComponent<Weapon>().CanFireWhileMoving);
 
 		GrubRenderer.SetBodyGroup( "hide_hands", shouldHideHands ? 1 : 0 );
 
-		GrubRenderer.Set( "onrope", Grub.PlayerController.IsOnRope );
+		animation.Set( "onrope", Grub.PlayerController.IsOnRope );
 
-		GrubRenderer.Set( "lookatweight",
-			MathX.Lerp( GrubRenderer.GetFloat( "lookatweight" ), shouldLookAt ? 1f : 0f,
+		var lookAtWeight = animation.TryGetFloat( "lookatweight", out var currentLookAtWeight ) ? currentLookAtWeight : 0f;
+		animation.Set( "lookatweight",
+			MathX.Lerp( lookAtWeight, shouldLookAt ? 1f : 0f,
 				0.2f ) );
 
 		LookTarget = Vector3.Lerp( LookTarget, new Vector3( 3f, 4f * -Controller.Facing, 0f ), Time.Delta * 5f );
 
-		GrubRenderer.Set( "looktarget", LookTarget );
+		animation.Set( "looktarget", LookTarget );
 
 		var tr = Scene.Trace
 			.Ray(
@@ -65,15 +70,15 @@ public sealed class GrubAnimator : Component
 			.IgnoreGameObjectHierarchy( GameObject )
 			.Run();
 		Incline = MathX.Lerp( Incline, Controller.WorldRotation.Forward.Angle( tr.Normal ) - 90f, 0.2f );
-		GrubRenderer.Set( "incline", Incline );
-		GrubRenderer.Set( "backflip_charge", Controller.BackflipCharge );
-		GrubRenderer.Set( "hardfall", Controller.IsHardFalling );
+		animation.Set( "incline", Incline );
+		animation.Set( "backflip_charge", Controller.BackflipCharge );
+		animation.Set( "hardfall", Controller.IsHardFalling );
 
 		if ( Grub.Health.IsValid() )
 		{
-			GrubRenderer.Set( "lowhp", (Grub.Health.CurrentHealth <= Grub.Health.MaxHealth / 4f) || Grub.IsPoisoned );
-			GrubRenderer.Set( "explode", Grub.Health.DeathInvoked );
-			GrubRenderer.Set( "sliding", Grub.Health.HasBeenDamaged && !Controller.Velocity.IsNearlyZero( 2.5f ) );
+			animation.Set( "lowhp", (Grub.Health.CurrentHealth <= Grub.Health.MaxHealth / 4f) || Grub.IsPoisoned );
+			animation.Set( "explode", Grub.Health.DeathInvoked );
+			animation.Set( "sliding", Grub.Health.HasBeenDamaged && !Controller.Velocity.IsNearlyZero( 2.5f ) );
 		}
 	}
 
@@ -87,18 +92,19 @@ public sealed class GrubAnimator : Component
 	public void TriggerBackflip()
 	{
 		Sound.Play( "grub_backflip", WorldPosition );
-		GrubRenderer.Set( "backflip", true );
+		GrubRenderer.Animation.Parameters.TryTrigger( "backflip" );
 	}
 
 	[Rpc.Broadcast]
 	public void Fire()
 	{
-		GrubRenderer.Set( "fire", true );
+		GrubRenderer.Animation.Parameters.TryTrigger( "fire" );
 	}
 
 	[Rpc.Broadcast]
 	public void Punch( int value )
 	{
-		GrubRenderer.Set( "punch_combo", value );
+		var id = Math.Clamp( value, 0, 3 ) + 1;
+		GrubRenderer.Animation.Parameters.Set( "punch_combo", id.ToString() );
 	}
 }

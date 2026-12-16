@@ -174,9 +174,13 @@ public class Equipment : Component
 		Gizmo.Draw.Color = Color.White.WithAlpha( 1f);
 
 		var citizen = Gizmo.Draw.Model( "models/citizenworm.vmdl" );
-		citizen.SetAnimParameter( "holdpose", (int)HoldPose );
-		citizen.SetAnimParameter( "grounded", true );
-		citizen.Update( Time.Delta );
+		if ( citizen.IsValid() )
+		{
+			citizen.Animation.Graph = Sandbox.Animation.Graph.Load( "models/citizenworm.ag" );
+			citizen.Animation.Parameters.Set( "holdpose", HoldPose.ToString() );
+			citizen.Animation.Parameters.Set( "grounded", true );
+			citizen.Update( Time.Delta );
+		}
 
 		var modelRenderer = GetComponentsInChildren<SkinnedModelRenderer>();
 

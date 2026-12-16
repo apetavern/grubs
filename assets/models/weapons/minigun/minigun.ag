@@ -1,0 +1,51 @@
+{
+  "Version": 1,
+  "nodes": [
+    {
+      "_class": "PoseResultNode",
+      "Pose": {
+        "Identifier": "986c63b5-4825-46a2-95c4-352359082e74",
+        "Output": "Result"
+      },
+      "Identifier": "13cf2b0e-f4cf-46a3-9df3-ef5eae442fda",
+      "Position": "320,0",
+      "HandleOffsets": {}
+    },
+    {
+      "_class": "AnimationClipNode",
+      "Loop": true,
+      "SampleRootMotion": true,
+      "GraphEvents": [],
+      "PlayInReverse": {
+        "Identifier": null,
+        "Output": null
+      },
+      "ResetTime": {
+        "Identifier": null,
+        "Output": null
+      },
+      "DefaultVariationData": {
+        "AnimationName": {
+          "Id": "5a7cbee9-ce23-47d0-9045-2009842605d5",
+          "Path": "models/weapons/minigun/clips/rotating.anim"
+        },
+        "SpeedMultiplier": 1,
+        "StartSyncEventOffset": 0
+      },
+      "Overrides": [],
+      "Identifier": "986c63b5-4825-46a2-95c4-352359082e74",
+      "Position": "0,0",
+      "HandleOffsets": {}
+    }
+  ],
+  "Model": {
+    "Id": "26ae256d-bd56-4483-9cd9-efee26162d03",
+    "Path": "models/weapons/minigun/minigun.vmdl"
+  },
+  "Skeleton": {
+    "Id": "ec6a7474-b7a6-48d7-8143-7c3838a2418e",
+    "Path": "models/weapons/minigun/minigun.skel"
+  },
+  "parameters": [],
+  "virtualParameters": []
+}

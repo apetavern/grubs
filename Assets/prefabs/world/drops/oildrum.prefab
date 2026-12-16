@@ -31,7 +31,11 @@
         "Model": "models/weapons/oildrum/oildrum.vmdl",
         "RenderType": "On",
         "Tint": "1,1,1,1",
-        "UseAnimGraph": true
+        "UseAnimGraph": true,
+        "Animation": {
+          "Graph": "models/weapons/oildrum/oildrum.ag",
+          "Parameters": {}
+        }
       },
       {
         "__type": "Sandbox.ModelCollider",

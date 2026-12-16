@@ -36,9 +36,9 @@ public sealed class Mountable : Component
 				collider.Enabled = true;
 		}
 		
-		Grub.Animator.GrubRenderer.Set( "heightdiff", 0f );
-		Grub.Animator.GrubRenderer.Set( "aimangle", 0f );
-		Grub.Animator.GrubRenderer.Set( "onrope", false );
+		Grub.Animator.GrubRenderer.Animation.Parameters.Set( "heightdiff", 0f );
+		Grub.Animator.GrubRenderer.Animation.Parameters.Set( "aimangle", 0f );
+		Grub.Animator.GrubRenderer.Animation.Parameters.Set( "onrope", false );
 		
 		Grub.WorldRotation = Rotation.LookAt( Grub.WorldRotation.Forward.WithZ( 0 ), Vector3.Up );
 		

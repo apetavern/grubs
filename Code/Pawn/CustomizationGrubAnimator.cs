@@ -10,7 +10,7 @@ public sealed class CustomizationGrubAnimator : Component
 	protected override void OnUpdate()
 	{
 		//GrubRenderer.Set( "aimangle", Controller.EyeRotation.Pitch() * -Controller.Facing );
-		GrubRenderer.Set( "grounded", true );
+		GrubRenderer.Animation.Parameters.Set( "grounded", true );
 		/*GrubRenderer.Set( "velocity", Controller.Velocity.Length );
 		GrubRenderer.Set( "bot_thinking", Thinking );
 		GrubRenderer.Set( "heightdiff", Controller.IsOnRope ? 15f : 0f );

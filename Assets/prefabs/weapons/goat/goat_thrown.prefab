@@ -11,6 +11,10 @@
       {
         "__type": "Sandbox.SkinnedModelRenderer",
         "__guid": "be11255f-9fb4-4dd4-a448-ef5459a5b6c5",
+        "Animation": {
+          "Graph": "models/weapons/goat/goat.ag",
+          "Parameters": {}
+        },
         "BodyGroups": 18446744073709551615,
         "CreateBoneObjects": false,
         "Model": "models/weapons/goat/goat.vmdl",

@@ -1,0 +1,51 @@
+{
+  "Version": 1,
+  "nodes": [
+    {
+      "_class": "PoseResultNode",
+      "Pose": {
+        "Identifier": "84549b10-2c52-435a-ac84-3bf350a4d800",
+        "Output": "Result"
+      },
+      "Identifier": "25d1dc82-5bcc-43e5-b496-b42e1b97793b",
+      "Position": "320,0",
+      "HandleOffsets": {}
+    },
+    {
+      "_class": "AnimationClipNode",
+      "Loop": true,
+      "SampleRootMotion": true,
+      "GraphEvents": [],
+      "PlayInReverse": {
+        "Identifier": null,
+        "Output": null
+      },
+      "ResetTime": {
+        "Identifier": null,
+        "Output": null
+      },
+      "DefaultVariationData": {
+        "AnimationName": {
+          "Id": "413458f3-4a54-446f-aec0-34eb488ce827",
+          "Path": "models/weapons/oildrum/clips/idle.anim"
+        },
+        "SpeedMultiplier": 1,
+        "StartSyncEventOffset": 0
+      },
+      "Overrides": [],
+      "Identifier": "84549b10-2c52-435a-ac84-3bf350a4d800",
+      "Position": "0,0",
+      "HandleOffsets": {}
+    }
+  ],
+  "Model": {
+    "Id": "491fea6b-a5f3-4921-97ae-1563a5587140",
+    "Path": "models/weapons/oildrum/oildrum.vmdl"
+  },
+  "Skeleton": {
+    "Id": "6543c853-2a75-46d6-bc6d-0a43ad318dca",
+    "Path": "models/weapons/oildrum/oildrum.skel"
+  },
+  "parameters": [],
+  "virtualParameters": []
+}

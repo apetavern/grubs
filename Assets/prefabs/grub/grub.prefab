@@ -32,7 +32,11 @@
           "Name": null
         },
         "Tint": "1,1,1,1",
-        "UseAnimGraph": true
+        "UseAnimGraph": true,
+        "Animation": {
+          "Graph": "models/citizenworm.ag",
+          "Parameters": {}
+        }
       },
       {
         "__type": "Grubs.Pawn.GrubAnimator",

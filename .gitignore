@@ -26,6 +26,9 @@ _bakeresourcecache/
 *.scene_c
 *.geq_c
 *.vanmgrph_c
+*.ag_c
+*.skel_c
+*.anim_c
 *.vmat_c
 *.vmdl_c
 *.vsnd_c

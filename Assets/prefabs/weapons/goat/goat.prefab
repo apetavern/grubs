@@ -20,6 +20,10 @@
         "__guid": "13eb056a-0146-4f7a-b80a-8ab75c0a77c2",
         "__enabled": true,
         "Flags": 0,
+        "Animation": {
+          "Graph": "models/weapons/goat/goat.ag",
+          "Parameters": {}
+        },
         "AnimationGraph": null,
         "BodyGroups": 18446744073709551615,
         "BoneMergeTarget": null,
