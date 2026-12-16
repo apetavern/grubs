@@ -96,7 +96,7 @@
     private bool ShouldSuggestLargerTerrain =>
         IsHost()
         && Player.All.Count() > 4
-        && (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture || GrubsConfig.TerrainLength < 3072);
+        && GrubsConfig.TerrainLength < 3072;
 
     private void UseLargerTerrain()
     {

@@ -26,6 +26,52 @@
 			<label>CUSTOMIZE GRUB</label>
 		</div>
 
+		<div class="names-panel">
+			<div class="section names-section">
+				<div class="section-header">
+					<label>GRUB NAMES</label>
+					<label class="count-label">@_customNames.Count / @GrubCustomization.MaxGrubNames</label>
+				</div>
+				<label class="names-hint">Picked randomly; defaults fill any gaps.</label>
+
+				<div class="name-input-row">
+					<TextEntry @ref="_nameInput"
+							   class="name-input"
+							   Placeholder="Enter grub name..."
+							   MaxLength="@GrubCustomization.MaxNameLength"
+							   onsubmit="@AddCustomName" />
+					<button class="add-name-btn @(_customNames.Count >= GrubCustomization.MaxGrubNames ? "disabled" : "")"
+							onclick="@AddCustomName">
+						<i>add</i>
+					</button>
+				</div>
+
+				<div class="names-list">
+					@if ( _customNames.Count == 0 )
+					{
+						<div class="empty-names">
+							No custom names yet. Default names will be used.
+						</div>
+					}
+					else
+					{
+						@for ( var i = 0; i < _customNames.Count; i++ )
+						{
+							var idx = i;
+							var grubName = _customNames[idx];
+							<div class="name-row">
+								<label class="name-index">@(idx + 1)</label>
+								<label class="name-text">@grubName</label>
+								<button class="delete-name-btn" onclick="@(() => RemoveCustomName( idx ))">
+									<i>close</i>
+								</button>
+							</div>
+						}
+					}
+				</div>
+			</div>
+		</div>
+
 		<div class="wardrobe-panel">
 			<div class="section">
 				<div class="section-header">
@@ -142,6 +188,8 @@
 	public bool IsOpen { get; private set; }
 
 	private Panel _stageDiv;
+	private TextEntry _nameInput;
+	private bool _refocusNameInput;
 	private ScenePanel _scenePanel;
 	private Scene _stageScene;
 	private CameraComponent _stageCamera;
@@ -152,6 +200,7 @@
 
 	private ClothingContainer _container;
 	private Color _skinColor = Color.White;
+	private List<string> _customNames = new();
 	private List<Clothing> _allItems = new();
 	private Clothing _focusedTintItem;
 	private string _activeTab = "all";
@@ -209,6 +258,7 @@
 	{
 		var data = GrubCustomization.Load();
 		_skinColor = GrubCustomization.ParseSkinColor( data.SkinColorHex );
+		_customNames = GrubCustomization.SanitizeGrubNames( data.GrubNames );
 		_container = string.IsNullOrWhiteSpace( data.AvatarJson )
 			? GrubCustomization.CreateDefaultFromLocalUser()
 			: ClothingContainer.CreateFromJson( data.AvatarJson );
@@ -239,13 +289,53 @@
 
 	private void SaveAndClose()
 	{
+		// If the player typed a name and hit Save without clicking +, include it automatically.
+		TryAddPendingInputName();
+
 		var data = new GrubCustomizationData
 		{
 			AvatarJson = _container?.Serialize() ?? "",
-			SkinColorHex = _skinColor.Hex
+			SkinColorHex = _skinColor.Hex,
+			GrubNames = GrubCustomization.SanitizeGrubNames( _customNames )
 		};
 		GrubCustomization.Save( data );
 		Close();
+	}
+
+	private void AddCustomName()
+	{
+		if ( TryAddPendingInputName() )
+		{
+			_changeCounter++;
+			StateHasChanged();
+		}
+
+		_refocusNameInput = true;
+		_nameInput?.Focus();
+	}
+
+	private bool TryAddPendingInputName()
+	{
+		if ( _nameInput == null || _customNames.Count >= GrubCustomization.MaxGrubNames )
+			return false;
+
+		var clean = GrubCustomization.SanitizeGrubName( _nameInput.Text );
+		if ( string.IsNullOrEmpty( clean ) )
+			return false;
+
+		_customNames.Add( clean );
+		_nameInput.Text = string.Empty;
+		return true;
+	}
+
+	private void RemoveCustomName( int index )
+	{
+		if ( index < 0 || index >= _customNames.Count )
+			return;
+
+		_customNames.RemoveAt( index );
+		_changeCounter++;
+		StateHasChanged();
 	}
 
 	private void ResetToSteamAvatar()
@@ -359,8 +449,8 @@
 			var camRight = _stageCamera.WorldRotation.Right;
 			var camUp = _stageCamera.WorldRotation.Up;
 
-			// Position the single grub cleanly in the left-center foreground facing the camera.
-			var grubPos = camPos + camFwd * 78f - camRight * 10f - camUp * 19f;
+			// Position the single grub cleanly centered between the left names panel and right wardrobe panel.
+			var grubPos = camPos + camFwd * 78f - camRight * 5f - camUp * 19f;
 			_grubBaseYaw = Rotation.LookAt( (-camFwd).WithZ( 0f ).Normal ).Angles().yaw;
 
 			_grubObject = _stageScene.CreateObject();
@@ -478,6 +568,12 @@
 			_grubRenderer.Set( "holdpose", 0 );
 		}
 
+		if ( _refocusNameInput && _nameInput != null )
+		{
+			_refocusNameInput = false;
+			_nameInput.Focus();
+		}
+
 		_stageScene.GameTick( Time.Delta );
 	}
 
@@ -487,8 +583,18 @@
 		base.OnDeleted();
 	}
 
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		base.OnAfterTreeRender( firstTime );
+
+		if ( _nameInput != null )
+		{
+			_nameInput.AcceptsFocus = true;
+		}
+	}
+
 	protected override int BuildHash()
 	{
-		return HashCode.Combine( IsOpen, _activeTab, _skinColor, _changeCounter, _allItems.Count );
+		return HashCode.Combine( IsOpen, _activeTab, _skinColor, _changeCounter, _allItems.Count, _customNames.Count );
 	}
 }

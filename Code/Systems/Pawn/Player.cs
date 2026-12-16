@@ -66,6 +66,12 @@ public sealed class Player : LocalComponent<Player>
 	[Sync]
 	public Color CustomSkinColor { get; set; } = Color.White;
 
+	[Sync]
+	public string CustomGrubNamesJson { get; set; } = "";
+
+	private List<string> _remainingCustomNames;
+	private readonly HashSet<string> _assignedGrubNames = new( StringComparer.OrdinalIgnoreCase );
+
 	public bool IsActive => BaseGameMode.Current.IsPlayerActive( this );
 	public bool IsDead => Grubs.Count == 0;
 	
@@ -98,6 +104,7 @@ public sealed class Player : LocalComponent<Player>
 
 		CustomAvatarJson = data.AvatarJson ?? "";
 		CustomSkinColor = GrubCustomization.ParseSkinColor( data.SkinColorHex );
+		CustomGrubNamesJson = GrubCustomization.SerializeGrubNames( data.GrubNames );
 	}
 
 	[Rpc.Owner( NetFlags.HostOnly )]
@@ -142,8 +149,9 @@ public sealed class Player : LocalComponent<Player>
 		grubObj.Network.SetOrphanedMode( NetworkOrphaned.Host );
 		grubObj.NetworkSpawn( Network.Owner );
 		
+		var grubName = PickNextGrubName();
 		var grub = grubObj.GetComponent<Grub>();
-		grub.SetOwner( this );
+		grub.SetOwner( this, grubName );
 		
 		Grubs.Insert( 0, grub );
 
@@ -183,11 +191,45 @@ public sealed class Player : LocalComponent<Player>
 		HasFiredThisTurn = true;
 	}
 
+	private string PickNextGrubName()
+	{
+		if ( _remainingCustomNames == null )
+		{
+			var ownerSteamId = !IsBot ? Network.Owner?.SteamId : null;
+			_remainingCustomNames = GrubCustomization.ParseGrubNames( CustomGrubNamesJson, ownerSteamId );
+			for ( var i = _remainingCustomNames.Count - 1; i > 0; i-- )
+			{
+				var j = Game.Random.Int( 0, i );
+				(_remainingCustomNames[i], _remainingCustomNames[j]) = (_remainingCustomNames[j], _remainingCustomNames[i]);
+			}
+		}
+
+		if ( _remainingCustomNames.Count > 0 )
+		{
+			var last = _remainingCustomNames.Count - 1;
+			var picked = _remainingCustomNames[last];
+			_remainingCustomNames.RemoveAt( last );
+			_assignedGrubNames.Add( picked );
+			return picked;
+		}
+
+		var unusedPresets = GrubsConfig.PresetGrubNames
+			.Where( n => !_assignedGrubNames.Contains( n ) )
+			.ToList();
+		var fallback = unusedPresets.Count > 0
+			? Game.Random.FromList( unusedPresets )
+			: Game.Random.FromList( GrubsConfig.PresetGrubNames );
+		_assignedGrubNames.Add( fallback );
+		return fallback;
+	}
+
 	public void Cleanup()
 	{
 		Grubs.Clear();
 		ActiveGrub = null;
 		IsPlaying = false;
+		_remainingCustomNames = null;
+		_assignedGrubNames.Clear();
 		
 		CleanupRpc();
 	}

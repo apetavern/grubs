@@ -48,8 +48,11 @@ public sealed class TerrainNavGraph
 	private const float ScanHalfWidth = 768f;
 	private const float Gravity = 800f;
 	private const float MinSafeZ = 22f;
+	private const float MinStandableNormalZ = 0.70f;
+	private const float AirDragFactor = 0.95f;
 
-	private static readonly BBox GrubClearanceBox = new( new Vector3( -13f, -13f, 6f ), new Vector3( 13f, 13f, 60f ) );
+	private static readonly BBox GrubFootSettleBox = new( new Vector3( -14f, -14f, 0f ), new Vector3( 14f, 14f, 16f ) );
+	private static readonly BBox GrubClearanceBox = new( new Vector3( -14f, -14f, 6f ), new Vector3( 14f, 14f, 62f ) );
 
 	public List<NavNode> Nodes { get; } = new();
 	public int StartNodeId { get; private set; } = -1;
@@ -112,13 +115,12 @@ public sealed class TerrainNavGraph
 					break;
 
 				var hitZ = tr.HitPosition.z;
-				if ( hitZ >= MinSafeZ && tr.Normal.z >= 0.62f )
+				if ( hitZ >= MinSafeZ
+					&& TrySettleStandPosition( scene, x, hitZ, ignoreGrub, out var candidatePos, out var settledNormalZ )
+					&& Vector3.DistanceBetween( candidatePos, startPos ) > 14f
+					&& HasClearance( scene, candidatePos, ignoreGrub ) )
 				{
-					var candidatePos = new Vector3( x, PlayPlaneY, hitZ );
-					if ( Vector3.DistanceBetween( candidatePos, startPos ) > 14f && HasClearance( scene, candidatePos, ignoreGrub ) )
-					{
-						graph.AddNode( scene, candidatePos, tr.Normal.z, maxHeight, mines, firePositions, poisonPositions, ignoreGrub );
-					}
+					graph.AddNode( scene, candidatePos, settledNormalZ, maxHeight, mines, firePositions, poisonPositions, ignoreGrub );
 				}
 
 				// Step below this surface to discover caverns / lower ledges.
@@ -185,6 +187,37 @@ public sealed class TerrainNavGraph
 		return node;
 	}
 
+	/// <summary>
+	/// Settles a ray-sampled surface hit using a grub-width footprint box so narrow terrain indents
+	/// resolve to the actual Z where the grub's feet rest rather than the bottom of an unreachable crack.
+	/// </summary>
+	private static bool TrySettleStandPosition(
+		Scene scene,
+		float x,
+		float rayHitZ,
+		GameObject ignoreGrub,
+		out Vector3 settledPos,
+		out float settledNormalZ )
+	{
+		var from = new Vector3( x, PlayPlaneY, rayHitZ + 18f );
+		var to = new Vector3( x, PlayPlaneY, rayHitZ - 6f );
+		var settleTr = scene.Trace.Box( GrubFootSettleBox, from, to )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( ignoreGrub )
+			.Run();
+
+		if ( settleTr.StartedSolid || !settleTr.Hit || settleTr.EndPosition.z < MinSafeZ || settleTr.Normal.z < MinStandableNormalZ )
+		{
+			settledPos = default;
+			settledNormalZ = 0f;
+			return false;
+		}
+
+		settledPos = new Vector3( x, PlayPlaneY, settleTr.EndPosition.z );
+		settledNormalZ = settleTr.Normal.z;
+		return true;
+	}
+
 	private static bool HasClearance( Scene scene, Vector3 footPos, GameObject ignoreGrub )
 	{
 		var tr = scene.Trace.Box( GrubClearanceBox, footPos, footPos )
@@ -210,11 +243,11 @@ public sealed class TerrainNavGraph
 				var absDx = MathF.Abs( dx );
 				var dz = b.Position.z - a.Position.z;
 
-				if ( absDx > 130f || dz > 105f || dz < -180f )
+				if ( absDx > 145f || dz > 105f || dz < -180f )
 					continue;
 
-				// 1. Walk / Slope edge
-				if ( absDx <= 36f && dz >= -26f && dz <= 20f )
+				// 1. Walk / Slope edge (matches GrubCharacterController.StepHeight = 18f)
+				if ( absDx <= 36f && dz >= -26f && dz <= 18f )
 				{
 					var midA = a.Position + Vector3.Up * 26f;
 					var midB = b.Position + Vector3.Up * 26f;
@@ -231,7 +264,7 @@ public sealed class TerrainNavGraph
 				}
 
 				// 2. Safe Drop edge
-				if ( absDx <= 52f && dz < -20f && dz >= -170f )
+				if ( absDx <= 52f && dz < -18f && dz >= -170f )
 				{
 					var edgeTop = new Vector3( b.Position.x, PlayPlaneY, a.Position.z + 24f );
 					var trHoriz = scene.Trace.Ray( a.Position + Vector3.Up * 24f, edgeTop )
@@ -255,7 +288,7 @@ public sealed class TerrainNavGraph
 				}
 
 				// 3. Forward Jump edge: real jump velocity (Facing * 175, 0, 220), Gravity = 800
-				if ( absDx >= 20f && absDx <= 120f && dz >= -90f && dz <= 32f )
+				if ( absDx >= 32f && absDx <= 140f && dz >= -90f && dz <= 29f )
 				{
 					var dirX = dx >= 0f ? 1f : -1f;
 					var v0 = new Vector3( dirX * 175f, 0f, 220f );
@@ -287,27 +320,32 @@ public sealed class TerrainNavGraph
 
 	private static bool SimulateArcReaches( Scene scene, Vector3 start, Vector3 goal, Vector3 v0, GameObject ignoreGrub )
 	{
-		// Time to reach goal.x horizontally
-		if ( MathF.Abs( v0.x ) < 1f )
+		var effVx = v0.x * AirDragFactor;
+		if ( MathF.Abs( effVx ) < 1f )
 			return false;
 
-		var tTotal = (goal.x - start.x) / v0.x;
-		if ( tTotal <= 0.08f || tTotal > 1.25f )
+		var dz = goal.z - start.z;
+		var disc = v0.z * v0.z - 2f * Gravity * dz;
+		if ( disc < 0f )
 			return false;
 
-		// Check vertical position at tTotal
-		var zAtGoal = start.z + v0.z * tTotal - 0.5f * Gravity * tTotal * tTotal;
-		if ( zAtGoal < goal.z - 14f || zAtGoal > goal.z + 48f )
+		// Use the descending root so the grub actually lands on the target node instead of passing over it in mid-air.
+		var tLand = (v0.z + MathF.Sqrt( disc )) / Gravity;
+		if ( tLand <= 0.12f || tLand > 1.35f )
 			return false;
 
-		// Verify arc clearance in 6 segments
+		var xLand = start.x + effVx * tLand;
+		if ( MathF.Abs( xLand - goal.x ) > 20f )
+			return false;
+
+		// Verify arc clearance in 6 segments along the real trajectory.
 		const int steps = 6;
 		var prev = start + Vector3.Up * 32f;
 		for ( var s = 1; s <= steps; s++ )
 		{
-			var t = tTotal * (s / (float)steps);
+			var t = tLand * (s / (float)steps);
 			var curr = new Vector3(
-				start.x + v0.x * t,
+				start.x + effVx * t,
 				PlayPlaneY,
 				start.z + v0.z * t - 0.5f * Gravity * t * t + 32f );
 

@@ -19,6 +19,23 @@ public sealed class Grub : Component, IResolvable
 
 	[Sync] public string Name { get; private set; }
 
+	private string _cachedRawName;
+	private string _cachedDisplayName;
+
+	public string DisplayName
+	{
+		get
+		{
+			if ( _cachedRawName != Name )
+			{
+				_cachedRawName = Name;
+				var ownerSteamId = Owner.IsValid() && !Owner.IsBot ? Owner.Network.Owner?.SteamId : null;
+				_cachedDisplayName = GrubCustomization.FilterGrubName( Name, ownerSteamId );
+			}
+			return _cachedDisplayName ?? string.Empty;
+		}
+	}
+
 	[Sync] public Mountable ActiveMountable { get; set; }
 
 	[Sync,Property] public bool IsPoisoned { get; set; }
@@ -46,7 +63,7 @@ public sealed class Grub : Component, IResolvable
 
 	protected override void OnStart()
 	{
-		if ( !IsProxy )
+		if ( !IsProxy && string.IsNullOrWhiteSpace( Name ) )
 			Name = Game.Random.FromList( GrubsConfig.PresetGrubNames );
 
 		if ( Animator.IsValid() && Animator.GrubRenderer.IsValid() )
@@ -91,9 +108,11 @@ public sealed class Grub : Component, IResolvable
 	}
 
 	[Rpc.Owner( NetFlags.HostOnly )]
-	public void SetOwner( Player player )
+	public void SetOwner( Player player, string customName = null )
 	{
 		Owner = player;
+		if ( !string.IsNullOrWhiteSpace( customName ) )
+			Name = customName;
 		Log.Info( $"Set owner of {this} to {player}." );
 	}
 

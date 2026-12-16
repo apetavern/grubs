@@ -32,6 +32,45 @@ public static class BotBallistics
 	private const float Gravity = 800f;
 	private const float PlayPlaneY = TerrainNavGraph.PlayPlaneY;
 
+	/// <summary>
+	/// Returns the dynamic world-space center-mass of a grub from its physics hitbox bounds
+	/// (falling back to character controller / renderer bounds) so aiming never targets the feet origin.
+	/// </summary>
+	public static Vector3 GetGrubCenter( Grub grub )
+	{
+		if ( !grub.IsValid() )
+			return Vector3.Zero;
+
+		if ( grub.PlayerController.IsValid() && grub.PlayerController.Body.IsValid() )
+		{
+			var bodyCollider = grub.PlayerController.Body.Components.Get<Collider>();
+			if ( bodyCollider.IsValid() )
+			{
+				return bodyCollider.WorldTransform.PointToWorld( bodyCollider.LocalBounds.Center ).WithY( PlayPlaneY );
+			}
+		}
+
+		if ( grub.CharacterController.IsValid() )
+			return (grub.WorldPosition + grub.CharacterController.BoundingBox.Center).WithY( PlayPlaneY );
+
+		if ( grub.Animator.IsValid() && grub.Animator.GrubRenderer.IsValid() )
+			return grub.Animator.GrubRenderer.Bounds.Center.WithY( PlayPlaneY );
+
+		return grub.WorldPosition.WithY( PlayPlaneY );
+	}
+
+	/// <summary>
+	/// Returns the grub's dynamic center-mass offset applied to a candidate standing position.
+	/// </summary>
+	public static Vector3 GetGrubCenterAt( Grub grub, Vector3 standPos )
+	{
+		if ( !grub.IsValid() )
+			return standPos.WithY( PlayPlaneY );
+
+		var centerOffset = GetGrubCenter( grub ) - grub.WorldPosition.WithY( PlayPlaneY );
+		return (standPos + centerOffset).WithY( PlayPlaneY );
+	}
+
 	public static float DirectionToControllerPitch( Vector3 dir, int facing )
 	{
 		var elevDeg = MathF.Atan2( dir.z, MathF.Abs( dir.x ) ) * (180f / MathF.PI);
@@ -132,8 +171,8 @@ public static class BotBallistics
 		HitScanWeapon hitscan,
 		string name )
 	{
-		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
-		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var muzzle = GetGrubCenterAt( shooter, standPos );
+		var targetPos = GetGrubCenter( primaryTarget );
 		var delta = targetPos - muzzle;
 		var dist = delta.Length;
 		if ( dist < 10f || dist > hitscan.TraceDistance )
@@ -163,7 +202,7 @@ public static class BotBallistics
 		{
 			if ( !ally.IsValid() || ally == shooter )
 				continue;
-			var allyPos = (ally.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+			var allyPos = GetGrubCenter( ally );
 			if ( PointToSegmentDist( allyPos, muzzle, targetPos ) < 24f )
 				return default;
 		}
@@ -182,8 +221,8 @@ public static class BotBallistics
 		}
 		else if ( name.Contains( "minigun" ) )
 		{
-			var hitRatio = (1f - dist / 1800f).Clamp( 0.3f, 0.9f );
-			dmg = 90f * hitRatio;
+			var hitRatio = (1f - dist / 1800f).Clamp( 0.3f, 0.85f );
+			dmg = 70f * hitRatio;
 		}
 		else if ( name.Contains( "uzi" ) || name.Contains( "smg" ) )
 		{
@@ -225,8 +264,8 @@ public static class BotBallistics
 	{
 		var isBat = name.Contains( "bat" );
 		var maxRange = isBat ? 60f : 32f;
-		var muzzle = (standPos + Vector3.Up * 20f).WithY( PlayPlaneY );
-		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 20f).WithY( PlayPlaneY );
+		var muzzle = GetGrubCenterAt( shooter, standPos );
+		var targetPos = GetGrubCenter( primaryTarget );
 		var delta = targetPos - muzzle;
 		var dist = delta.Length;
 		if ( dist > maxRange || dist < 1f )
@@ -268,7 +307,7 @@ public static class BotBallistics
 		List<Grub> friendlies,
 		float windForce )
 	{
-		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var muzzle = GetGrubCenterAt( shooter, standPos );
 		var dx = primaryTarget.WorldPosition.x - standPos.x;
 		var facing = dx >= 0f ? 1 : -1;
 
@@ -399,7 +438,7 @@ public static class BotBallistics
 		string name,
 		float windForce )
 	{
-		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var muzzle = GetGrubCenterAt( shooter, standPos );
 		var dx = primaryTarget.WorldPosition.x - standPos.x;
 		var facing = dx >= 0f ? 1 : -1;
 
@@ -543,7 +582,7 @@ public static class BotBallistics
 	{
 		var terrain = GrubsTerrain.Instance;
 		var maxHeight = (terrain.IsValid() && terrain.WorldTextureHeight > 0 ? terrain.WorldTextureHeight : GrubsConfig.TerrainHeight) + 200f;
-		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var targetPos = GetGrubCenter( primaryTarget );
 
 		// Check if sky above primary target is open.
 		var skyTr = scene.Trace.Ray( targetPos + Vector3.Up * 48f, new Vector3( targetPos.x, PlayPlaneY, maxHeight ) )
@@ -573,7 +612,7 @@ public static class BotBallistics
 			var sol = BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, Vector3.Zero, targetPos, 45f, 100f, enemies, friendlies );
 			if ( !sol.Valid )
 				return default;
-			return sol with { ExpectedEnemyDamage = sol.ExpectedEnemyDamage + 25f };
+			return sol with { ExpectedEnemyDamage = sol.ExpectedEnemyDamage + 8f };
 		}
 
 		// 2. Airstrike: evaluate Forward (+X) and Backward (-X) 5-bomb carpet sweeps under open sky.
@@ -746,8 +785,8 @@ public static class BotBallistics
 		List<Grub> friendlies,
 		string name )
 	{
-		var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
-		var targetPos = (primaryTarget.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+		var muzzle = GetGrubCenterAt( shooter, standPos );
+		var targetPos = GetGrubCenter( primaryTarget );
 		var delta = targetPos - muzzle;
 		var dist = delta.Length;
 		if ( dist > 230f || dist < 15f )
@@ -790,7 +829,7 @@ public static class BotBallistics
 		var waterScore = 0f;
 		var kills = false;
 
-		var selfDist = Vector3.DistanceBetween( standPos + Vector3.Up * 24f, impactPos );
+		var selfDist = Vector3.DistanceBetween( GetGrubCenterAt( shooter, standPos ), impactPos );
 		if ( selfDist < MathF.Max( radius * 0.85f, 65f ) )
 		{
 			// Too close to shooter — don't shoot walls right in front of our face!
@@ -809,7 +848,7 @@ public static class BotBallistics
 		foreach ( var e in enemies )
 		{
 			if ( !e.IsValid() ) continue;
-			var ePos = (e.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+			var ePos = GetGrubCenter( e );
 			var d = Vector3.DistanceBetween( ePos, impactPos );
 			if ( d < radius )
 			{
@@ -844,7 +883,7 @@ public static class BotBallistics
 		foreach ( var f in friendlies )
 		{
 			if ( !f.IsValid() || f == shooter ) continue;
-			var fPos = (f.WorldPosition + Vector3.Up * 24f).WithY( PlayPlaneY );
+			var fPos = GetGrubCenter( f );
 			var d = Vector3.DistanceBetween( fPos, impactPos );
 			if ( d < radius )
 			{

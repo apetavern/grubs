@@ -172,6 +172,85 @@ GameRules {
     > *:nth-child(7)  { z-index: 14; }
   }
 
+  .texture-map-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    max-height: 600px;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    padding: 4px 6px 8px 2px;
+  }
+
+  .texture-map-card {
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 48%;
+    padding: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    background-color: darken(rgb(233, 239, 232), 45%);
+    border: 3px solid transparent;
+    box-shadow: 2px 2px 6px rgba(black, 0.7);
+    transition: transform 0.08s ease, border-color 0.1s ease;
+
+    &:hover {
+      border-color: lighten(rgb(66, 118, 62), 20%);
+      sound-in: ui_button_hover;
+    }
+
+    &.selected {
+      border-color: rgb(66, 118, 62);
+      background-color: rgb(66, 118, 62);
+
+      .texture-map-label {
+        background-color: rgb(66, 118, 62);
+      }
+    }
+
+    .texture-map-thumb-wrap {
+      position: relative;
+      width: 100%;
+      height: 112px;
+      background-color: #ffffff;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .texture-map-thumb {
+      width: 100%;
+      height: 100%;
+      background-size: contain;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+
+    .texture-map-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background-color: rgba(34, 48, 32, 0.85);
+      color: #e9efe8;
+      font-size: 13px;
+      text-shadow: 1px 1px black;
+    }
+
+    .texture-map-label {
+      width: 100%;
+      padding: 6px 10px;
+      justify-content: center;
+      align-items: center;
+      font-size: 18px;
+      text-shadow: 1px 1px black;
+      background-color: darken(rgb(233, 239, 232), 45%);
+    }
+  }
+
   .terrain-preview-column {
     flex-grow: 1;
     align-items: center;

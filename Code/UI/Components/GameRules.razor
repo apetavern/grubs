@@ -93,13 +93,24 @@
                         </div>
                         @if (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture)
                         {
-                            <ControlInput class="control-wrap" Label="Terrain Texture">
-                                <Control>
-                                    <SingleSelectInput EnumType="TerrainTexture"
-                                                       SelectedIndex=@((int)GrubsConfig.WorldTerrainTexture)
-                                                       ValueChanged=@TerrainTextureChanged />
-                                </Control>
-                            </ControlInput>
+                            <div class="texture-map-grid">
+                                @foreach (var map in Enum.GetValues<GrubsConfig.TerrainTexture>())
+                                {
+                                    var isSelected = GrubsConfig.WorldTerrainTexture == map;
+                                    var isLarge = IsLargeTextureMap(map);
+                                    <button class="texture-map-card @(isSelected ? "selected" : "")"
+                                            onclick=@(() => TerrainTextureChanged((int)map))>
+                                        <div class="texture-map-thumb-wrap">
+                                            <div class="texture-map-thumb" style="background-image: url( @GetTexturePreviewPath(map) );" />
+                                            @if (isLarge)
+                                            {
+                                                <div class="texture-map-badge">LARGE</div>
+                                            }
+                                        </div>
+                                        <div class="texture-map-label">@FormatMapName(map)</div>
+                                    </button>
+                                }
+                            </div>
                         }
                         @if (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Generated)
                         {
@@ -191,6 +202,32 @@
     private void TerrainTextureChanged(int value)
     {
         GrubsConfig.WorldTerrainTexture = (GrubsConfig.TerrainTexture)value;
+        StateHasChanged();
+    }
+
+    private static string GetTexturePreviewPath(GrubsConfig.TerrainTexture map)
+    {
+        return $"textures/texturelevels/{map.ToString().ToLowerInvariant()}.png";
+    }
+
+    private static bool IsLargeTextureMap(GrubsConfig.TerrainTexture map)
+    {
+        return map is GrubsConfig.TerrainTexture.Hightower
+            or GrubsConfig.TerrainTexture.Archipelago
+            or GrubsConfig.TerrainTexture.Sandcastle
+            or GrubsConfig.TerrainTexture.Shipwreck
+            or GrubsConfig.TerrainTexture.Volcano
+            or GrubsConfig.TerrainTexture.Viaduct;
+    }
+
+    private static string FormatMapName(GrubsConfig.TerrainTexture map)
+    {
+        return map switch
+        {
+            GrubsConfig.TerrainTexture.AntFarm => "Ant Farm",
+            GrubsConfig.TerrainTexture.SkullIsland => "Skull Island",
+            _ => map.ToString()
+        };
     }
 
     private void HideGameRules()

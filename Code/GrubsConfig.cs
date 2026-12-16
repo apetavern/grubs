@@ -202,13 +202,15 @@ public static class GrubsConfig
 	public enum TerrainTexture
 	{
 		Grubs = 0,
-		Islands = 1,
-		AntFarm = 2,
-		Cavern = 3,
-		Bunkers = 4,
-		AICavern = 5,
-		Hightower = 6,
-		Underground = 7
+		AntFarm = 1,
+		Bunkers = 2,
+		Hightower = 3,
+		Archipelago = 4,
+		Sandcastle = 5,
+		Shipwreck = 6,
+		Volcano = 7,
+		Viaduct = 8,
+		SkullIsland = 9
 	}
 
 	/// <summary>
@@ -222,7 +224,7 @@ public static class GrubsConfig
 	/// prefabricated texture is used to build the terrain.
 	/// </summary>
 	[ConVar( "terrain_texture" )]
-	public static TerrainTexture WorldTerrainTexture { get; set; } = TerrainTexture.Cavern;
+	public static TerrainTexture WorldTerrainTexture { get; set; } = TerrainTexture.Sandcastle;
 
 	/// <summary>
 	/// The strength of the curves in the terrain's heightmap.

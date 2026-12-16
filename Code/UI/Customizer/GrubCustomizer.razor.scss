@@ -35,8 +35,8 @@ GrubCustomizer {
 
 		.stage-hint {
 			position: absolute;
-			left: 64px;
-			bottom: 48px;
+			left: 48px;
+			bottom: 40px;
 			flex-direction: row;
 			align-items: center;
 			gap: 10px;
@@ -56,8 +56,8 @@ GrubCustomizer {
 
 	.top-title {
 		position: absolute;
-		top: 48px;
-		left: 64px;
+		top: 40px;
+		left: 48px;
 		flex-direction: row;
 		align-items: center;
 		gap: 14px;
@@ -73,6 +73,182 @@ GrubCustomizer {
 
 		> i {
 			font-size: 40px;
+		}
+	}
+
+	.names-panel {
+		position: absolute;
+		top: 132px;
+		left: 48px;
+		bottom: 104px;
+		width: 340px;
+		background-color: rgba($camo-darker, 0.94);
+		border: 4px solid $camo-dark;
+		border-radius: 8px;
+		padding: 20px;
+		flex-direction: column;
+		gap: 12px;
+		overflow: hidden;
+		box-shadow: 0px 8px 24px rgba(0, 0, 0, 0.8);
+		pointer-events: all;
+
+		.names-section {
+			flex-direction: column;
+			gap: 10px;
+			flex-grow: 1;
+			min-height: 0;
+			overflow: hidden;
+
+			.section-header {
+				flex-direction: row;
+				justify-content: space-between;
+				align-items: center;
+				border-bottom: 2px solid $camo-dark;
+				padding-bottom: 4px;
+				flex-shrink: 0;
+
+				> label {
+					font-size: 26px;
+					color: $camo-light;
+					letter-spacing: 2px;
+				}
+
+				.count-label {
+					font-size: 18px;
+					opacity: 0.7;
+					letter-spacing: 0px;
+				}
+			}
+
+			.names-hint {
+				font-size: 16px;
+				color: rgba($camo-light, 0.65);
+				flex-shrink: 0;
+			}
+		}
+
+		.name-input-row {
+			flex-direction: row;
+			align-items: center;
+			gap: 8px;
+			flex-shrink: 0;
+
+			.name-input {
+				flex-grow: 1;
+				min-width: 0;
+				height: 44px;
+				padding: 6px 12px;
+				background-color: rgba(0, 0, 0, 0.4);
+				border: 2px solid $camo-dark;
+				border-radius: 4px;
+				color: $camo-light;
+				font-size: 20px;
+				align-items: center;
+
+				&:focus {
+					border-color: $camo-light;
+				}
+			}
+
+			.add-name-btn {
+				width: 44px;
+				height: 44px;
+				flex-shrink: 0;
+				align-items: center;
+				justify-content: center;
+				background-color: $camo-light;
+				color: $camo-darker;
+				border-radius: 4px;
+				transition: transform 0.08s ease;
+
+				> i {
+					font-size: 28px;
+					font-weight: bold;
+				}
+
+				&:hover {
+					sound-in: ui_button_hover;
+					transform: scale(1.06);
+				}
+
+				&.disabled {
+					opacity: 0.4;
+					pointer-events: none;
+				}
+			}
+		}
+
+		.names-list {
+			flex-grow: 1;
+			flex-shrink: 1;
+			min-height: 0;
+			flex-direction: column;
+			gap: 6px;
+			overflow-y: scroll;
+			overflow-x: hidden;
+			padding-right: 4px;
+
+			.empty-names {
+				padding: 24px 12px;
+				justify-content: center;
+				color: rgba($camo-light, 0.55);
+				font-size: 18px;
+				text-align: center;
+			}
+
+			.name-row {
+				flex-direction: row;
+				align-items: center;
+				gap: 10px;
+				padding: 8px 10px;
+				background-color: rgba($camo-dark, 0.75);
+				border: 2px solid transparent;
+				border-radius: 4px;
+				flex-shrink: 0;
+
+				&:hover {
+					border-color: rgba($camo-light, 0.35);
+				}
+
+				.name-index {
+					width: 26px;
+					flex-shrink: 0;
+					font-size: 16px;
+					color: rgba($camo-light, 0.6);
+					text-align: center;
+				}
+
+				.name-text {
+					flex-grow: 1;
+					min-width: 0;
+					font-size: 20px;
+					color: $camo-light;
+					white-space: nowrap;
+					overflow: hidden;
+					text-overflow: ellipsis;
+				}
+
+				.delete-name-btn {
+					width: 30px;
+					height: 30px;
+					flex-shrink: 0;
+					align-items: center;
+					justify-content: center;
+					background-color: rgba(0, 0, 0, 0.3);
+					color: rgba($camo-light, 0.8);
+					border-radius: 4px;
+
+					> i {
+						font-size: 20px;
+					}
+
+					&:hover {
+						sound-in: ui_button_hover;
+						background-color: #b83b3b;
+						color: white;
+					}
+				}
+			}
 		}
 	}
 

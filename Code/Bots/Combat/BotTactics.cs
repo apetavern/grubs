@@ -103,7 +103,8 @@ public static class BotTactics
 		Grub shooter,
 		TerrainNavGraph graph,
 		BotDifficultySettings diff,
-		bool isStuck = false )
+		bool isStuck = false,
+		IReadOnlyList<string> recentWeapons = null )
 	{
 		var allGrubs = scene.GetAllComponents<Grub>()
 			.Where( g => g.IsValid() && g.Health.IsValid() && g.Health.CurrentHealth > 0f )
@@ -142,8 +143,7 @@ public static class BotTactics
 			return true;
 		} ).ToList();
 
-		BotPlan bestPlan = null;
-		var bestScore = float.NegativeInfinity;
+		var bestByWeapon = new Dictionary<Equipment.Equipment, BotPlan>();
 
 		// Prioritize up to 3 most relevant enemies (closest + lowest HP).
 		var prioritizedEnemies = enemies
@@ -165,11 +165,10 @@ public static class BotTactics
 					if ( !sol.Valid )
 						continue;
 
-					var score = ScorePlan( sol, eq, movePenalty, crateBonus + repositionBonus, diff );
-					if ( score > bestScore )
+					var score = ScorePlan( sol, eq, movePenalty, crateBonus + repositionBonus, diff, recentWeapons );
+					if ( !bestByWeapon.TryGetValue( eq, out var existing ) || score > existing.Score )
 					{
-						bestScore = score;
-						bestPlan = new BotPlan
+						bestByWeapon[eq] = new BotPlan
 						{
 							Kind = BotPlanKind.Attack,
 							MoveToNode = node,
@@ -183,6 +182,8 @@ public static class BotTactics
 				}
 			}
 		}
+
+		var bestPlan = SelectWeightedWeaponPlan( bestByWeapon.Values, diff );
 
 		// If stuck, low HP and exposed, or no strong offensive shot was found, consider Teleporter, Girder bunker, or Blowtorch!
 		var wantsEscapeOrBunker = isStuck || bestPlan == null || bestPlan.Score < 22f;
@@ -296,8 +297,8 @@ public static class BotTactics
 
 	private static bool HasDirectLOS( Scene scene, Vector3 standPos, Grub enemy, Grub shooter )
 	{
-		var from = (standPos + Vector3.Up * 24f).WithY( TerrainNavGraph.PlayPlaneY );
-		var to = (enemy.WorldPosition + Vector3.Up * 24f).WithY( TerrainNavGraph.PlayPlaneY );
+		var from = BotBallistics.GetGrubCenterAt( shooter, standPos );
+		var to = BotBallistics.GetGrubCenter( enemy );
 		var tr = scene.Trace.Ray( from, to )
 			.WithAnyTags( "solid", "terrain", "player" )
 			.WithoutTags( "dead" )
@@ -331,12 +332,53 @@ public static class BotTactics
 		return bonus;
 	}
 
+	private static BotPlan SelectWeightedWeaponPlan( IEnumerable<BotPlan> candidates, BotDifficultySettings diff )
+	{
+		var list = candidates.OrderByDescending( p => p.Score ).ToList();
+		if ( list.Count == 0 )
+			return null;
+
+		var top = list[0];
+		if ( list.Count == 1 || top.Score <= 10f )
+			return top;
+
+		// Keep competitive viable weapons within a score band of the best play so bots shuffle their arsenal
+		// without throwing away huge tactical advantages (like guaranteed lethal kills).
+		var maxGap = diff.UtilityNoise <= 5f ? 26f : (diff.UtilityNoise >= 15f ? 42f : 34f);
+		var temperature = diff.UtilityNoise <= 5f ? 14f : (diff.UtilityNoise >= 15f ? 26f : 20f);
+		var minScore = MathF.Max( 12f, top.Score - maxGap );
+
+		var viable = list.Where( p => p.Score >= minScore ).ToList();
+		if ( viable.Count <= 1 )
+			return top;
+
+		var weights = new float[viable.Count];
+		var totalWeight = 0f;
+		for ( var i = 0; i < viable.Count; i++ )
+		{
+			weights[i] = MathF.Exp( (viable[i].Score - top.Score) / temperature );
+			totalWeight += weights[i];
+		}
+
+		var roll = Game.Random.Float( 0f, totalWeight );
+		var accum = 0f;
+		for ( var i = 0; i < viable.Count; i++ )
+		{
+			accum += weights[i];
+			if ( roll <= accum )
+				return viable[i];
+		}
+
+		return top;
+	}
+
 	private static float ScorePlan(
 		AimSolution sol,
 		Equipment.Equipment eq,
 		float movePenalty,
 		float crateBonus,
-		BotDifficultySettings diff )
+		BotDifficultySettings diff,
+		IReadOnlyList<string> recentWeapons = null )
 	{
 		var score = sol.ExpectedEnemyDamage * 1.25f
 			+ sol.WaterKillScore * 1.15f
@@ -351,6 +393,16 @@ public static class BotTactics
 		{
 			var isRare = eq.Data.DropChance > 0f && eq.Data.DefaultAmmo == 0;
 			score -= isRare ? 12f : 4f;
+		}
+
+		// Anti-repeat variety penalty so bots cycle through their arsenal instead of spamming the same weapon.
+		if ( recentWeapons is { Count: > 0 } && eq.Data.IsValid() )
+		{
+			var eqName = eq.Data.Name;
+			if ( recentWeapons[^1] == eqName )
+				score -= 22f;
+			else if ( recentWeapons.Count >= 2 && recentWeapons[^2] == eqName )
+				score -= 10f;
 		}
 
 		// Slight variety noise so bots don't repeat the exact same weapon every turn.
@@ -489,7 +541,7 @@ public static class BotTactics
 			return null;
 
 		var closest = enemies.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) ).First();
-		var delta = closest.WorldPosition - shooter.WorldPosition;
+		var delta = BotBallistics.GetGrubCenter( closest ) - BotBallistics.GetGrubCenter( shooter );
 		if ( delta.Length > 260f )
 			return null;
 

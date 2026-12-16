@@ -17,7 +17,7 @@
         <div class="vitals-parent">
             <div class="vitals-shape bg-@ColorString-med"/>
         </div>
-        <label class="grub-name text-@ColorString-light text-stroke-@ColorString-med">@Grub.Name</label>
+        <label class="grub-name text-@ColorString-light text-stroke-@ColorString-med">@Grub.DisplayName</label>
         <div class="grub-health-bar bg-@ColorString-dark">
             <div class="grub-health-bar-inner bg-@ColorString-light" style="width: @(Grub.HealthPercentage * 100)%"/>
         </div>
@@ -26,7 +26,7 @@
     else
     {
         <div class="minimal-vitals">
-            <label class="text-@ColorString-light text-stroke-@ColorString-med">@Grub.Name</label>
+            <label class="text-@ColorString-light text-stroke-@ColorString-med">@Grub.DisplayName</label>
             <div class="min-grub-health-bar bg-@ColorString-dark">
                 <div class="min-grub-health-bar-inner bg-@ColorString-light" style="width: @(Grub.HealthPercentage * 100)%"/>
             </div>

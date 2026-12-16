@@ -1,4 +1,5 @@
 using Sandbox.Services;
+using Sandbox.Utility;
 
 namespace Grubs.Systems.Pawn;
 
@@ -6,15 +7,18 @@ public sealed class GrubCustomizationData
 {
 	public string AvatarJson { get; set; } = "";
 	public string SkinColorHex { get; set; } = "#FFFFFF";
+	public List<string> GrubNames { get; set; } = new();
 }
 
 /// <summary>
-/// Manages local grub customization persistence (skin color + owned/free cosmetics)
+/// Manages local grub customization persistence (skin color + owned/free cosmetics + custom grub names)
 /// and queries both local Clothing assets and the player's owned Steam Inventory items.
 /// </summary>
 public static class GrubCustomization
 {
 	private const string SaveFileName = "grubs_customization.json";
+	public const int MaxGrubNames = 32;
+	public const int MaxNameLength = 24;
 
 	public static bool IsValidCategory( Clothing.ClothingCategory category ) => category switch
 	{
@@ -91,7 +95,10 @@ public static class GrubCustomization
 			{
 				var loaded = FileSystem.Data.ReadJson<GrubCustomizationData>( SaveFileName );
 				if ( loaded != null )
+				{
+					loaded.GrubNames = SanitizeGrubNames( loaded.GrubNames );
 					return loaded;
+				}
 			}
 		}
 		catch ( Exception e )
@@ -112,6 +119,8 @@ public static class GrubCustomization
 	{
 		if ( data == null )
 			return;
+
+		data.GrubNames = SanitizeGrubNames( data.GrubNames );
 
 		try
 		{
@@ -134,6 +143,76 @@ public static class GrubCustomization
 		if ( !string.IsNullOrWhiteSpace( hex ) && Color.TryParse( hex, out var color ) )
 			return color;
 		return Color.White;
+	}
+
+	public static string FilterGrubName( string text, SteamId? sourceSteamId = null )
+	{
+		if ( string.IsNullOrWhiteSpace( text ) )
+			return string.Empty;
+
+		try
+		{
+			var filtered = Steam.FilterName( text, sourceSteamId ) ?? text;
+			filtered = Steam.FilterChat( filtered, sourceSteamId ) ?? filtered;
+			return filtered.Trim();
+		}
+		catch
+		{
+			return text.Trim();
+		}
+	}
+
+	public static string SanitizeGrubName( string raw, SteamId? sourceSteamId = null )
+	{
+		if ( string.IsNullOrWhiteSpace( raw ) )
+			return string.Empty;
+
+		var cleaned = raw.Replace( "\r", "" ).Replace( "\n", " " ).Trim();
+		if ( cleaned.Length > MaxNameLength )
+			cleaned = cleaned[..MaxNameLength].Trim();
+
+		return FilterGrubName( cleaned, sourceSteamId );
+	}
+
+	public static List<string> SanitizeGrubNames( IEnumerable<string> names, SteamId? sourceSteamId = null )
+	{
+		var result = new List<string>();
+		if ( names == null )
+			return result;
+
+		foreach ( var raw in names )
+		{
+			if ( result.Count >= MaxGrubNames )
+				break;
+
+			var clean = SanitizeGrubName( raw, sourceSteamId );
+			if ( !string.IsNullOrEmpty( clean ) )
+				result.Add( clean );
+		}
+
+		return result;
+	}
+
+	public static string SerializeGrubNames( IEnumerable<string> names )
+	{
+		var clean = SanitizeGrubNames( names );
+		return clean.Count == 0 ? "" : Json.Serialize( clean );
+	}
+
+	public static List<string> ParseGrubNames( string json, SteamId? sourceSteamId = null )
+	{
+		if ( string.IsNullOrWhiteSpace( json ) )
+			return new List<string>();
+
+		try
+		{
+			var parsed = Json.Deserialize<List<string>>( json );
+			return SanitizeGrubNames( parsed, sourceSteamId );
+		}
+		catch
+		{
+			return new List<string>();
+		}
 	}
 
 	public static ClothingContainer CreateDefaultFromLocalUser()

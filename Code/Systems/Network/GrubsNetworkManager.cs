@@ -20,6 +20,18 @@ public sealed class GrubsNetworkManager : Component, Component.INetworkListener
 		"Lt. Slinky"
 	];
 
+	private static readonly Dictionary<string, string[]> BotGrubNames = new()
+	{
+		["Sgt. Squirm"] = ["Squirmy", "Twitch", "Jitterbug", "Wriggler", "Fidget", "Squeak", "Bouncy", "Jolts"],
+		["Col. Crawler"] = ["Inchworm", "Scuttler", "Trencher", "Tunnelrat", "Prowler", "Skitter", "Creepy", "Burrower"],
+		["Maj. Dirtbag"] = ["Compost", "Mulch", "Dusty", "Grimey", "Loam", "Pebble", "Sod", "Topsoil"],
+		["Pvt. Wiggles"] = ["Wiggly", "Jiggles", "Wobbles", "Giggles", "Bumble", "Nugget", "Sprout", "Doodle"],
+		["Cpl. Noodle"] = ["Spaghetti", "Macaroni", "Rigatoni", "Ramen", "Linguine", "Penne", "Udon", "Meatball"],
+		["Gen. Grub"] = ["Grubbs", "Bunker", "Mortar", "Shrapnel", "Cadet", "Trooper", "Sarge", "Artillery"],
+		["Capt. Mud"] = ["Puddle", "Swampy", "Boggy", "Sludge", "Silt", "Muck", "Marsh", "Soggy"],
+		["Lt. Slinky"] = ["Springy", "Stretchy", "Boing", "Sneaky", "Zippy", "Coil", "Bungee", "Slither"]
+	};
+
 	public static GrubsNetworkManager Instance { get; private set; }
 
 	[Property] public required GameObject PlayerPrefab { get; set; }
@@ -226,6 +238,10 @@ public sealed class GrubsNetworkManager : Component, Component.INetworkListener
 		var (botAvatar, botSkin) = GrubCustomization.CreateRandomBotLook();
 		player.CustomAvatarJson = botAvatar;
 		player.CustomSkinColor = botSkin;
+		if ( BotGrubNames.TryGetValue( botName, out var themedNames ) )
+		{
+			player.CustomGrubNamesJson = GrubCustomization.SerializeGrubNames( themedNames );
+		}
 
 		var brain = playerObj.Components.Create<BotBrain>();
 		brain.BotPlayer = player;

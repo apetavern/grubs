@@ -56,6 +56,7 @@ public sealed class BotBrain : Component
 
 	private TerrainNavGraph _graph;
 	private BotPlan _plan;
+	private float _aimAngleNoise;
 	private float _jitteredPitch;
 	private int _jitteredCharge;
 
@@ -63,6 +64,7 @@ public sealed class BotBrain : Component
 	private bool _goatLaunchSent;
 	private float _goatClosestEnemyDist = float.MaxValue;
 	private bool _retreatPlanned;
+	private readonly List<string> _recentWeapons = new();
 	private bool _grabbedCrateThisTurn;
 	private Vector3 _dangerOrigin;
 
@@ -326,7 +328,7 @@ public sealed class BotBrain : Component
 			}
 		}
 
-		_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff );
+		_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, false, _recentWeapons );
 		ApplyDifficultyJitter( diff );
 
 		if ( _plan.Path is { Count: > 0 } )
@@ -345,8 +347,8 @@ public sealed class BotBrain : Component
 		if ( _plan == null || !_plan.Solution.Valid )
 			return;
 
-		var angleNoise = Game.Random.Float( -diff.AimAngleJitterDeg, diff.AimAngleJitterDeg );
-		_jitteredPitch = (_plan.Solution.TargetPitch + angleNoise).Clamp( -80f, 75f );
+		_aimAngleNoise = Game.Random.Float( -diff.AimAngleJitterDeg, diff.AimAngleJitterDeg );
+		_jitteredPitch = (_plan.Solution.TargetPitch + _aimAngleNoise).Clamp( -80f, 75f );
 
 		var chargeNoise = Game.Random.Float( -diff.ChargeErrorPercent, diff.ChargeErrorPercent );
 		_jitteredCharge = (int)(_plan.Solution.TargetCharge + chargeNoise).Clamp( 15f, 100f );
@@ -405,7 +407,7 @@ public sealed class BotBrain : Component
 		// Quick local re-solve from wherever the grub ended up so our aim matches the actual position
 		// (and if stuck, allows Teleporter escape or Girder bunkering).
 		_graph = TerrainNavGraph.Build( Scene, grub.WorldPosition, false, grub.GameObject );
-		var localPlan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, isStuck );
+		var localPlan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, isStuck, _recentWeapons );
 		if ( localPlan != null )
 		{
 			_plan = new BotPlan
@@ -504,6 +506,25 @@ public sealed class BotBrain : Component
 		// Standard aimed weapons: face target first, then smoothly rotate LookAngles.pitch.
 		var pc = grub.PlayerController;
 		var desiredFacing = _plan.Solution.Facing == 0 ? 1 : _plan.Solution.Facing;
+		var targetPitch = _jitteredPitch;
+
+		// For hitscan weapons, refine aim directly from the equipped weapon's live muzzle to the target's dynamic bounds center.
+		if ( weapon is HitScanWeapon && _plan.TargetGrub.IsValid() )
+		{
+			var liveMuzzle = weapon.GetStartPosition();
+			var liveTarget = BotBallistics.GetGrubCenter( _plan.TargetGrub );
+			if ( liveMuzzle != Vector3.Zero )
+			{
+				var liveDelta = (liveTarget - liveMuzzle).WithY( 0f );
+				if ( liveDelta.Length > 4f )
+				{
+					desiredFacing = liveDelta.x >= 0f ? 1 : -1;
+					var livePitch = BotBallistics.DirectionToControllerPitch( liveDelta.Normal, desiredFacing );
+					targetPitch = (livePitch + _aimAngleNoise).Clamp( -80f, 75f );
+				}
+			}
+		}
+
 		if ( pc.Facing != desiredFacing )
 		{
 			input.BotAnalogMove = new Vector3( 0f, desiredFacing > 0 ? -0.4f : 0.4f, 0f );
@@ -513,7 +534,7 @@ public sealed class BotBrain : Component
 
 		input.BotAnalogMove = Vector3.Zero;
 
-		if ( SmoothAimTowardPitch( pc, input, _jitteredPitch, diff.AimSpeedDegPerSec ) || _timeInState > 2.2f )
+		if ( SmoothAimTowardPitch( pc, input, targetPitch, diff.AimSpeedDegPerSec ) || _timeInState > 2.2f )
 		{
 			input.BotLookInput = 0f;
 			PauseThen( Game.Random.Float( 0.5f, 1.1f ), BotState.Firing, ffa );
@@ -524,7 +545,7 @@ public sealed class BotBrain : Component
 	{
 		var currentPitch = pc.LookAngles.pitch;
 		var diffPitch = targetPitch - currentPitch;
-		if ( MathF.Abs( diffPitch ) <= 1.5f )
+		if ( MathF.Abs( diffPitch ) <= 0.5f )
 		{
 			input.BotLookInput = 0f;
 			return true;
@@ -713,6 +734,13 @@ public sealed class BotBrain : Component
 
 	private void FinishFiring( Grub grub, FreeForAll ffa )
 	{
+		if ( _plan?.Kind == BotPlanKind.Attack && _plan.Equipment.IsValid() && _plan.Equipment.Data.IsValid() )
+		{
+			_recentWeapons.Add( _plan.Equipment.Data.Name );
+			if ( _recentWeapons.Count > 2 )
+				_recentWeapons.RemoveAt( 0 );
+		}
+
 		BotPlayer.PlayerInput.SetFireDown( false );
 		BotPlayer.PlayerInput.BotAnalogMove = Vector3.Zero;
 		BotPlayer.PlayerInput.BotLookInput = 0f;
