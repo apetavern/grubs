@@ -1,4 +1,5 @@
-﻿using Grubs.Equipment.Gadgets.Projectiles;
+﻿using GrubsEquipment = Grubs.Equipment.Equipment;
+using Grubs.Equipment.Gadgets.Projectiles;
 using Grubs.Pawn;
 using Grubs.Systems.GameMode;
 using Grubs.Systems.Pawn;
@@ -12,7 +13,7 @@ public partial class Weapon : Component
 	public delegate void OnFireDelegate( int charge );
 	public delegate void OnFireFinishedDelegate();
 
-	[Property] public required Equipment Equipment { get; set; }
+	[Property] public required GrubsEquipment Equipment { get; set; }
 
 	[Property] public float Cooldown { get; set; } = 2f;
 	[Property] public bool CanFireWhileMoving { get; set; } = false;
@@ -162,8 +163,8 @@ public partial class Weapon : Component
 		}
 	}
 
-	protected PlayerInput OwnerInput => Equipment?.Grub?.Owner?.PlayerInput;
-	protected bool IsBotOwner => Equipment?.Grub?.Owner?.IsBot ?? false;
+	public PlayerInput OwnerInput => Equipment?.Grub?.Owner?.PlayerInput;
+	public bool IsBotOwner => Equipment?.Grub?.Owner?.IsBot ?? false;
 	public int CurrentCharge => _weaponCharge;
 
 	protected virtual void FireImmediate() { }
@@ -356,7 +357,7 @@ public partial class Weapon : Component
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
-	private void EquipmentUsedRpc( Equipment equipment )
+	private void EquipmentUsedRpc( GrubsEquipment equipment )
 	{
 		BaseGameMode.Current.EquipmentUsed( equipment );
 	}

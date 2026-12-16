@@ -14,6 +14,8 @@ public partial class GrubsTerrain : Component
 	[Property] public required Sdf2DWorld SdfWorld { get; set; }
 	[Property] public required Water Water { get; set; }
 
+	[Sync( SyncFlags.FromHost )] public string SelectedMapId { get; set; } = "";
+
 	public int? SeedOverride { get; set; }
 
 	public GrubsTerrain()
@@ -21,9 +23,22 @@ public partial class GrubsTerrain : Component
 		Instance = this;
 	}
 
+	protected override void OnStart()
+	{
+		base.OnStart();
+		EnsureRendererHook();
+	}
+
+	protected override void OnDestroy()
+	{
+		DetachRendererHook();
+		base.OnDestroy();
+	}
+
 	protected override void OnUpdate()
 	{
 		SdfMemoryDiagnostics.Tick();
+		UpdateSelectedMapVisuals();
 	}
 
 	public async void Init()
@@ -37,9 +52,13 @@ public partial class GrubsTerrain : Component
 			return;
 		}
 
+		EnsureRendererHook();
 		await Clear();
 
 		await Task.MainThread();
+
+		if ( !IsValid || !SdfWorld.IsValid() )
+			return;
 
 		if ( SdfWorld.Transform is null )
 		{
@@ -51,9 +70,16 @@ public partial class GrubsTerrain : Component
 		SdfWorld.WorldRotation = Rotation.FromRoll( 90f );
 
 		if ( GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture )
-			SetupWorldFromTexture();
+		{
+			await SetupWorldFromMapAsync();
+		}
 		else
+		{
+			SelectedMapId = "";
+			_appliedSelectedMapId = "";
+			ResetMapImageState();
 			SetupGeneratedWorld();
+		}
 	}
 
 	public async Task Clear()
@@ -61,6 +87,9 @@ public partial class GrubsTerrain : Component
 		await SdfWorld.ClearAsync();
 		WorldTextureLength = 0;
 		WorldTextureHeight = 0;
+		SelectedMapId = "";
+		_appliedSelectedMapId = "";
+		ResetMapImageState();
 	}
 
 	public Vector3 FindSpawnLocation( bool inAir = false, float size = 16f, float maxAngle = 70f )

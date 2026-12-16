@@ -65,17 +65,56 @@ InventoryDisplay {
       padding: 12px 20px;
       flex-wrap: wrap;
     }
+
+    .weapon-addon {
+      color: #9fc98f;
+      font-size: 16px;
+      padding: 0 20px 12px 20px;
+    }
   }
   
+  .inventory-tabs {
+    flex-direction: row;
+    align-self: flex-end;
+    width: 520px;
+    gap: 6px;
+    margin-top: 4px;
+    padding: 4px 8px 0 8px;
+    background-color: $camo-dark;
+
+    .inventory-tab {
+      padding: 4px 14px;
+      font-size: 20px;
+      color: #D0CBB1;
+      background-color: $camo-darker;
+
+      &.selected {
+        color: $camo-light;
+        background-color: $camo-dark;
+      }
+
+      &:hover {
+        color: $camo-light;
+        sound-in: ui_button_hover;
+      }
+    }
+  }
+
   .body {
     background-color: $camo-dark;
     width: 520px;
+    // Fit the 6 built-in rows (~612px) at their original bottom-anchored height;
+    // only scroll once add-on equipment adds more rows.
+    max-height: 640px;
+    overflow-y: scroll;
+    overflow-x: hidden;
     padding: 36px;
     flex-direction: column;
     gap: 12px;
     
     .inventory-row {
       column-gap: 12px;
+      flex-shrink: 0;
         
       .inventory-square {
         width: 80px;

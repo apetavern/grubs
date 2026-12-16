@@ -238,6 +238,17 @@ GameRules {
       color: #e9efe8;
       font-size: 13px;
       text-shadow: 1px 1px black;
+
+      &.addon {
+        right: auto;
+        left: 6px;
+        background-color: rgba(126, 72, 18, 0.9);
+        color: #ffd452;
+      }
+    }
+
+    &.invalid {
+      opacity: 0.45;
     }
 
     .texture-map-label {

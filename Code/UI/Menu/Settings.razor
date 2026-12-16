@@ -1,5 +1,6 @@
 @namespace Grubs.UI.Menu
 
+@using Grubs.UI.Addons;
 @using Grubs.UI.Components;
 @using Sandbox.UI;
 @using Sandbox.Audio;
@@ -31,6 +32,10 @@
                         <i>sports_esports</i>
                         Controls
                     </button>
+                    <button class="@(SelectedTab == "addons" ? "selected" : "") addons-tab" onclick=@(() => SetTab("addons"))>
+                        <i>extension</i>
+                        Add-ons
+                    </button>
                 </div>
             </div>
             <div class="scrollable">
@@ -44,6 +49,10 @@
                             </Control>
                         </ControlInput>
                     }
+                }
+                else if (SelectedTab == "addons")
+                {
+                    <AddonManagerView Embedded=@true />
                 }
                 else if (SelectedTab == "controls")
                 {

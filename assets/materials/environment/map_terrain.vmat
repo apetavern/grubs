@@ -1,0 +1,12 @@
+// World-projected add-on map image terrain material.
+
+Layer0
+{
+	shader "shaders/gr_map_terrain.shader"
+
+	//---- Fog ----
+	g_bFogEnabled "1"
+
+	//---- Scorch ----
+	g_flScorchBlendDistance "32.000"
+}

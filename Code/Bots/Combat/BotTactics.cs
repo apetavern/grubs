@@ -1,3 +1,5 @@
+using Grubs.Addons;
+using Grubs.Bots.Addons;
 using Grubs.Bots.Navigation;
 using Grubs.Drops;
 using Grubs.Equipment;
@@ -5,6 +7,7 @@ using Grubs.Equipment.Tools;
 using Grubs.Equipment.Weapons;
 using Grubs.Systems.Pawn;
 using Grubs.Systems.Pawn.Grubs;
+using Grubs.Systems.Wind;
 
 namespace Grubs.Bots.Combat;
 
@@ -26,6 +29,7 @@ public sealed class BotPlan
 	public Grub TargetGrub { get; init; }
 	public Equipment.Equipment Equipment { get; init; }
 	public AimSolution Solution { get; init; }
+	public BotEquipmentBehaviour Behaviour { get; init; }
 	public float Score { get; init; }
 }
 
@@ -116,13 +120,21 @@ public static class BotTactics
 
 		var inventory = botPlayer.Inventory;
 		var availableEquipment = inventory.IsValid()
-			? inventory.Equipment.Where( e => e.IsValid() && e.Data.IsValid() && e.Ammo != 0 ).ToList()
+			? inventory.Equipment.Where( e =>
+				e.IsValid()
+				&& e.Data.IsValid()
+				&& e.Ammo != 0
+				&& (!AddonCatalog.IsAddonEquipment( e.Data ) || GetAddonBehaviour( e ) is not null) ).ToList()
 			: new List<Equipment.Equipment>();
 
 		if ( enemies.Count == 0 || availableEquipment.Count == 0 )
 		{
 			return BuildSkipFallback( graph, availableEquipment );
 		}
+
+		var wind = GrubsConfig.WindEnabled && WindSystem.Instance.IsValid()
+			? WindSystem.Instance.WindForce * diff.WindAwareness
+			: 0f;
 
 		// Prioritize up to 3 most relevant enemies (closest + lowest HP).
 		var prioritizedEnemies = enemies
@@ -177,13 +189,46 @@ public static class BotTactics
 			{
 				foreach ( var eq in offensiveWeapons )
 				{
-					var sol = BotBallistics.SolveWeapon( scene, shooter, node.Position, enemy, enemies, friendlies, eq, diff, hasSafeRetreatFromNode );
+					var w = eq.Components.Get<Weapon>();
+					if ( !w.IsValid() )
+						continue;
+
+					var isAddon = AddonCatalog.IsAddonEquipment( eq.Data );
+					BotEquipmentBehaviour behaviour = isAddon ? GetAddonBehaviour( eq ) : null;
+
+					if ( isAddon && behaviour is null )
+						continue;
+
+					AimSolution sol;
+
+					if ( behaviour is not null )
+					{
+						sol = behaviour.SolveBotAttack( new BotWeaponSolveContext
+						{
+							Scene = scene,
+							BotPlayer = botPlayer,
+							Shooter = shooter,
+							StandPosition = node.Position,
+							PrimaryTarget = enemy,
+							Enemies = enemies,
+							Friendlies = friendlies,
+							Equipment = eq,
+							Weapon = w,
+							Difficulty = diff,
+							HasSafeRetreat = hasSafeRetreatFromNode,
+							Wind = wind
+						} );
+					}
+					else
+					{
+						sol = BotBallistics.SolveWeapon( scene, shooter, node.Position, enemy, enemies, friendlies, eq, diff, hasSafeRetreatFromNode );
+					}
+
 					if ( !sol.Valid )
 						continue;
 
 					// Reward bold close-range ambush plays (Dynamite, Landmine, Melee) when reachable!
 					var eqName = eq.Data.Name?.ToLowerInvariant() ?? "";
-					var w = eq.Components.Get<Weapon>();
 					var closeRangeBonus = (w is MeleeWeapon or MultiHitMeleeWeapon || eqName.Contains( "dynamite" ) || eqName.Contains( "mine" ))
 						? 14f
 						: 0f;
@@ -199,6 +244,7 @@ public static class BotTactics
 							TargetGrub = enemy,
 							Equipment = eq,
 							Solution = sol,
+							Behaviour = behaviour,
 							Score = score
 						};
 					}
@@ -586,6 +632,15 @@ public static class BotTactics
 			Solution = new AimSolution( true, facing, pitch, 100, Vector3.Zero, Vector3.Zero, closest.WorldPosition, 12f, 0f, 0f, 0f, false ),
 			Score = 16f
 		};
+	}
+
+	private static BotEquipmentBehaviour GetAddonBehaviour( Equipment.Equipment equipment )
+	{
+		if ( !equipment.IsValid() )
+			return null;
+
+		return equipment.Components.Get<BotEquipmentBehaviour>()
+			?? equipment.Components.GetAll<BotEquipmentBehaviour>( FindMode.EverythingInSelfAndChildren | FindMode.Enabled | FindMode.Disabled ).FirstOrDefault();
 	}
 
 	private static BotPlan BuildSkipFallback( TerrainNavGraph graph, List<Equipment.Equipment> available )

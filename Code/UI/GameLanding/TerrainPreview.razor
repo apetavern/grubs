@@ -6,7 +6,7 @@
 @inherits Panel
 
 <root>
-	@if (Networking.IsHost && (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Generated || GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Cavern))
+	@if (Networking.IsHost)
 	{
 		<i onclick=@RefreshTerrain>refresh</i>
 	}

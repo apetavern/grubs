@@ -307,17 +307,26 @@ public readonly struct TextureSdf : ISdf2D
 
 	private TextureSdf( Texture texture, int gradientWidthPixels, ColorChannel channel, Vector2 worldSize, Vector2 worldOffset )
 	{
+		_texture = texture;
+		_gradientWidthPixels = gradientWidthPixels;
+		_channel = channel;
+		_worldSize = worldSize;
+		_worldOffset = worldOffset;
+
+		// A remote client may not have the add-on that owns this texture mounted.
+		if ( texture is null )
+		{
+			_imageSize = (0, 0);
+			_invSampleSize = Vector2.Zero;
+			_samples = Array.Empty<float>();
+			return;
+		}
+
 		if ( texture.ResourceId == 0 )
 		{
 			throw new ArgumentException( "Texture must be a resource loaded from disc." );
 		}
 
-		_texture = texture;
-		_gradientWidthPixels = gradientWidthPixels;
-		_channel = channel;
-
-		_worldSize = worldSize;
-		_worldOffset = worldOffset;
 		_imageSize = (texture.Width, texture.Height);
 		_invSampleSize = new Vector2( _imageSize.Width, _imageSize.Height ) / _worldSize;
 
@@ -354,6 +363,9 @@ public readonly struct TextureSdf : ISdf2D
 	{
 		get
 		{
+			if ( _samples is null || _samples.Length == 0 )
+				return float.PositiveInfinity;
+
 			var localPos = (pos - _worldOffset) * _invSampleSize;
 
 			var x = (int)MathF.Round( localPos.x );
@@ -369,7 +381,7 @@ public readonly struct TextureSdf : ISdf2D
 	
 	public void WriteRaw( ref ByteStream writer, Dictionary<TypeDescription, int> sdfTypes )
 	{
-		writer.Write( _texture.ResourcePath );
+		writer.Write( _texture?.ResourcePath ?? "" );
 		writer.Write( _gradientWidthPixels );
 		writer.Write( (byte) _channel );
 		writer.Write( _worldSize );

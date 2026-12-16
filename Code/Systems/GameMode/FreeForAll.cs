@@ -1,4 +1,5 @@
-﻿using Grubs.Common;
+﻿using Grubs.Addons;
+using Grubs.Common;
 using Grubs.Drops;
 using Grubs.Helpers;
 using Grubs.Pawn;
@@ -81,6 +82,9 @@ public sealed class FreeForAll : BaseGameMode
 		
 		GrubCount = GrubsConfig.GrubCount;
 		RoundsUntilSuddenDeath = GrubsConfig.SuddenDeathDelay;
+
+		// Finalize the host's add-on session configuration before round start.
+		AddonManager.Current?.PrepareForRoundStart();
 
 		// For each player, spawn Grubs and initialize their inventory.
 		foreach ( var player in Players )
@@ -230,7 +234,7 @@ public sealed class FreeForAll : BaseGameMode
 		
 		var inv = player.Components.Get<Inventory>();
 		inv.Player = player;
-		inv.InitializeWeapons();
+		inv.InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "" );
 			
 		PlayerQueue.Add( player );
 	}

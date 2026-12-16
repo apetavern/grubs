@@ -5,6 +5,7 @@
 @using Grubs.Systems.Network
 @using Grubs.Systems.Pawn
 @using Grubs.Terrain
+@using Grubs.UI.Addons
 @using Grubs.UI.Components
 @using Grubs.UI.Customizer
 @inherits PanelComponent
@@ -42,6 +43,10 @@
                             Change Settings
                         </button>
                     }
+                    <button class="terrain-settings-button addons-button" onclick=@OpenAddons>
+                        <i>extension</i>
+                        Add-ons
+                    </button>
                     @if (ShouldSuggestLargerTerrain)
                     {
                         <div class="terrain-size-tip">
@@ -76,6 +81,7 @@
             }
         </div>
     }
+    <AddonManagerView @ref="AddonManagerPanel" LobbyMode=@true ShowCloseButton=@true />
     <Chatbox />
 </root>
 
@@ -88,6 +94,7 @@
 
     private GameRules GameRulesPanel { get; set; }
     private GrubCustomizer CustomizerPanel { get; set; }
+    private AddonManagerView AddonManagerPanel { get; set; }
 
 	[Property] public CameraComponent PreviewCamera { get; set; }
 
@@ -96,7 +103,7 @@
     private bool ShouldSuggestLargerTerrain =>
         IsHost()
         && Player.All.Count() > 4
-        && GrubsConfig.TerrainLength < 3072;
+        && MapCatalog.NeedsLargerTerrain();
 
     private void UseLargerTerrain()
     {
@@ -104,7 +111,10 @@
             return;
 
         if (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture)
+        {
             GrubsConfig.WorldTerrainType = GrubsConfig.TerrainType.Generated;
+            GrubsConfig.WorldMapId = "";
+        }
 
         GrubsConfig.TerrainLength = Math.Max(GrubsConfig.TerrainLength, 3072);
         GrubsConfig.TerrainHeight = Math.Max(GrubsConfig.TerrainHeight, 1280);
@@ -151,6 +161,11 @@
 
         GameRulesPanel?.SetTab("terrain");
         GameRulesPanel?.SetClass("hide", false);
+    }
+
+    private void OpenAddons()
+    {
+        AddonManagerPanel?.Open();
     }
 
     public void OpenCustomizer()

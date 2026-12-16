@@ -8,7 +8,7 @@ namespace Grubs.Equipment.Gadgets.Projectiles;
 [Title( "Grubs - Explosive Projectile" ), Category( "Equipment" )]
 public class ExplosiveProjectile : Component, IResolvable, Component.ICollisionListener
 {
-	[Property] private float ExplosionDamage { get; set; } = 50f;
+	[Property] public float ExplosionDamage { get; set; } = 50f;
 	[Property] public float ExplosionRadius { get; set; } = 100f;
 	[Property] public bool ExplodeOnCollision { get; set; } = false;
 	[Property] public float CollisionDelay { get; set; } = 0f; // Delay before collision effects are applied

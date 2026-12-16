@@ -84,7 +84,7 @@
                             </button>
                             <button class="terrain-type-btn @(GrubsConfig.WorldTerrainType == GrubsConfig.TerrainType.Texture ? "selected" : "")"
                                     onclick=@(() => TerrainTypeChanged((int)GrubsConfig.TerrainType.Texture))>
-                                <i>image</i>Texture
+                                <i>map</i>Maps
                             </button>
                             <button class="terrain-type-btn @(GrubsConfig.WorldTerrainType == GrubsConfig.TerrainType.Cavern ? "selected" : "")"
                                     onclick=@(() => TerrainTypeChanged((int)GrubsConfig.TerrainType.Cavern))>
@@ -94,20 +94,24 @@
                         @if (GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture)
                         {
                             <div class="texture-map-grid">
-                                @foreach (var map in Enum.GetValues<GrubsConfig.TerrainTexture>())
+                                @foreach (var entry in AvailableMaps)
                                 {
-                                    var isSelected = GrubsConfig.WorldTerrainTexture == map;
-                                    var isLarge = IsLargeTextureMap(map);
-                                    <button class="texture-map-card @(isSelected ? "selected" : "")"
-                                            onclick=@(() => TerrainTextureChanged((int)map))>
+                                    var isSelected = MapCatalog.IsSelected(entry);
+                                    var isLarge = entry.IsLarge;
+                                    <button class="texture-map-card @(isSelected ? "selected" : "") @(entry.IsValid ? "" : "invalid")"
+                                            onclick=@(() => OnMapSelected(entry))>
                                         <div class="texture-map-thumb-wrap">
-                                            <div class="texture-map-thumb" style="background-image: url( @GetTexturePreviewPath(map) );" />
+                                            <div class="texture-map-thumb" style="background-image: url( @entry.PreviewPath );" />
                                             @if (isLarge)
                                             {
                                                 <div class="texture-map-badge">LARGE</div>
                                             }
+                                            @if (entry.IsAddon)
+                                            {
+                                                <div class="texture-map-badge addon">ADDON</div>
+                                            }
                                         </div>
-                                        <div class="texture-map-label">@FormatMapName(map)</div>
+                                        <div class="texture-map-label">@entry.DisplayName</div>
                                     </button>
                                 }
                             </div>
@@ -199,35 +203,18 @@
         GrubsConfig.WorldTerrainType = (GrubsConfig.TerrainType)value;
     }
 
-    private void TerrainTextureChanged(int value)
+    private List<MapEntry> AvailableMaps => MapCatalog.GetAvailableMaps();
+
+    private void OnMapSelected(MapEntry entry)
     {
-        GrubsConfig.WorldTerrainTexture = (GrubsConfig.TerrainTexture)value;
+        if (entry is null || !entry.IsValid)
+            return;
+
+        if (Networking.IsActive && !Networking.IsHost)
+            return;
+
+        MapCatalog.SelectMap(entry);
         StateHasChanged();
-    }
-
-    private static string GetTexturePreviewPath(GrubsConfig.TerrainTexture map)
-    {
-        return $"textures/texturelevels/{map.ToString().ToLowerInvariant()}.png";
-    }
-
-    private static bool IsLargeTextureMap(GrubsConfig.TerrainTexture map)
-    {
-        return map is GrubsConfig.TerrainTexture.Hightower
-            or GrubsConfig.TerrainTexture.Archipelago
-            or GrubsConfig.TerrainTexture.Sandcastle
-            or GrubsConfig.TerrainTexture.Shipwreck
-            or GrubsConfig.TerrainTexture.Volcano
-            or GrubsConfig.TerrainTexture.Viaduct;
-    }
-
-    private static string FormatMapName(GrubsConfig.TerrainTexture map)
-    {
-        return map switch
-        {
-            GrubsConfig.TerrainTexture.AntFarm => "Ant Farm",
-            GrubsConfig.TerrainTexture.SkullIsland => "Skull Island",
-            _ => map.ToString()
-        };
     }
 
     private void HideGameRules()
@@ -256,7 +243,7 @@
     {
         if ( GrubsConfig.WorldTerrainType == GrubsConfig.TerrainType.Texture )
         {
-            return HashCode.Combine( GrubsConfig.WorldTerrainType, GrubsConfig.WorldTerrainTexture );
+            return HashCode.Combine( GrubsConfig.WorldTerrainType, GrubsConfig.WorldTerrainTexture, GrubsConfig.WorldMapId ?? "" );
         }
         return HashCode.Combine(
             GrubsConfig.WorldTerrainType,
@@ -273,7 +260,7 @@
     {
         var crateOdds = GrubsConfig.WeaponCrateChancePerTurn + GrubsConfig.ToolCrateChancePerTurn + GrubsConfig.HealthCrateChancePerTurn;
         var terrainGen = GrubsConfig.TerrainLength + GrubsConfig.TerrainHeight + GrubsConfig.TerrainAmplitude + GrubsConfig.TerrainFrequency + GrubsConfig.TerrainNoiseZoom;
-        var terrainOpts = (int)GrubsConfig.WorldTerrainType + (int)GrubsConfig.WorldTerrainTexture;
+        var terrainOpts = HashCode.Combine((int)GrubsConfig.WorldTerrainType, (int)GrubsConfig.WorldTerrainTexture, GrubsConfig.WorldMapId ?? "");
         var suddenDeath = GrubsConfig.SuddenDeathDelay;
         return HashCode.Combine(SelectedTab, GrubsConfig.GrubCount, GrubsConfig.TurnDuration, crateOdds, terrainGen, terrainOpts, suddenDeath, GrubsConfig.WindEnabled);
     }

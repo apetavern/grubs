@@ -194,6 +194,21 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 
 	public bool NeedsMeshUpdate => UpdatedChunkQueue.Count > 0 || Layers.Values.Any( x => x.NeedsMeshUpdate.Count > 0 || !x.UpdateMeshTask.IsCompleted );
 
+	/// <summary>
+	/// All chunks currently owned by this world.
+	/// </summary>
+	public IReadOnlyList<TChunk> Chunks => AllChunks;
+
+	/// <summary>
+	/// Raised when a chunk creates, replaces or deletes its renderer.
+	/// </summary>
+	public event Action<TChunk> ChunkRendererChanged;
+
+	internal void NotifyChunkRendererChanged( TChunk chunk )
+	{
+		ChunkRendererChanged?.Invoke( chunk );
+	}
+
 	protected override void OnUpdate()
 	{
 		UpdateTransform();

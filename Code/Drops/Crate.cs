@@ -8,6 +8,8 @@ namespace Grubs.Drops;
 [Title( "Grubs - Crate" ), Category( "Grubs" )]
 public sealed class Crate : Component, Component.ITriggerListener
 {
+	private static readonly Logger Log = new( "Crate" );
+
 	[Property] public DropType DropType { get; set; } = DropType.Weapon;
 	[Property] public SoundEvent PickupSound { get; set; }
 
@@ -35,26 +37,42 @@ public sealed class Crate : Component, Component.ITriggerListener
 		if ( Connection.Local != other.GameObject.Root.Network.Owner )
 			return;
 
-		PickupEffects();
+		var equipmentResource = isTool ? CrateDrops.RollTool() : CrateDrops.RollWeapon();
 
-		var resPath = isTool switch
+		if ( equipmentResource is null )
 		{
-			true => CrateDrops.GetRandomToolFromCrate(),
-			false => CrateDrops.GetRandomWeaponFromCrate()
-		};
-		var equipmentResource = ResourceLibrary.Get<EquipmentResource>( resPath );
-
-		var grub = other.GameObject.Root.Components.Get<Grub>( FindMode.EverythingInSelfAndAncestors | FindMode.EverythingInChildren );
-		var equipment = grub.Owner.Inventory.Equipment
-			.FirstOrDefault( e => e.Data.Name == equipmentResource.Name );
-		equipment?.IncrementAmmo();
-
-		using ( Rpc.FilterInclude( grub.Network.Owner ) )
-		{
-			WorldPopupHelper.Instance.CreatePickupPopup( grub.GameObject.Id, equipmentResource.Icon );
+			Log.Warning( "Equipment crate rolled an empty drop pool; leaving crate in place." );
+			return;
 		}
 
-		DestroyCrate();
+		var grub = other.GameObject.Root.Components.Get<Grub>( FindMode.EverythingInSelfAndAncestors | FindMode.EverythingInChildren );
+		var inventory = grub.IsValid() ? grub.Owner?.Inventory : null;
+
+		if ( inventory is not null )
+		{
+			var equipment = inventory.Equipment.FirstOrDefault( e =>
+				e.Data == equipmentResource
+				|| (e.Data is not null && string.Equals( e.Data.ResourcePath, equipmentResource.ResourcePath, StringComparison.OrdinalIgnoreCase )) );
+
+			if ( equipment is null )
+			{
+				Log.Warning( $"Crate rolled '{equipmentResource.ResourcePath}' but the player inventory has no matching equipment; leaving crate in place." );
+				return;
+			}
+
+			PickupEffects();
+			equipment.IncrementAmmo();
+
+			using ( Rpc.FilterInclude( grub.Network.Owner ) )
+			{
+				WorldPopupHelper.Instance.CreatePickupPopup( grub.GameObject.Id, equipmentResource.Icon );
+			}
+
+			DestroyCrate();
+			return;
+		}
+
+		Log.Warning( $"Crate pickup by a grub without a valid inventory; ignoring '{equipmentResource.ResourcePath}'." );
 	}
 
 	private void HandleHealthCrateTrigger( Collider other )

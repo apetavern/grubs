@@ -220,11 +220,18 @@ public static class GrubsConfig
 	public static TerrainType WorldTerrainType { get; set; } = TerrainType.Generated;
 
 	/// <summary>
-	/// If texture is selected for TerrainType, TerrainTexture is used for determine which
-	/// prefabricated texture is used to build the terrain.
+	/// If texture is selected for TerrainType, TerrainTexture is used as the legacy fallback
+	/// when <see cref="WorldMapId"/> is empty or resolves to an unavailable add-on map.
 	/// </summary>
 	[ConVar( "terrain_texture" )]
 	public static TerrainTexture WorldTerrainTexture { get; set; } = TerrainTexture.Sandcastle;
+
+	/// <summary>
+	/// The selected map id: "builtin:&lt;enum&gt;" for built-in maps or a GrubsMapResource Id for add-on maps.
+	/// Empty falls back to <see cref="WorldTerrainTexture"/>.
+	/// </summary>
+	[ConVar( "terrain_map_id" )]
+	public static string WorldMapId { get; set; } = "";
 
 	/// <summary>
 	/// The strength of the curves in the terrain's heightmap.

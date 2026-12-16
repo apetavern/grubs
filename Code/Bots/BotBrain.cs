@@ -1,3 +1,5 @@
+using Grubs.Addons;
+using Grubs.Bots.Addons;
 using Grubs.Bots.Combat;
 using Grubs.Bots.Navigation;
 using Grubs.Equipment;
@@ -67,6 +69,8 @@ public sealed class BotBrain : Component
 	private readonly List<string> _recentWeapons = new();
 	private bool _grabbedCrateThisTurn;
 	private Vector3 _dangerOrigin;
+	private bool _warnedAddonAimTimeout;
+	private bool _warnedAddonFireTimeout;
 
 	protected override void OnStart()
 	{
@@ -261,6 +265,8 @@ public sealed class BotBrain : Component
 		_goatClosestEnemyDist = float.MaxValue;
 		_retreatPlanned = false;
 		_grabbedCrateThisTurn = false;
+		_warnedAddonAimTimeout = false;
+		_warnedAddonFireTimeout = false;
 	}
 
 	private void SetState( BotState next )
@@ -445,6 +451,7 @@ public sealed class BotBrain : Component
 				TargetGrub = localPlan.TargetGrub,
 				Equipment = localPlan.Equipment,
 				Solution = localPlan.Solution,
+				Behaviour = localPlan.Behaviour,
 				Score = localPlan.Score
 			};
 			ApplyDifficultyJitter( diff );
@@ -501,6 +508,38 @@ public sealed class BotBrain : Component
 			return;
 		}
 
+		// Optional add-on aim hook. Returning true means the hook owns this frame's aim input.
+		var behaviour = _plan.Behaviour;
+		if ( behaviour.IsValid() )
+		{
+			var hookContext = BuildRuntimeContext( grub, input, diff );
+
+			if ( behaviour.TryTickBotAim( hookContext ) )
+			{
+				input.BotAnalogMove = Vector3.Zero;
+
+				if ( hookContext.AimingComplete )
+				{
+					input.BotLookInput = 0f;
+					PauseThen( Game.Random.Float( 0.5f, 1.0f ), BotState.Firing, ffa );
+					return;
+				}
+
+				if ( _timeInState > 4f )
+				{
+					if ( !_warnedAddonAimTimeout )
+					{
+						_warnedAddonAimTimeout = true;
+						Log.Warning( $"Add-on bot aim hook for '{_plan.Equipment.Data?.Name}' timed out; finishing turn safely." );
+					}
+
+					EndTurnSafely( grub, ffa );
+				}
+
+				return;
+			}
+		}
+
 		// Cursor / Targeting tools & weapons
 		if ( weapon is TargetingWeapon targeting )
 		{
@@ -521,6 +560,21 @@ public sealed class BotBrain : Component
 		}
 
 		if ( weapon is TeleportTool or GirderTool )
+		{
+			input.BotAnalogMove = Vector3.Zero;
+			input.BotLookInput = 0f;
+			BotPlayer.SetBotMousePosition( _plan.Solution.CursorTarget );
+			CameraFocusPoint = _plan.Solution.CursorTarget;
+
+			if ( _timeInState >= 0.75f )
+				PauseThen( Game.Random.Float( 0.5f, 1.0f ), BotState.Firing, ffa );
+			return;
+		}
+
+		// Simple add-on cursor/complex weapons with a non-zero CursorTarget use generic mouse aiming.
+		if ( AddonCatalog.IsAddonEquipment( _plan.Equipment.Data )
+			&& weapon.FiringType is FiringType.Cursor or FiringType.Complex
+			&& _plan.Solution.CursorTarget != Vector3.Zero )
 		{
 			input.BotAnalogMove = Vector3.Zero;
 			input.BotLookInput = 0f;
@@ -606,6 +660,35 @@ public sealed class BotBrain : Component
 		{
 			FinishFiring( grub, ffa );
 			return;
+		}
+
+		// Optional add-on fire hook. Returning true means the hook owns this frame's fire input.
+		var behaviour = _plan.Behaviour;
+		if ( behaviour.IsValid() )
+		{
+			var hookContext = BuildRuntimeContext( grub, input, diff );
+
+			if ( behaviour.TryTickBotFire( hookContext ) )
+			{
+				if ( hookContext.FiringComplete || BotPlayer.HasFiredThisTurn )
+				{
+					EndTurnSafely( grub, ffa );
+					return;
+				}
+
+				if ( _timeInState > 5f )
+				{
+					if ( !_warnedAddonFireTimeout )
+					{
+						_warnedAddonFireTimeout = true;
+						Log.Warning( $"Add-on bot fire hook for '{_plan.Equipment.Data?.Name}' timed out; finishing turn safely." );
+					}
+
+					EndTurnSafely( grub, ffa );
+				}
+
+				return;
+			}
 		}
 
 		// 1. TargetingWeapon (Airstrike, Bunker Buster, Concrete Garry, Homing Bazooka)
@@ -742,8 +825,13 @@ public sealed class BotBrain : Component
 		}
 
 		// 6. Instant & Cursor weapons (Hitscan, Melee, Dynamite, Landmine, Elemental Missile, Teleporter, Smoke Break)
-		if ( weapon is TeleportTool or GirderTool )
+		if ( weapon is TeleportTool or GirderTool
+			|| (AddonCatalog.IsAddonEquipment( _plan.Equipment.Data )
+				&& weapon.FiringType is FiringType.Cursor or FiringType.Complex
+				&& _plan.Solution.CursorTarget != Vector3.Zero) )
+		{
 			BotPlayer.SetBotMousePosition( _plan.Solution.CursorTarget );
+		}
 
 		// Pulse fire cleanly (supports multi-use weapons like Shotgun / Brass Knuckles).
 		if ( weapon.TimeSinceLastUsed > weapon.Cooldown + 0.08f && !input.FireDown )
@@ -757,8 +845,50 @@ public sealed class BotBrain : Component
 
 		if ( weapon.TimesUsed >= weapon.MaxUses || _timeInState > 4.5f )
 		{
+			if ( AddonCatalog.IsAddonEquipment( _plan.Equipment.Data ) && _timeInState > 4.5f && !BotPlayer.HasFiredThisTurn )
+			{
+				if ( !_warnedAddonFireTimeout )
+				{
+					_warnedAddonFireTimeout = true;
+					Log.Warning( $"Add-on bot fire for '{_plan.Equipment.Data?.Name}' timed out; finishing turn safely." );
+				}
+
+				EndTurnSafely( grub, ffa );
+				return;
+			}
+
 			FinishFiring( grub, ffa );
 		}
+	}
+
+	private BotWeaponRuntimeContext BuildRuntimeContext( Grub grub, PlayerInput input, BotDifficultySettings diff )
+	{
+		return new BotWeaponRuntimeContext
+		{
+			Scene = Scene,
+			BotPlayer = BotPlayer,
+			Shooter = grub,
+			Equipment = _plan.Equipment,
+			Weapon = _plan.Equipment.Components.Get<Weapon>(),
+			Input = input,
+			Difficulty = diff,
+			Solution = _plan.Solution,
+			TargetGrub = _plan.TargetGrub,
+			TimeInState = _timeInState
+		};
+	}
+
+	private void EndTurnSafely( Grub grub, FreeForAll ffa )
+	{
+		if ( _plan?.Equipment.IsValid() == true && !BotPlayer.HasFiredThisTurn )
+		{
+			BotPlayer.OnFired();
+
+			if ( BaseGameMode.Current.IsValid() )
+				BaseGameMode.Current.EquipmentUsed( _plan.Equipment );
+		}
+
+		FinishFiring( grub, ffa );
 	}
 
 	private void FinishFiring( Grub grub, FreeForAll ffa )

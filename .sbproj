@@ -586,6 +586,11 @@
       "DefaultMap": null,
       "MapTarget": null
     },
-    "WorkshopId": 3856464245
+    "WorkshopId": 3856464245,
+    "AddonTypes": [
+      "Weapons",
+      "Tools",
+      "Maps"
+    ]
   }
 }

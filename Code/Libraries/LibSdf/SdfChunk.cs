@@ -334,6 +334,7 @@ public abstract partial class SdfChunk<TWorld, TChunk, TResource, TChunkKey, TAr
 		{
 			Renderer?.Delete();
 			Renderer = null;
+			World.NotifyChunkRendererChanged( (TChunk)this );
 			return;
 		}
 
@@ -368,6 +369,7 @@ public abstract partial class SdfChunk<TWorld, TChunk, TResource, TChunkKey, TAr
 		UpdateTransform();
 		UpdateBounds();
 		UpdateOpacity();
+		World.NotifyChunkRendererChanged( (TChunk)this );
 	}
 
 	private void UpdateBounds()

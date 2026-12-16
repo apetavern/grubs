@@ -89,6 +89,10 @@ Settings {
                         text-shadow: 2px 2px black;
                         font-size: 22px;
 
+                        &.addons-tab {
+                            width: 165px;
+                        }
+
                         &:hover {
                             background-color: lighten(rgb(127, 79, 130), 35%);
                             sound-in: ui_button_hover;

@@ -1,4 +1,5 @@
-﻿using Grubs.Common;
+﻿using Grubs.Addons;
+using Grubs.Common;
 using Grubs.Equipment;
 using Grubs.Equipment.Weapons;
 using Grubs.Pawn;
@@ -38,56 +39,117 @@ public sealed class Inventory : LocalComponent<Inventory>
 		Equipment.Clear();
 	}
 
-	[Rpc.Owner( NetFlags.HostOnly )]
 	public void InitializeWeapons()
+	{
+		InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "" );
+	}
+
+	[Rpc.Owner( NetFlags.HostOnly )]
+	public void InitializeWeapons( string addonSessionJson )
 	{
 		if ( IsProxy )
 			return;
 
+		if ( !Player.IsValid() )
+		{
+			Log.Error( "Player's active grub is invalid - this is probably a networking bug." );
+			return;
+		}
+
 		var infiniteAmmo = GrubsConfig.InfiniteAmmo;
-	
+
 		EquipmentActive = false;
-	
+
 		foreach ( var prefab in EquipmentPrefabs )
 		{
+			if ( prefab is null )
+				continue;
+
 			var go = prefab.Clone();
-			go.NetworkSpawn();
-	
-			var equipment = go.Components.Get<Equipment.Equipment>();
-			if ( !equipment.IsValid() )
+			if ( !go.IsValid() )
 			{
-				Log.Error( "Newly spawned equipment component is invalid." );
-				return;
+				Log.Warning( $"Failed to clone built-in equipment prefab '{prefab.Name}'." );
+				continue;
 			}
-	
-			Equipment.Add( equipment );
-	
-			var slotIndex = Equipment.Count - 1;
-	
-			if ( infiniteAmmo )
-				equipment.Ammo = -1;
-	
-			if ( !Player.IsValid() )
-			{
-				Log.Error( "Player's active grub is invalid - this is probably a networking bug." );
-				return;
-			}
-	
-			equipment.SlotIndex = slotIndex;
-			equipment.Initialize( Player );
-			equipment.Holster();
+
+			TryAddSpawnedEquipment( go, infiniteAmmo );
 		}
-	
-		// Sort by drop chance (0 drop chance gets put to the front)
-		Equipment = Equipment.OrderBy( x => x.Data.DropChance != 0 ? -x.Data.DropChance : -100f ).ToList();
-		// Put the tools at the front of the line
-		Equipment = Equipment.OrderBy( x => x.Data.Type != EquipmentType.Tool ).ToList();
-	
+
+		var config = string.IsNullOrEmpty( addonSessionJson )
+			? AddonManager.GetEffectiveConfig()
+			: AddonSessionConfig.Parse( addonSessionJson );
+
+		foreach ( var entry in EquipmentCatalog.GetEnabledAddonEntries( config ) )
+		{
+			var go = EquipmentCatalog.ClonePrefab( entry );
+
+			if ( go is null || !go.IsValid() )
+			{
+				Log.Warning( $"Failed to clone add-on equipment prefab '{entry.PrefabPath}'." );
+				continue;
+			}
+
+			TryAddSpawnedEquipment( go, infiniteAmmo );
+		}
+
+		SortEquipment();
+
 		// Re-set equipment slot indexes
 		foreach ( var item in Equipment )
 		{
 			item.SlotIndex = Equipment.IndexOf( item );
 		}
+	}
+
+	private bool TryAddSpawnedEquipment( GameObject go, bool infiniteAmmo )
+	{
+		go.NetworkSpawn();
+
+		var equipment = go.Components.Get<Equipment.Equipment>();
+		if ( !equipment.IsValid() )
+		{
+			Log.Error( "Newly spawned equipment component is invalid." );
+			if ( go.IsValid() )
+				go.Destroy();
+			return false;
+		}
+
+		Equipment.Add( equipment );
+		equipment.SlotIndex = Equipment.Count - 1;
+
+		if ( infiniteAmmo )
+			equipment.Ammo = -1;
+
+		equipment.Initialize( Player );
+		equipment.Holster();
+		return true;
+	}
+
+	private void SortEquipment()
+	{
+		var builtins = Equipment.Where( e => e.IsValid() && !AddonCatalog.IsAddonEquipment( e.Data ) ).ToList();
+		var addons = Equipment.Where( e => e.IsValid() && AddonCatalog.IsAddonEquipment( e.Data ) ).ToList();
+
+		// Preserve the existing built-in ordering policy:
+		// sort by drop chance (0 drop chance gets put to the front), then put tools at the front.
+		var sortedBuiltins = builtins
+			.OrderBy( x => x.Data is null || x.Data.DropChance == 0 ? -100f : -x.Data.DropChance )
+			.OrderBy( x => (x.Data?.Type ?? EquipmentType.Weapon) != EquipmentType.Tool )
+			.ToList();
+
+		var sortedAddons = addons
+			.OrderBy( x => (x.Data?.Type ?? EquipmentType.Weapon) != EquipmentType.Tool )
+			.ThenBy( x => AddonCatalog.GetOwnerView( x.Data )?.Title ?? "", StringComparer.OrdinalIgnoreCase )
+			.ThenBy( x => x.Data?.Name ?? "", StringComparer.OrdinalIgnoreCase )
+			.ThenBy( x => x.Data?.ResourcePath ?? "", StringComparer.OrdinalIgnoreCase )
+			.ToList();
+
+		var ordered = new List<Equipment.Equipment>();
+		ordered.AddRange( sortedBuiltins.Where( e => e.Data?.Type == EquipmentType.Tool ) );
+		ordered.AddRange( sortedAddons.Where( e => e.Data?.Type == EquipmentType.Tool ) );
+		ordered.AddRange( sortedBuiltins.Where( e => e.Data?.Type != EquipmentType.Tool ) );
+		ordered.AddRange( sortedAddons.Where( e => e.Data?.Type != EquipmentType.Tool ) );
+		Equipment = ordered;
 	}
 
 	protected override void OnUpdate()

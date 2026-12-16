@@ -55,3 +55,9 @@ Libraries/trndlr.quickswitcher/.bin
 .sbox/project.json
 .sbox
 *.slnx
+
+# Sample add-on build artifacts
+samples/**/obj/
+samples/**/bin/
+samples/**/.sbox/
+samples/**/*_c

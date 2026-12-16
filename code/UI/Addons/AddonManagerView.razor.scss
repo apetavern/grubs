@@ -1,0 +1,445 @@
+@import '../common.scss';
+
+AddonManagerView {
+  color: $camo-light;
+  font-family: $font-primary;
+
+  &.overlay {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(20, 20, 20, 0.82);
+    z-index: 200;
+    pointer-events: all;
+    cursor: none;
+
+    .addon-manager-panel {
+      width: 1240px;
+      height: 780px;
+      background-color: $camo-darker;
+      border: 4px solid $camo-dark;
+      border-radius: 8px;
+      box-shadow: 4px 4px 16px black;
+    }
+  }
+
+  &.embedded {
+    width: 100%;
+    flex-direction: column;
+
+    .addon-manager-panel {
+      width: 100%;
+      height: 640px;
+      background-color: rgb(52, 58, 46);
+      border-radius: 4px;
+      box-shadow: 2px 2px 8px black;
+    }
+  }
+
+  &.hide {
+    display: none;
+  }
+
+  .addon-manager-panel {
+    flex-direction: column;
+    padding: 16px;
+    gap: 10px;
+  }
+
+  .addon-header {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+
+    .addon-title {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      background-color: rgb(66, 118, 62);
+      padding: 6px 14px;
+      transform: skewX(-4px);
+      box-shadow: 2px 2px 6px black;
+
+      > i {
+        font-size: 34px;
+      }
+
+      > label {
+        font-size: 34px;
+        text-shadow: 2px 2px black;
+      }
+    }
+
+    .addon-summary {
+      font-size: 20px;
+      margin-right: auto;
+      color: $camo-light;
+    }
+
+    .small-button,
+    .close-button {
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 4px;
+      font-size: 20px;
+      text-shadow: 1px 1px black;
+      box-shadow: 2px 2px 6px black;
+
+      &:hover {
+        sound-in: ui_button_hover;
+      }
+
+      > i {
+        font-size: 24px;
+      }
+    }
+
+    .small-button {
+      background-color: $camo-dark;
+      color: $camo-light;
+
+      &:hover {
+        background-color: lighten($camo-dark, 10%);
+      }
+    }
+
+    .close-button {
+      background-color: rgb(200, 25, 0);
+      color: white;
+
+      &:hover {
+        background-color: lighten(rgb(200, 25, 0), 25%);
+      }
+    }
+  }
+
+  .addon-warning {
+    flex-direction: column;
+    gap: 4px;
+    background-color: rgba(120, 74, 18, 0.85);
+    border: 2px solid #ffd452;
+    border-radius: 4px;
+    padding: 8px 12px;
+    font-size: 17px;
+    color: #fff4cc;
+
+    > div {
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+    }
+
+    i {
+      font-size: 20px;
+      color: #ffd452;
+    }
+  }
+
+  .addon-status {
+    font-size: 18px;
+    padding: 4px 8px;
+    background-color: rgba(0, 0, 0, 0.25);
+    border-radius: 4px;
+
+    &.error {
+      background-color: rgba(140, 30, 20, 0.7);
+      color: #ffd0c8;
+    }
+  }
+
+  .addon-toolbar {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+
+    .addon-filters,
+    .addon-actions {
+      flex-direction: row;
+      gap: 6px;
+    }
+
+    .addon-actions {
+      margin-left: auto;
+    }
+
+    button {
+      padding: 5px 12px;
+      border-radius: 3px;
+      font-size: 18px;
+      background-color: $camo-dark;
+      color: $camo-light;
+      text-shadow: 1px 1px black;
+      box-shadow: 1px 1px 4px black;
+
+      &:hover {
+        background-color: lighten($camo-dark, 10%);
+        sound-in: ui_button_hover;
+      }
+
+      &.selected {
+        background-color: rgb(66, 118, 62);
+      }
+    }
+  }
+
+  .addon-list {
+    flex-direction: column;
+    gap: 8px;
+    flex-grow: 1;
+    overflow-y: scroll;
+    padding-right: 6px;
+  }
+
+  .addon-card {
+    flex-direction: column;
+    flex-shrink: 0;
+    gap: 6px;
+    padding: 10px;
+    background-color: rgba(30, 34, 26, 0.65);
+    border: 2px solid transparent;
+    border-radius: 4px;
+
+    &.excluded {
+      opacity: 0.72;
+      border-color: rgba(200, 80, 60, 0.5);
+    }
+
+    .addon-card-header {
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .addon-thumb {
+      width: 128px;
+      height: 72px;
+      flex-shrink: 0;
+      background-color: rgba(0, 0, 0, 0.35);
+      background-size: cover;
+      background-position: center;
+      border-radius: 3px;
+
+      &.placeholder {
+        align-items: center;
+        justify-content: center;
+
+        > i {
+          font-size: 36px;
+          color: $camo-med;
+        }
+      }
+    }
+
+    .addon-card-info {
+      flex-direction: column;
+      flex-grow: 1;
+      gap: 3px;
+    }
+
+    .addon-card-title {
+      font-size: 26px;
+      text-shadow: 1px 1px black;
+    }
+
+    .addon-card-meta {
+      flex-direction: row;
+      gap: 12px;
+      font-size: 16px;
+      color: #c8cdb8;
+    }
+
+    .addon-badges,
+    .addon-equipment-badges {
+      flex-direction: row;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .badge {
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-size: 13px;
+      background-color: rgba(0, 0, 0, 0.35);
+      color: #d8ddc8;
+
+      &.loaded {
+        background-color: rgb(46, 110, 54);
+        color: #dfffd8;
+      }
+
+      &.local {
+        background-color: rgb(46, 76, 120);
+        color: #d6e6ff;
+      }
+
+      &.error {
+        background-color: rgb(150, 32, 24);
+        color: #ffe0da;
+      }
+
+      &.excluded-badge {
+        background-color: rgb(130, 72, 20);
+        color: #ffe4c4;
+      }
+
+      &.tag {
+        background-color: rgb(72, 64, 104);
+        color: #e6dcff;
+      }
+
+      &.bot {
+        background-color: rgb(46, 110, 54);
+        color: #dfffd8;
+      }
+
+      &.bot-skip {
+        background-color: rgb(84, 84, 84);
+        color: #cfcfcf;
+      }
+    }
+
+    .addon-card-controls {
+      flex-shrink: 0;
+    }
+
+    .toggle-button {
+      padding: 6px 12px;
+      border-radius: 3px;
+      font-size: 17px;
+      text-shadow: 1px 1px black;
+      box-shadow: 1px 1px 4px black;
+
+      &.on {
+        background-color: rgb(56, 128, 62);
+        color: #e6ffe2;
+      }
+
+      &.off {
+        background-color: rgb(128, 48, 36);
+        color: #ffe2dc;
+      }
+
+      &.disabled {
+        opacity: 0.4;
+      }
+
+      &:hover {
+        sound-in: ui_button_hover;
+      }
+    }
+
+    .addon-multiplier-row {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 8px;
+      background-color: rgba(0, 0, 0, 0.22);
+      border-radius: 3px;
+      font-size: 17px;
+
+      .step-button {
+        width: 28px;
+        height: 26px;
+        align-items: center;
+        justify-content: center;
+        background-color: $camo-dark;
+        color: $camo-light;
+        border-radius: 3px;
+        font-size: 20px;
+
+        &.disabled {
+          opacity: 0.4;
+        }
+
+        &:hover {
+          background-color: lighten($camo-dark, 10%);
+          sound-in: ui_button_hover;
+        }
+      }
+
+      .multiplier-value {
+        min-width: 48px;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        color: #ffd452;
+      }
+
+      .multiplier-hint {
+        margin-left: auto;
+        font-size: 14px;
+        color: #b7bda8;
+      }
+    }
+
+    .addon-section {
+      flex-direction: column;
+      gap: 4px;
+      padding: 6px 8px;
+      background-color: rgba(0, 0, 0, 0.18);
+      border-radius: 3px;
+    }
+
+    .addon-equipment-row {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 17px;
+
+      .addon-equipment-main {
+        flex-direction: column;
+        margin-right: auto;
+      }
+
+      .addon-equipment-name,
+      .addon-map-name {
+        font-size: 20px;
+        color: #eef3e2;
+      }
+
+      .addon-equipment-stats,
+      .addon-map-stats {
+        font-size: 15px;
+        color: #b7bda8;
+      }
+
+      .type {
+        font-size: 14px;
+        color: #9fb18c;
+      }
+    }
+
+    .addon-map-row {
+      flex-direction: column;
+      gap: 2px;
+      font-size: 17px;
+    }
+
+    .addon-diagnostic {
+      font-size: 15px;
+      padding: 1px 4px;
+      color: #cfd6be;
+
+      &.warning {
+        color: #ffd452;
+      }
+
+      &.error {
+        color: #ff8d7d;
+      }
+    }
+  }
+
+  .addon-empty {
+    padding: 24px;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    color: #c8cdb8;
+  }
+}

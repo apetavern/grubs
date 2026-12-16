@@ -70,6 +70,18 @@
             "_type": "gameobject",
             "prefab": "prefabs/player/player_wrapper.prefab"
           }
+        },
+        {
+          "__type": "Grubs.Addons.AddonManager",
+          "__guid": "da584341-b6b1-4b8f-b557-8967ad0e8729",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
         }
       ],
       "Children": []
@@ -97,6 +109,7 @@
           "Flags": 0,
           "BackgroundColor": "0.33333,0.46275,0.52157,1",
           "ClearFlags": "All",
+          "DisableAntiAliasing": false,
           "EnablePostProcessing": true,
           "FieldOfView": 60,
           "FovAxis": "Horizontal",
@@ -145,6 +158,7 @@
           "Flags": 0,
           "BackgroundColor": "0.33333,0.46275,0.52157,1",
           "ClearFlags": "All",
+          "DisableAntiAliasing": false,
           "EnablePostProcessing": true,
           "FieldOfView": 60,
           "FovAxis": "Horizontal",
@@ -227,8 +241,13 @@
           "__guid": "ea71f785-835e-40f8-a884-f0006e695e44",
           "__enabled": false,
           "Flags": 0,
+          "AnamorphicRatio": 1,
           "BackBlur": true,
+          "BladeCount": 7,
+          "BladeRotation": 0,
+          "BladeRoundness": 0.2,
           "BlurSize": 5,
+          "DebugView": false,
           "FocalDistance": 200,
           "FocusRange": 800000,
           "FrontBlur": false,
@@ -263,6 +282,7 @@
           "Flags": 0,
           "__version": 3,
           "AutoExposureEnabled": true,
+          "CurveMaterial": null,
           "ExposureCompensation": 0,
           "ExposureMethod": "RGB",
           "MaximumExposure": 3,
@@ -376,6 +396,7 @@
           "__enabled": true,
           "Flags": 0,
           "AutoScreenScale": true,
+          "HideInScreenshots": false,
           "OnComponentDestroy": null,
           "OnComponentDisabled": null,
           "OnComponentEnabled": null,
@@ -391,6 +412,7 @@
             "go": "5a67629e-9c73-4752-be7a-91dfd0b40e8d",
             "component_type": "CameraComponent"
           },
+          "Timing": "AfterPostProcess",
           "ZIndex": 200
         },
         {
@@ -797,11 +819,18 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
-              "MaterialOverride": "materials/environment/new_water.vmat",
+              "MaterialOverride": {
+                "Id": "b1cac132-e91d-4ae4-94f5-14f02b754646",
+                "Path": "materials/environment/new_water.vmat"
+              },
               "Materials": null,
-              "Model": "models/waterplane.vmdl",
+              "Model": {
+                "Id": "6bb13a87-6b63-4f18-a7fc-99d2b88fdaeb",
+                "Path": "models/waterplane.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -823,7 +852,10 @@
               "__enabled": false,
               "Flags": 0,
               "EdgeLength": 50,
-              "Material": "materials/environment/new_water.vmat",
+              "Material": {
+                "Id": "b1cac132-e91d-4ae4-94f5-14f02b754646",
+                "Path": "materials/environment/new_water.vmat"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -837,7 +869,10 @@
               "__guid": "72d5d8e2-71b7-4213-8602-3fb4951760ae",
               "__enabled": true,
               "Flags": 0,
-              "KillSound": "sounds/world/water_splash.sound",
+              "KillSound": {
+                "Id": "79b2c535-397d-448f-b7aa-9740464db40a",
+                "Path": "sounds/world/water_splash.sound"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -895,9 +930,55 @@
               "__guid": "e266174e-78ae-40c1-a65f-948e9b2123c4",
               "__enabled": true,
               "Flags": 0,
+              "__version": 1,
+              "AnimationCurve": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                },
+                {
+                  "x": 0.5,
+                  "y": 1,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                },
+                {
+                  "x": 1,
+                  "y": 0,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                }
+              ],
+              "AnimationDuration": 2,
+              "AnimationEnabled": false,
+              "AnimationGradient": {
+                "blend": "Linear",
+                "color": [
+                  {
+                    "t": 0.5,
+                    "c": "1,1,1,1"
+                  }
+                ],
+                "alpha": []
+              },
+              "AnimationPattern": "Flicker",
+              "AnimationSpeed": 1,
+              "AnimationTimeOffset": 0,
+              "BakeLightIndex": -1,
+              "BakeLightIndexScale": 1,
+              "ContactShadows": true,
+              "Contribution": "Diffuse, Specular, Transmissive",
               "FogMode": "Enabled",
               "FogStrength": 1,
+              "IncludeStaticShadowCasters": false,
+              "Intensity": 1,
               "LightColor": "1,1,1,1",
+              "MixedShadows": false,
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -910,6 +991,7 @@
               "ShadowHardness": 0,
               "Shadows": true,
               "SkyColor": "0.63256,0.68527,0.7907,1",
+              "Temperature": 6500,
               "Visualizer": {}
             }
           ],
@@ -938,11 +1020,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/desert_01.vmdl",
+              "Model": {
+                "Id": "5475cb49-f086-4686-948e-865b4cbca8d4",
+                "Path": "models/environment/islands/desert_01.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -984,11 +1070,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/sky/skydome.vmdl",
+              "Model": {
+                "Id": "be8f0c7b-8867-49c8-8907-0d0c1953f416",
+                "Path": "models/environment/sky/skydome.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1050,9 +1140,8 @@
               "Force2d": false,
               "MaxRepeatTime": 0,
               "MinRepeatTime": 0,
-              "Occlusion": false,
+              "OcclusionEnabled": false,
               "OcclusionOverride": false,
-              "OcclusionRadius": 32,
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1061,11 +1150,14 @@
               "OnComponentUpdate": null,
               "Pitch": 1,
               "PlayOnStart": true,
-              "ReflectionOverride": false,
-              "Reflections": false,
               "Repeat": false,
+              "ReverbEnabled": false,
+              "ReverbOverride": false,
               "Scale": "5120,3072,3072",
-              "SoundEvent": "sounds/ambience/beach_ambience.sound",
+              "SoundEvent": {
+                "Id": "2856a8db-3d45-4ead-a218-4007c9d6d6f8",
+                "Path": "sounds/ambience/beach_ambience.sound"
+              },
               "SoundOverride": false,
               "StopOnNew": true,
               "TargetMixer": {
@@ -1100,11 +1192,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/mountain_02/mountain_02.vmdl",
+              "Model": {
+                "Id": "ba0d1b66-40d8-4f65-a741-5d8bbcb401b8",
+                "Path": "models/environment/islands/mountain_02/mountain_02.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1146,11 +1242,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/mountain_02/mountain_02.vmdl",
+              "Model": {
+                "Id": "ba0d1b66-40d8-4f65-a741-5d8bbcb401b8",
+                "Path": "models/environment/islands/mountain_02/mountain_02.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1192,11 +1292,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/land_01/land_03.vmdl",
+              "Model": {
+                "Id": "a51a890a-f9a7-4cb6-b97c-30e15c2a1f55",
+                "Path": "models/environment/islands/land_01/land_03.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1238,11 +1342,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/land_01/land_04.vmdl",
+              "Model": {
+                "Id": "ebcb617b-0720-4efb-994b-fde36cfecff3",
+                "Path": "models/environment/islands/land_01/land_04.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1284,11 +1392,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/land_01/land_02.vmdl",
+              "Model": {
+                "Id": "8908dfdd-14c3-41d9-a03c-7b883ab61982",
+                "Path": "models/environment/islands/land_01/land_02.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1330,11 +1442,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/land_01/land_02.vmdl",
+              "Model": {
+                "Id": "8908dfdd-14c3-41d9-a03c-7b883ab61982",
+                "Path": "models/environment/islands/land_01/land_02.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1376,11 +1492,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/land_01/land_01.vmdl",
+              "Model": {
+                "Id": "c6ef4d2e-ec45-477a-a36f-ed589e15c177",
+                "Path": "models/environment/islands/land_01/land_01.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1422,11 +1542,15 @@
               "Flags": 0,
               "BodyGroups": 18446744073709551615,
               "CreateAttachments": false,
+              "LightmapOffset": null,
               "LodOverride": null,
               "MaterialGroup": null,
               "MaterialOverride": null,
               "Materials": null,
-              "Model": "models/environment/islands/land_01/land_01.vmdl",
+              "Model": {
+                "Id": "c6ef4d2e-ec45-477a-a36f-ed589e15c177",
+                "Path": "models/environment/islands/land_01/land_01.vmdl"
+              },
               "OnComponentDestroy": null,
               "OnComponentDisabled": null,
               "OnComponentEnabled": null,
@@ -1466,7 +1590,7 @@
               "__guid": "e0b96ad4-750b-422a-b085-02f769a1a09e",
               "__enabled": true,
               "Flags": 0,
-              "__version": 1,
+              "__version": 2,
               "BakedTexture": null,
               "Bounds": {
                 "Mins": "-5000,-3380.5249,-2000",
@@ -1486,8 +1610,12 @@
               "OnComponentUpdate": null,
               "Priority": 0,
               "Projection": "Box",
+              "RenderExcludeTags": "",
               "Resolution": "Small",
-              "Texture": "textures/cubemaps/default2.vtex",
+              "Texture": {
+                "Id": "8cacb3c1-5e16-45e5-b0de-2450661ffc3b",
+                "Path": "textures/cubemaps/default2.vtex"
+              },
               "TintColor": "1,1,1,1",
               "UpdateStrategy": "OnEnabled",
               "ZFar": 4096,
@@ -1501,6 +1629,7 @@
   ],
   "SceneProperties": {
     "NetworkInterpolation": true,
+    "PhysicsMode": "Physics3D",
     "TimeScale": 1,
     "WantsSystemScene": true,
     "Metadata": {
@@ -1515,18 +1644,20 @@
       "AgentRadius": 8,
       "AgentStepSize": 32,
       "AgentMaxSlope": 80,
+      "GenerateLinks": false,
+      "AgentMaxDrop": 192,
+      "AgentMaxJumpDistance": 250,
+      "AgentMaxJumpHeight": 80,
       "ExcludedBodies": "nopathing",
       "IncludedBodies": "",
       "DeferGeneration": false,
       "CustomBounds": false
     },
     "GameObjectSystems": {
-      "Sandbox.MovieMaker.MovieRecorderSystem": {
-        "DisableClientRecording": false
-      },
       "Sandbox.Clutter.ClutterGridSystem": {
         "Storage": {
-          "$blob": "7e8b5c72-5511-4a71-999d-b125121c0222"
+          "$blob": "91eee243-c65c-8086-a4bb-6778a76b101e",
+          "$refs": []
         }
       },
       "Sandbox.SelectionSetsSystem": {

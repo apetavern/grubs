@@ -1,0 +1,26 @@
+{
+  "Depth": 128,
+  "Offset": 0,
+  "TexCoordSize": 2,
+  "FrontFaceMaterial": "materials/environment/map_terrain.vmat",
+  "BackFaceMaterial": "materials/environment/map_terrain.vmat",
+  "CutFaceMaterial": "materials/environment/dirt_a.vmat",
+  "EdgeStyle": "Round",
+  "MaxSmoothAngle": 45,
+  "EdgeRadius": 4,
+  "EdgeFaces": 8,
+  "IsTextureSourceOnly": false,
+  "CollisionTags": "solid",
+  "QualityLevel": "Medium",
+  "ChunkResolution": 16,
+  "ChunkSize": 256,
+  "MaxDistance": 64,
+  "ReferencedTextures": [
+    {
+      "TargetAttribute": "ScorchLayer",
+      "Source": "materials/sdf/scorch.sdflayer"
+    }
+  ],
+  "__references": [],
+  "__version": 0
+}

@@ -1,5 +1,6 @@
 ﻿@namespace Grubs.UI.GameHud
 
+@using Grubs.Addons
 @using Grubs.Equipment
 @using Grubs.Equipment.Weapons
 @using Grubs.Systems.Pawn
@@ -15,11 +16,22 @@
 
 <root>
     <div class="title">INVENTORY</div>
+    @if (HasAddonEquipment)
+    {
+        <div class="inventory-tabs">
+            <button class="inventory-tab @(!ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(false))>
+                Built-in
+            </button>
+            <button class="inventory-tab @(ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(true))>
+                Add-ons (@AddonEquipmentCount)
+            </button>
+        </div>
+    }
     <div class="body">
-        @for (var i = 0; i < Inventory.Equipment.Count; i += 5)
+        @foreach (var row in VisibleRows)
         {
             <div class="inventory-row">
-                @foreach (var equipment in Inventory.Equipment.Skip(i).Take(5))
+                @foreach (var equipment in row)
                 {
                     <div 
                         class="inventory-square @(equipment.Ammo == 0 ? "disabled" : "")"
@@ -38,11 +50,17 @@
         <div class="weapon-tooltip">
             <div class="weapon-header">
                 <img src=@HoveredEquipment.Icon />
-                <label>@HoveredEquipment.Name.ToUpper()</label>
+                <label>@GetEquipmentName(HoveredEquipment).ToUpper()</label>
             </div>
             <div class="weapon-info">
-                @HoveredEquipment.Data.Description
+                @HoveredEquipment.Data?.Description
             </div>
+            @if (IsAddonEquipment(HoveredEquipment))
+            {
+                <div class="weapon-addon">
+                    Add-on: @GetAddonTitle(HoveredEquipment)
+                </div>
+            }
         </div>
     }
 </root>
@@ -53,18 +71,74 @@
     
     private Inventory Inventory => Inventory.Local;
     
-    private Equipment HoveredEquipment { get; set; }
+    private Grubs.Equipment.Equipment HoveredEquipment { get; set; }
 
-    public string GetAmmoDisplay(Equipment equipment) => equipment?.Ammo == -1 ? "\u221e" : equipment?.Ammo.ToString();
+    private bool ShowAddonsTab { get; set; }
+
+    private static bool IsAddonEquipment(Grubs.Equipment.Equipment equipment) => AddonCatalog.IsAddonEquipment(equipment?.Data);
+
+    private bool HasAddonEquipment => Inventory?.Equipment is not null && Inventory.Equipment.Any(IsAddonEquipment);
+
+    private int AddonEquipmentCount => Inventory?.Equipment?.Count(IsAddonEquipment) ?? 0;
+
+    private List<List<Grubs.Equipment.Equipment>> VisibleRows
+    {
+        get
+        {
+            var rows = new List<List<Grubs.Equipment.Equipment>>();
+
+            if (Inventory?.Equipment is null)
+                return rows;
+
+            var visible = Inventory.Equipment.Where(e => IsAddonEquipment(e) == ShowAddonsTab).ToList();
+
+            for (var i = 0; i < visible.Count; i += 5)
+                rows.Add(visible.GetRange(i, Math.Min(5, visible.Count - i)));
+
+            return rows;
+        }
+    }
+
+    public string GetAmmoDisplay(Grubs.Equipment.Equipment equipment) => equipment?.Ammo == -1 ? "\u221e" : equipment?.Ammo.ToString();
+
+    private void SetTab(bool addonsTab)
+    {
+        if (ShowAddonsTab == addonsTab)
+            return;
+
+        ShowAddonsTab = addonsTab;
+        HoveredEquipment = null;
+        StateHasChanged();
+    }
+
+    private static string GetEquipmentName(Grubs.Equipment.Equipment equipment) => equipment?.Data?.Name ?? equipment?.Name ?? "";
+
+    private static string GetAddonTitle(Grubs.Equipment.Equipment equipment)
+    {
+        var addon = AddonCatalog.GetOwnerView(equipment?.Data);
+        if (addon is null) return "";
+        return string.IsNullOrWhiteSpace(addon.Title) ? addon.Key : addon.Title;
+    }
 
     public override void Tick()
     {
         var showInventory = Inventory?.InventoryOpen ?? false;
         Cursor.Enabled( "inventory", showInventory );
         SetClass( "show", showInventory );
+
+        if (!showInventory && ShowAddonsTab)
+        {
+            ShowAddonsTab = false;
+            HoveredEquipment = null;
+        }
+        else if (showInventory && ShowAddonsTab && !HasAddonEquipment)
+        {
+            ShowAddonsTab = false;
+            HoveredEquipment = null;
+        }
     }
 
-    private void OnInventoryItemClicked(Equipment equipment)
+    private void OnInventoryItemClicked(Grubs.Equipment.Equipment equipment)
     {
         if (equipment.Ammo == 0)
             return;
@@ -74,6 +148,9 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(Inventory, Inventory?.GetHashCode());
+        var equipment = Inventory?.Equipment;
+        var totalCount = equipment?.Count ?? 0;
+        var addonCount = equipment?.Count(IsAddonEquipment) ?? 0;
+        return HashCode.Combine(Inventory, Inventory?.GetHashCode(), ShowAddonsTab, totalCount, addonCount);
     }
 }

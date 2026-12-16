@@ -11,31 +11,28 @@ public partial class GrubsTerrain
 	public Sdf2DLayer ScorchMaterial { get; } = ResourceLibrary.Get<Sdf2DLayer>( "materials/sdf/scorch.sdflayer" );
 	public Sdf2DLayer CerealMaterial { get; } = ResourceLibrary.Get<Sdf2DLayer>( "materials/sdf/cereal.sdflayer" );
 	public Sdf2DLayer GirderMaterial { get; } = ResourceLibrary.Get<Sdf2DLayer>( "materials/sdf/girder.sdflayer" );
+	public Sdf2DLayer MapMaterial { get; } = ResourceLibrary.Get<Sdf2DLayer>( "materials/sdf/map.sdflayer" );
 
 	public Dictionary<Sdf2DLayer, float> GetActiveMaterials( MaterialsConfig cfg )
 	{
 		var materials = new Dictionary<Sdf2DLayer, float>();
 
-		// var terrainType = GrubsConfig.WorldTerrainEnvironmentType;
+		// Add-on image maps use a single map layer; built-ins keep the legacy sand + rock layers.
+		var activeMaterials = IsMapImageWorld ? GetMapMaterials() : GetSandMaterials();
 
-		var activeMaterials = GetSandMaterials();
-
-		// activeMaterials = terrainType switch
-		// {
-		// 	GrubsConfig.TerrainEnvironmentType.Sand => GetSandMaterials(),
-		// 	GrubsConfig.TerrainEnvironmentType.Dirt => GetDirtMaterials(),
-		// 	GrubsConfig.TerrainEnvironmentType.Cereal => GetCerealMaterials(),
-		// 	_ => GetSandMaterials(),
-		// };
-
-		if ( cfg.includeForeground )
+		if ( cfg.includeForeground && activeMaterials.Count > 0 )
 			materials.Add( activeMaterials.ElementAt( 0 ), cfg.fgOffset );
-		if ( cfg.includeBackground )
+		if ( cfg.includeBackground && activeMaterials.Count > 1 )
 			materials.Add( activeMaterials.ElementAt( 1 ), cfg.bgOffset );
 		if ( cfg.isDestruction )
 			materials.Add( GetAllMaterials().First(), 0f );
 
 		return materials;
+	}
+
+	public List<Sdf2DLayer> GetMapMaterials()
+	{
+		return new List<Sdf2DLayer>() { MapMaterial };
 	}
 
 	public List<Sdf2DLayer> GetSandMaterials()
