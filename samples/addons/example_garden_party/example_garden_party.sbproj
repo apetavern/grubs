@@ -1,0 +1,30 @@
+{
+  "Title": "Grubs Example Addon",
+  "Type": "addon",
+  "Org": "shadb",
+  "OrgTitle": null,
+  "Ident": "example_garden_party",
+  "Schema": 1,
+  "IncludeSourceFiles": false,
+  "Resources": "*",
+  "PublishUsedAssetsOnly": false,
+  "PackageReferences": [],
+  "EditorReferences": null,
+  "Mounts": null,
+  "IsStandaloneOnly": false,
+  "AI": {
+    "EnableMcpCommunication": true
+  },
+  "Metadata": {
+    "ParentPackage": "apetavern.grubs",
+    "Description": "Reference add-on: a scripted weapon with bot support, a scripted tool, and an image-rendered map.",
+    "Version": "1.0.0",
+    "StartupScene": "scenes/addon_test.scene",
+    "WorkshopTags": [
+      "Maps",
+      "Tools",
+      "Weapons"
+    ],
+    "WorkshopId": 3857376103
+  }
+}

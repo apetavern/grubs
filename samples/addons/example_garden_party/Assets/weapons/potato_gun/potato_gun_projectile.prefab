@@ -1,0 +1,107 @@
+{
+  "RootObject": {
+    "__guid": "a1b2c3d4-0011-4000-8000-000000000011",
+    "Flags": 0,
+    "Name": "potato_gun_projectile",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkInterpolation": true,
+    "Tags": "projectile",
+    "Components": [
+      {
+        "__type": "Sandbox.SkinnedModelRenderer",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000012",
+        "__enabled": true,
+        "BodyGroups": 1,
+        "CreateBoneObjects": false,
+        "Model": "models/traps/potato_cannon/potato.vmdl",
+        "RenderType": "On",
+        "Tint": "1,1,1,1",
+        "UseAnimGraph": true
+      },
+      {
+        "__type": "Sandbox.HighlightOutline",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000013",
+        "__enabled": true,
+        "Color": "0,0,0,1",
+        "InsideColor": "0,0,0,0",
+        "InsideObscuredColor": "0,0,0,0",
+        "ObscuredColor": "0,0,0,0.4",
+        "Width": 0.25
+      },
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000014",
+        "__enabled": true,
+        "AngularDamping": 0,
+        "EnableImpactDamage": true,
+        "Gravity": true,
+        "GravityScale": 1,
+        "LinearDamping": 0,
+        "MassOverride": 57,
+        "MotionEnabled": true,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.SphereCollider",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000015",
+        "__enabled": true,
+        "Center": "0,0,0",
+        "IsTrigger": false,
+        "Radius": 7.5,
+        "Static": false
+      },
+      {
+        "__type": "Grubs.Common.Health",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000016",
+        "__enabled": true,
+        "MaxHealth": 80
+      },
+      {
+        "__type": "Grubs.Equipment.Gadgets.Projectiles.ExplosiveProjectile",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000017",
+        "__enabled": true,
+        "CollisionDelay": 0,
+        "DeleteOnExplode": true,
+        "ExplodeAfter": 3,
+        "ExplodeOnCollision": false,
+        "ExplodeOnDeath": true,
+        "ExplosionDamage": 75,
+        "ExplosionRadius": 110,
+        "ExplosionSound": "sounds/weapons/explosions/explosion_short_tail.sound",
+        "UseExplosionTimer": false
+      },
+      {
+        "__type": "Grubs.Equipment.Gadgets.Projectiles.PhysicsProjectile",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000018",
+        "__enabled": true,
+        "DirectionRandomizer": 0,
+        "Droppable": false,
+        "Model": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0011-4000-8000-000000000012",
+          "go": "a1b2c3d4-0011-4000-8000-000000000011",
+          "component_type": "SkinnedModelRenderer"
+        },
+        "PhysicsBody": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0011-4000-8000-000000000014",
+          "go": "a1b2c3d4-0011-4000-8000-000000000011",
+          "component_type": "Rigidbody"
+        },
+        "ProjectileSpeed": 800,
+        "RotateTowardsVelocity": false,
+        "SetPositionOnStart": true,
+        "SetRotationOnStart": false
+      }
+    ],
+    "Children": [],
+    "__variables": []
+  },
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "ResourceVersion": 1,
+  "__references": [],
+  "__version": 1
+}

@@ -1,0 +1,249 @@
+{
+  "RootObject": {
+    "__guid": "a1b2c3d4-0001-4000-8000-000000000001",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "potato_gun",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "Sandbox.SkinnedModelRenderer",
+        "__guid": "a1b2c3d4-0001-4000-8000-000000000002",
+        "__enabled": true,
+        "Flags": 0,
+        "Animation": {
+          "Graph": null,
+          "Parameters": {}
+        },
+        "AnimationGraph": null,
+        "BodyGroups": 1,
+        "BoneMergeTarget": null,
+        "CreateAttachments": false,
+        "CreateBoneObjects": true,
+        "DeformationMode": "Normal",
+        "LightmapOffset": null,
+        "LodOverride": null,
+        "LowDetailAnimation": false,
+        "MaterialGroup": null,
+        "MaterialOverride": null,
+        "Materials": null,
+        "Model": {
+          "Id": "b39726c4-582d-41fa-bef5-28d18c2d846d",
+          "Path": "models/traps/potato_cannon/potato_canon.vmdl"
+        },
+        "Morphs": {},
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "Parameters": {},
+        "PlaybackRate": 1,
+        "RenderOptions": {
+          "GameLayer": true,
+          "OverlayLayer": false,
+          "BloomLayer": false,
+          "AfterUILayer": false
+        },
+        "RenderType": "On",
+        "Sequence": {
+          "Name": null,
+          "Looping": true,
+          "Blending": false
+        },
+        "Tint": "1,1,1,1",
+        "UseAnimGraph": true
+      },
+      {
+        "__type": "Grubs.Equipment.Equipment",
+        "__guid": "a1b2c3d4-0001-4000-8000-000000000003",
+        "__enabled": true,
+        "Flags": 0,
+        "CameraCanZoom": true,
+        "Data": {
+          "Id": "ddb4863e-e388-4826-a83b-d786b7fd28de",
+          "Path": "weapons/potato_gun/potato_gun.geq"
+        },
+        "HoldPose": "Uzi",
+        "Icon": "models/traps/potato_cannon/potato_canon.vmdl.png",
+        "Model": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0001-4000-8000-000000000002",
+          "go": "a1b2c3d4-0001-4000-8000-000000000001",
+          "component_type": "SkinnedModelRenderer"
+        },
+        "Name": "Potato Gun",
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "ShouldShowAimReticle": true,
+        "SlotIndex": 0,
+        "UnlockDelay": 0
+      },
+      {
+        "__type": "Grubs.Equipment.Weapons.Weapon",
+        "__guid": "a1b2c3d4-0001-4000-8000-000000000004",
+        "__enabled": true,
+        "Flags": 0,
+        "AmmoType": "Numbered",
+        "CanFireWhileMoving": false,
+        "CanSwapAfterUse": false,
+        "CanSwapDuringUse": false,
+        "Cooldown": 2,
+        "Equipment": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0001-4000-8000-000000000003",
+          "go": "a1b2c3d4-0001-4000-8000-000000000001",
+          "component_type": "Equipment"
+        },
+        "FiringType": "Charged",
+        "MaxUses": 1,
+        "Muzzle": {
+          "_type": "gameobject",
+          "go": "a4d48bc6-ef39-40f0-96f7-18c7883ea1df"
+        },
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "OnFire": null,
+        "OnFireFinished": null,
+        "StartMultiplier": 1,
+        "UseSound": "sounds/weapons/generic_throw.sound"
+      },
+      {
+        "__type": "PotatoGunWeapon",
+        "__guid": "a1b2c3d4-0001-4000-8000-000000000005",
+        "__enabled": true,
+        "Flags": 0,
+        "Equipment": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0001-4000-8000-000000000003",
+          "go": "a1b2c3d4-0001-4000-8000-000000000001",
+          "component_type": "Equipment"
+        },
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "ProjectilePrefab": {
+          "_type": "gameobject",
+          "prefab": "weapons/potato_gun/potato_gun_projectile.prefab"
+        },
+        "Weapon": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0001-4000-8000-000000000004",
+          "go": "a1b2c3d4-0001-4000-8000-000000000001",
+          "component_type": "Weapon"
+        }
+      },
+      {
+        "__type": "PotatoGunBot",
+        "__guid": "a1b2c3d4-0001-4000-8000-000000000006",
+        "__enabled": true,
+        "Flags": 0,
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "Weapon": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0001-4000-8000-000000000004",
+          "go": "a1b2c3d4-0001-4000-8000-000000000001",
+          "component_type": "Weapon"
+        }
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "0cd5ba5d-36e8-4c2b-b31c-a9589e0cf931",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "hold_L",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 2,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": [
+          {
+            "__guid": "a4d48bc6-ef39-40f0-96f7-18c7883ea1df",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "muzzle",
+            "Position": "19.9522419,-9.00030136E-06,4.89924335",
+            "Rotation": "0,0,0,1",
+            "Scale": "1,1,1",
+            "Tags": "",
+            "Enabled": true,
+            "NetworkMode": 2,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [],
+            "Children": []
+          }
+        ]
+      }
+    ],
+    "__properties": {
+      "NetworkInterpolation": true,
+      "PhysicsMode": "Physics3D",
+      "TimeScale": 1,
+      "WantsSystemScene": true,
+      "Metadata": {},
+      "NavMesh": {
+        "Enabled": false,
+        "IncludeStaticBodies": true,
+        "IncludeKeyframedBodies": true,
+        "EditorAutoUpdate": false,
+        "AgentHeight": 64,
+        "AgentRadius": 16,
+        "AgentStepSize": 18,
+        "AgentMaxSlope": 40,
+        "GenerateLinks": false,
+        "AgentMaxDrop": 192,
+        "AgentMaxJumpDistance": 250,
+        "AgentMaxJumpHeight": 80,
+        "ExcludedBodies": "nonav",
+        "IncludedBodies": "",
+        "DeferGeneration": false,
+        "CustomBounds": false
+      }
+    },
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}

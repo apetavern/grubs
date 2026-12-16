@@ -1,0 +1,29 @@
+{
+  "guid": "39048f5c-e9a2-4a84-91e1-ebb0aeae2f19",
+  "publish": {
+    "Enabled": false,
+    "ProjectConfig": {
+      "Title": "Potato",
+      "Type": "material",
+      "Org": "local",
+      "OrgTitle": null,
+      "Ident": "potato",
+      "Schema": 0,
+      "IncludeSourceFiles": false,
+      "Resources": null,
+      "PublishUsedAssetsOnly": false,
+      "PackageReferences": null,
+      "EditorReferences": [],
+      "Mounts": null,
+      "IsStandaloneOnly": false,
+      "AI": {
+        "EnableMcpCommunication": true
+      },
+      "Metadata": {
+        "SingleAssetSource": "models/traps/potato_cannon/materials/potato/potato.vmat",
+        "ParentPackage": "apetavern.grubs"
+      }
+    },
+    "HammerAutoPackageReferences": null
+  }
+}

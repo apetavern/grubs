@@ -1,0 +1,9 @@
+{
+  "Id": "local.example_garden_party.garden_bed",
+  "Name": "Garden Bed",
+  "Description": "A neat little patch of dirt and grass with room for two armies.",
+  "Image": "maps/garden_bed/garden_bed.png",
+  "IsLarge": false,
+  "__references": [],
+  "__version": 0
+}

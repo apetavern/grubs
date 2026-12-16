@@ -1,0 +1,1675 @@
+{
+  "__guid": "67b15fb7-ad1b-40bd-9930-4c97606439c7",
+  "GameObjects": [
+    {
+      "__guid": "27ee65c0-3bb1-48b4-8573-4147034d45ab",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Scene Information",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.SceneInformation",
+          "__guid": "9139f7ce-af77-484e-9b0f-2eacc74e7be3",
+          "__enabled": true,
+          "Flags": 0,
+          "Author": null,
+          "Changes": "",
+          "Description": "",
+          "Group": null,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "SceneTags": "",
+          "Title": "beach",
+          "Version": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "17e17813-45ef-4835-8195-d968524b4ba7",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Network Manager",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Grubs.Systems.Network.GrubsNetworkManager",
+          "__guid": "55821b2d-8a1a-4e94-bdb7-b2c9ff0d6123",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "PlayerPrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/player/player_wrapper.prefab"
+          }
+        },
+        {
+          "__type": "Grubs.Addons.AddonManager",
+          "__guid": "da584341-b6b1-4b8f-b557-8967ad0e8729",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "0aa6b6cb-8d9c-4bf1-ba0d-2c8f70b87726",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Preview Camera",
+      "Position": "0,-1024,320",
+      "Rotation": "0,0,0.707106709,0.707106829",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.CameraComponent",
+          "__guid": "8129a7d0-7e75-47dd-aa96-846dd624e539",
+          "__enabled": true,
+          "Flags": 0,
+          "BackgroundColor": "0.33333,0.46275,0.52157,1",
+          "ClearFlags": "All",
+          "DisableAntiAliasing": false,
+          "EnablePostProcessing": true,
+          "FieldOfView": 60,
+          "FovAxis": "Horizontal",
+          "IsMainCamera": false,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Orthographic": false,
+          "OrthographicHeight": 1024,
+          "PostProcessAnchor": null,
+          "Priority": 1,
+          "RenderExcludeTags": "",
+          "RenderTags": "",
+          "RenderTexture": null,
+          "TargetEye": "None",
+          "Viewport": "0,0,1,1",
+          "ZFar": 10000,
+          "ZNear": 10
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "5a67629e-9c73-4752-be7a-91dfd0b40e8d",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Camera",
+      "Position": "-322.733093,181.997192,221.470306",
+      "Rotation": "4.11241317E-08,9.75269643E-10,0.707106829,0.707106829",
+      "Scale": "1,1,1",
+      "Tags": "maincamera",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.CameraComponent",
+          "__guid": "2b162f48-7432-4445-8f15-7a87a3bcf4a8",
+          "__enabled": true,
+          "Flags": 0,
+          "BackgroundColor": "0.33333,0.46275,0.52157,1",
+          "ClearFlags": "All",
+          "DisableAntiAliasing": false,
+          "EnablePostProcessing": true,
+          "FieldOfView": 60,
+          "FovAxis": "Horizontal",
+          "IsMainCamera": true,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Orthographic": false,
+          "OrthographicHeight": 1204,
+          "PostProcessAnchor": null,
+          "Priority": 1,
+          "RenderExcludeTags": "",
+          "RenderTags": "",
+          "RenderTexture": null,
+          "TargetEye": "None",
+          "Viewport": "0,0,1,1",
+          "ZFar": 20000,
+          "ZNear": 10
+        },
+        {
+          "__type": "Sandbox.Highlight",
+          "__guid": "4fa22fb2-25e4-4720-895f-88d4eeabf80c",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "Sandbox.AmbientOcclusion",
+          "__guid": "f073e646-fee7-4dbe-b3c9-0b0e8bbf3542",
+          "__enabled": true,
+          "Flags": 0,
+          "__version": 1,
+          "FalloffRange": 1,
+          "Intensity": 1,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Radius": 128,
+          "ThinCompensation": 5
+        },
+        {
+          "__type": "Sandbox.Sharpen",
+          "__guid": "c2a83157-c96a-4753-8a45-42ce730adf05",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Scale": 0.05,
+          "TexelSize": 1
+        },
+        {
+          "__type": "Grubs.Pawn.GrubFollowCamera",
+          "__guid": "f37770a0-2320-4422-bffa-20d7c33fe1e7",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "Sandbox.DepthOfField",
+          "__guid": "ea71f785-835e-40f8-a884-f0006e695e44",
+          "__enabled": false,
+          "Flags": 0,
+          "AnamorphicRatio": 1,
+          "BackBlur": true,
+          "BladeCount": 7,
+          "BladeRotation": 0,
+          "BladeRoundness": 0.2,
+          "BlurSize": 5,
+          "DebugView": false,
+          "FocalDistance": 200,
+          "FocusRange": 800000,
+          "FrontBlur": false,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "Sandbox.Vignette",
+          "__guid": "6ec415ab-8a87-4be2-838c-06eb4386d1c6",
+          "__enabled": true,
+          "Flags": 0,
+          "Center": "0.5,0.5",
+          "Color": "0,0,0,0.74",
+          "Intensity": 0.52,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Roundness": 0.24,
+          "Smoothness": 0.98
+        },
+        {
+          "__type": "Sandbox.Tonemapping",
+          "__guid": "47d54fa6-1b09-4e64-a57f-7c6889d92213",
+          "__enabled": true,
+          "Flags": 0,
+          "__version": 3,
+          "AutoExposureEnabled": true,
+          "CurveMaterial": null,
+          "ExposureCompensation": 0,
+          "ExposureMethod": "RGB",
+          "MaximumExposure": 3,
+          "MinimumExposure": 1,
+          "Mode": "ReinhardJodie",
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Rate": 1
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "14e3e6d3-89d4-4634-9d1f-f9d7ecf48aea",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "World Utility",
+      "Position": "-9.15527271E-05,512,149.290604",
+      "Rotation": "0,0,-0.707106829,-0.707106829",
+      "Scale": "1,1,1",
+      "Tags": "solid",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Grubs.Drops.CrateUtility",
+          "__guid": "1acc6d58-541e-4e3b-b3c0-40d937dc3ad1",
+          "__enabled": true,
+          "Flags": 0,
+          "HealthCratePrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/world/drops/health_crate.prefab"
+          },
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "ToolsCratePrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/world/drops/tools_crate.prefab"
+          },
+          "WeaponsCratePrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/world/drops/weapons_crate.prefab"
+          }
+        },
+        {
+          "__type": "Grubs.Helpers.ExplosionHelper",
+          "__guid": "c3056b0d-85ed-4205-94a2-8e042514744c",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "Grubs.Equipment.Gadgets.Ground.LandmineUtility",
+          "__guid": "bc308eb0-0230-4afa-8a83-a109009196d1",
+          "__enabled": true,
+          "Flags": 0,
+          "LandminePrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/weapons/landmine/landmine_ground.prefab"
+          },
+          "OildrumPrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/world/drops/oildrum.prefab"
+          },
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "7d39675e-085e-40cc-8a1e-e09c2113f9ee",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Screen UI",
+      "Position": "-129.713196,-1321.94702,554.479675",
+      "Rotation": "0,0,0.707106709,0.707106829",
+      "Scale": "1,1,1",
+      "Tags": "ui",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Sandbox.ScreenPanel",
+          "__guid": "cdddaeaa-764d-4d73-b87d-31756e69734a",
+          "__enabled": true,
+          "Flags": 0,
+          "AutoScreenScale": true,
+          "HideInScreenshots": false,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "Opacity": 1,
+          "Scale": 1,
+          "ScaleStrategy": "ConsistentHeight",
+          "TargetCamera": {
+            "_type": "component",
+            "component_id": "2b162f48-7432-4445-8f15-7a87a3bcf4a8",
+            "go": "5a67629e-9c73-4752-be7a-91dfd0b40e8d",
+            "component_type": "CameraComponent"
+          },
+          "Timing": "AfterPostProcess",
+          "ZIndex": 200
+        },
+        {
+          "__type": "Grubs.UI.GameLanding.GameLanding",
+          "__guid": "ac4f426c-09ce-4151-8ff1-c1dc4b1f767a",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "PreviewCamera": {
+            "_type": "component",
+            "component_id": "8129a7d0-7e75-47dd-aa96-846dd624e539",
+            "go": "0aa6b6cb-8d9c-4bf1-ba0d-2c8f70b87726",
+            "component_type": "CameraComponent"
+          }
+        },
+        {
+          "__type": "Grubs.UI.GameEnd.GameEnd",
+          "__guid": "9c96bf74-495e-4599-b919-398493a3e660",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "9a1c6253-0abb-4443-85b2-378108afb7b2",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Game Mode (Free For All)",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 1,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Grubs.Systems.GameMode.FreeForAll",
+          "__guid": "6eb0fa7d-6d3e-4b58-94c7-0c3e56178083",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "3e153c9f-09c3-4a47-94f8-8fe79eede41c",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Fire Helper",
+      "Position": "-186.723007,289.157806,410.291107",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 1,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Grubs.Helpers.FireHelper",
+          "__guid": "2ab9dd8e-df13-453f-96f9-563b3b82627c",
+          "__enabled": true,
+          "Flags": 0,
+          "FireLifetime": 5,
+          "FireObjectPrefab": {
+            "_type": "gameobject",
+            "prefab": "particles/fire/fireobject.prefab"
+          },
+          "MinParticleSpeed": 100,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "Grubs.Helpers.PoisonHelper",
+          "__guid": "c26af303-f4e6-4969-a2af-25581c78301f",
+          "__enabled": true,
+          "Flags": 0,
+          "FireLifetime": 3,
+          "FireObjectPrefab": {
+            "_type": "gameobject",
+            "prefab": "particles/fire/poisonobject.prefab"
+          },
+          "MinParticleSpeed": 10,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "a42f0546-96d0-40c9-bfaf-ec8c2658da36",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Wind System",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 1,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 1,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Grubs.Systems.Wind.WindSystem",
+          "__guid": "b38e1a83-9c45-4e17-a26f-3b20dcc96273",
+          "__enabled": true,
+          "Flags": 0,
+          "MaxWindForce": 3,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "08a72929-c2dd-4da0-b84d-fdca3b287389",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Terrain",
+      "Position": "0,512,64",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "solid,terrain",
+      "Enabled": true,
+      "NetworkMode": 1,
+      "NetworkFlags": 1,
+      "NetworkOrphaned": 1,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Grubs.Terrain.GrubsTerrain",
+          "__guid": "70c06e70-8587-48e6-ad92-4be8ee4066dc",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "SdfWorld": {
+            "_type": "component",
+            "component_id": "18fcdcfa-5aa8-440a-b806-592601ed927a",
+            "go": "08a72929-c2dd-4da0-b84d-fdca3b287389",
+            "component_type": "Sdf2DWorld"
+          },
+          "TerrainCurve": [
+            {
+              "x": 0,
+              "y": 0,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            },
+            {
+              "x": 0.23511904,
+              "y": 1,
+              "in": 0,
+              "out": 0,
+              "mode": "Flat"
+            },
+            {
+              "x": 0.35416666,
+              "y": 0.80173004,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            },
+            {
+              "x": 0.55505955,
+              "y": 0.8484042,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            },
+            {
+              "x": 0.6755952,
+              "y": 1,
+              "in": 0,
+              "out": 0,
+              "mode": "Flat"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            }
+          ],
+          "Water": {
+            "_type": "component",
+            "component_id": "83abee40-5ee1-418f-9bde-058e66e46939",
+            "go": "31fe625e-81b9-48d3-8b90-4ae1bb333fa0",
+            "component_type": "Water"
+          }
+        },
+        {
+          "__type": "Sandbox.Sdf.Sdf2DWorld",
+          "__guid": "18fcdcfa-5aa8-440a-b806-592601ed927a",
+          "__enabled": true,
+          "Flags": 0,
+          "Curve": [
+            {
+              "x": 0,
+              "y": 0,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            },
+            {
+              "x": 0.23511904,
+              "y": 1,
+              "in": 0,
+              "out": 0,
+              "mode": "Flat"
+            },
+            {
+              "x": 0.35416666,
+              "y": 0.80173004,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            },
+            {
+              "x": 0.55505955,
+              "y": 0.8484042,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            },
+            {
+              "x": 0.6755952,
+              "y": 1,
+              "in": 0,
+              "out": 0,
+              "mode": "Flat"
+            },
+            {
+              "x": 1,
+              "y": 0,
+              "in": 0,
+              "out": 0,
+              "mode": "Mirrored"
+            }
+          ],
+          "HasPhysics": true,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "Grubs.Terrain.SdfMemoryDiagnostics",
+          "__guid": "a26284a2-ad93-427e-8dd1-0629d31cb640",
+          "__enabled": true,
+          "Flags": 0,
+          "LogInterval": 5,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null,
+          "VerboseLayers": true
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "0f45ad07-5d61-43eb-9f1e-3940781f7c82",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "UI Helper",
+      "Position": "136.462906,-1421.28198,280.913086",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 1,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [
+        {
+          "__type": "Grubs.Helpers.WorldPopupHelper",
+          "__guid": "e0aa518f-efcd-4a30-9dd6-e9687d9fa766",
+          "__enabled": true,
+          "Flags": 0,
+          "CratePickupPrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/world/popups/cratepickup.prefab"
+          },
+          "DamageNumberPrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/world/popups/damagenumber.prefab"
+          },
+          "KillZoneDeathIndicatorPrefab": {
+            "_type": "gameobject",
+            "prefab": "prefabs/world/popups/killzonedeathindicator.prefab"
+          },
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        },
+        {
+          "__type": "Grubs.Helpers.ChatHelper",
+          "__guid": "030eb602-e479-42a0-9173-3ee4ff94cfa4",
+          "__enabled": true,
+          "Flags": 0,
+          "OnComponentDestroy": null,
+          "OnComponentDisabled": null,
+          "OnComponentEnabled": null,
+          "OnComponentFixedUpdate": null,
+          "OnComponentStart": null,
+          "OnComponentUpdate": null
+        }
+      ],
+      "Children": []
+    },
+    {
+      "__guid": "450d7fe2-988e-48a6-adc2-53055588418b",
+      "__version": 2,
+      "Flags": 0,
+      "Name": "Static",
+      "Position": "0,0,0",
+      "Rotation": "0,0,0,1",
+      "Scale": "1,1,1",
+      "Tags": "",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkFlags": 0,
+      "NetworkOrphaned": 0,
+      "NetworkTransmit": true,
+      "OwnerTransfer": 1,
+      "Components": [],
+      "Children": [
+        {
+          "__guid": "31fe625e-81b9-48d3-8b90-4ae1bb333fa0",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "Water",
+          "Position": "0,4032,0",
+          "Rotation": "0,0,0,1",
+          "Scale": "300,300,200",
+          "Tags": "nopathing",
+          "Enabled": true,
+          "NetworkMode": 1,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "ea8c90cb-fa84-46fe-b4f2-0bd4fbb8ae4e",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": {
+                "Id": "b1cac132-e91d-4ae4-94f5-14f02b754646",
+                "Path": "materials/environment/new_water.vmat"
+              },
+              "Materials": null,
+              "Model": {
+                "Id": "6bb13a87-6b63-4f18-a7fc-99d2b88fdaeb",
+                "Path": "models/waterplane.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            },
+            {
+              "__type": "Grubs.Terrain.Water",
+              "__guid": "83abee40-5ee1-418f-9bde-058e66e46939",
+              "__enabled": false,
+              "Flags": 0,
+              "EdgeLength": 50,
+              "Material": {
+                "Id": "b1cac132-e91d-4ae4-94f5-14f02b754646",
+                "Path": "materials/environment/new_water.vmat"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "Resolution": 100
+            },
+            {
+              "__type": "Grubs.Common.KillZone",
+              "__guid": "72d5d8e2-71b7-4213-8602-3fb4951760ae",
+              "__enabled": true,
+              "Flags": 0,
+              "KillSound": {
+                "Id": "79b2c535-397d-448f-b7aa-9740464db40a",
+                "Path": "sounds/world/water_splash.sound"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null
+            },
+            {
+              "__type": "Sandbox.BoxCollider",
+              "__guid": "c6f27e16-c3b9-4c78-aaef-a82924edea5c",
+              "__enabled": true,
+              "Flags": 0,
+              "Center": "0,0,-25",
+              "ColliderFlags": 0,
+              "Elasticity": null,
+              "Friction": null,
+              "IsTrigger": true,
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "OnObjectTriggerEnter": null,
+              "OnObjectTriggerExit": null,
+              "OnTriggerEnter": null,
+              "OnTriggerExit": null,
+              "RollingResistance": null,
+              "Scale": "50,50,50",
+              "Static": true,
+              "Surface": null,
+              "SurfaceVelocity": "0,0,0"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "b817c40d-8437-4a22-acec-35f71c7f7ae3",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "Sun",
+          "Position": "288.864105,-765.148193,-163.551697",
+          "Rotation": "-0.0682734028,0.517998099,0.623881221,0.581196427",
+          "Scale": "1,1,1",
+          "Tags": "light_directional,light",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.DirectionalLight",
+              "__guid": "e266174e-78ae-40c1-a65f-948e9b2123c4",
+              "__enabled": true,
+              "Flags": 0,
+              "__version": 1,
+              "AnimationCurve": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                },
+                {
+                  "x": 0.5,
+                  "y": 1,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                },
+                {
+                  "x": 1,
+                  "y": 0,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                }
+              ],
+              "AnimationDuration": 2,
+              "AnimationEnabled": false,
+              "AnimationGradient": {
+                "blend": "Linear",
+                "color": [
+                  {
+                    "t": 0.5,
+                    "c": "1,1,1,1"
+                  }
+                ],
+                "alpha": []
+              },
+              "AnimationPattern": "Flicker",
+              "AnimationSpeed": 1,
+              "AnimationTimeOffset": 0,
+              "BakeLightIndex": -1,
+              "BakeLightIndexScale": 1,
+              "ContactShadows": true,
+              "Contribution": "Diffuse, Specular, Transmissive",
+              "FogMode": "Enabled",
+              "FogStrength": 1,
+              "IncludeStaticShadowCasters": false,
+              "Intensity": 1,
+              "LightColor": "1,1,1,1",
+              "MixedShadows": false,
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "ShadowBias": 0.0005,
+              "ShadowCascadeCount": 4,
+              "ShadowCascadeSplitRatio": 0.91,
+              "ShadowHardness": 0,
+              "Shadows": true,
+              "SkyColor": "0.63256,0.68527,0.7907,1",
+              "Temperature": 6500,
+              "Visualizer": {}
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "55f3be19-5619-41cc-b2f6-bd942ed58511",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "desert_01",
+          "Position": "0,0,0",
+          "Rotation": "0,0,0,1",
+          "Scale": "1,1,1",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "b2bcddb4-5b0f-4bb3-8201-b7c421237274",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "5475cb49-f086-4686-948e-865b4cbca8d4",
+                "Path": "models/environment/islands/desert_01.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "18077d33-611c-49cc-85cd-c91b45560358",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "skydome",
+          "Position": "0,4224,0",
+          "Rotation": "0,0,-0.537299573,0.843391418",
+          "Scale": "1,1,1",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "ee1c4f2a-a2ff-4217-8301-1a6c63b13492",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "be8f0c7b-8867-49c8-8907-0d0c1953f416",
+                "Path": "models/environment/sky/skydome.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "Off",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "05a48067-5e32-462e-9a40-3f89067b11b4",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "Ambience",
+          "Position": "0,0,0",
+          "Rotation": "0,0,0,1",
+          "Scale": "1,1,1",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.SoundBoxComponent",
+              "__guid": "ec1fbee2-f0fd-4f96-a37d-b1267fdb809a",
+              "__enabled": true,
+              "Flags": 0,
+              "Distance": 512,
+              "DistanceAttenuation": false,
+              "DistanceAttenuationOverride": false,
+              "Falloff": [
+                {
+                  "x": 0,
+                  "y": 1,
+                  "in": 3.1415927,
+                  "out": -3.1415927,
+                  "mode": "Mirrored"
+                },
+                {
+                  "x": 1,
+                  "y": 0,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                }
+              ],
+              "Force2d": false,
+              "MaxRepeatTime": 0,
+              "MinRepeatTime": 0,
+              "OcclusionEnabled": false,
+              "OcclusionOverride": false,
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "Pitch": 1,
+              "PlayOnStart": true,
+              "Repeat": false,
+              "ReverbEnabled": false,
+              "ReverbOverride": false,
+              "Scale": "5120,3072,3072",
+              "SoundEvent": {
+                "Id": "2856a8db-3d45-4ead-a218-4007c9d6d6f8",
+                "Path": "sounds/ambience/beach_ambience.sound"
+              },
+              "SoundOverride": false,
+              "StopOnNew": true,
+              "TargetMixer": {
+                "Name": "ambience",
+                "Id": "f518d33c-dd1b-4d09-addb-9b39675f0acb"
+              },
+              "Volume": 1
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "cf07c918-0dac-4e61-9136-9e1a11fe26f8",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "mountain_01",
+          "Position": "4444.76318,8355.55078,-45.3746796",
+          "Rotation": "0,0,-0.258819014,0.965925872",
+          "Scale": "1.08193398,1.08193398,1.08193398",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "f06bb6bb-0b0b-4750-a0ac-d32fab9a2dd5",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "ba0d1b66-40d8-4f65-a741-5d8bbcb401b8",
+                "Path": "models/environment/islands/mountain_02/mountain_02.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "76f64726-0835-4726-8142-16e6fae06ec5",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "mountain_01 (1)",
+          "Position": "5596.34912,7500.15576,-42.5569992",
+          "Rotation": "0,0,-0.866025627,-0.499999911",
+          "Scale": "1.19193399,0.981933594,0.831933618",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "1ea7cd2e-73b9-404c-92e7-4639ab065305",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "ba0d1b66-40d8-4f65-a741-5d8bbcb401b8",
+                "Path": "models/environment/islands/mountain_02/mountain_02.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "d95300bd-e72a-4bcd-9c12-a259b5382f68",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "land_03",
+          "Position": "4776.58203,7312.45996,-41.29673",
+          "Rotation": "0.0447325595,-0.0119860498,-0.258541286,0.964889526",
+          "Scale": "1,1,1.607373",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "5fd0171f-dcd5-411d-80e3-52c3b57e1d47",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "a51a890a-f9a7-4cb6-b97c-30e15c2a1f55",
+                "Path": "models/environment/islands/land_01/land_03.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "eba040e3-45a7-493b-a6b7-a31a0b60c30f",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "land_04 (1)",
+          "Position": "-4081.63989,9262.80762,-27.7625904",
+          "Rotation": "0,0,-0.258819103,0.965925813",
+          "Scale": "1,1,0.920890272",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "a30f0cd3-a7d3-405a-beda-a328f3cb85bc",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "ebcb617b-0720-4efb-994b-fde36cfecff3",
+                "Path": "models/environment/islands/land_01/land_04.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "df14be62-bce4-499d-b441-c0a361d8297f",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "land_02 (1)",
+          "Position": "-6055.4458,8379.52344,-60.8316498",
+          "Rotation": "0,0,0.258819193,-0.965925813",
+          "Scale": "1,1,0.734498799",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "4c248856-24f9-4161-88fb-213adc757c69",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "8908dfdd-14c3-41d9-a03c-7b883ab61982",
+                "Path": "models/environment/islands/land_01/land_02.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "eb342f09-d5be-4595-86f2-393562c6c592",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "land_02 (1)",
+          "Position": "7362.32715,8065.31104,-32.306179",
+          "Rotation": "0,0,-0.608761311,-0.793353677",
+          "Scale": "1,1,0.734498799",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "ecdfced4-2d94-42b6-a4ea-a02e38c9b1a1",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "8908dfdd-14c3-41d9-a03c-7b883ab61982",
+                "Path": "models/environment/islands/land_01/land_02.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "93abdcde-463b-4830-8b5d-5df90987007d",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "land_01 (1)",
+          "Position": "5041.146,8987.52832,-64.6799164",
+          "Rotation": "0,0,-0.500000179,-0.866025329",
+          "Scale": "1.857867,1.857867,0.887632012",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "5663d226-1cdf-4c60-9e12-2f04d4812252",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "c6ef4d2e-ec45-477a-a36f-ed589e15c177",
+                "Path": "models/environment/islands/land_01/land_01.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "948ad6f8-dc75-4046-a031-772f1c96fb57",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "land_01",
+          "Position": "-4863.729,10899.0303,-66.8296509",
+          "Rotation": "0,0,0.744311571,0.667832613",
+          "Scale": "1.857867,1.857867,0.934309423",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.ModelRenderer",
+              "__guid": "904df15a-8a17-457c-8ad6-7372ffd365b7",
+              "__enabled": true,
+              "Flags": 0,
+              "BodyGroups": 18446744073709551615,
+              "CreateAttachments": false,
+              "LightmapOffset": null,
+              "LodOverride": null,
+              "MaterialGroup": null,
+              "MaterialOverride": null,
+              "Materials": null,
+              "Model": {
+                "Id": "c6ef4d2e-ec45-477a-a36f-ed589e15c177",
+                "Path": "models/environment/islands/land_01/land_01.vmdl"
+              },
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "RenderOptions": {
+                "GameLayer": true,
+                "OverlayLayer": false,
+                "BloomLayer": false,
+                "AfterUILayer": false
+              },
+              "RenderType": "On",
+              "Tint": "1,1,1,1"
+            }
+          ],
+          "Children": []
+        },
+        {
+          "__guid": "7fc4b4ee-233e-442f-9ffa-2a00b4bf16df",
+          "__version": 2,
+          "Flags": 0,
+          "Name": "Envmap Probe",
+          "Position": "0,2080,0",
+          "Rotation": "0,0,0,1",
+          "Scale": "1,1,1",
+          "Tags": "",
+          "Enabled": true,
+          "NetworkMode": 2,
+          "NetworkFlags": 0,
+          "NetworkOrphaned": 0,
+          "NetworkTransmit": true,
+          "OwnerTransfer": 1,
+          "Components": [
+            {
+              "__type": "Sandbox.EnvmapProbe",
+              "__guid": "e0b96ad4-750b-422a-b085-02f769a1a09e",
+              "__enabled": true,
+              "Flags": 0,
+              "__version": 2,
+              "BakedTexture": null,
+              "Bounds": {
+                "Mins": "-5000,-3380.5249,-2000",
+                "Maxs": "5000,7216.5249,2000"
+              },
+              "DelayBetweenUpdates": 0.1,
+              "Feathering": 0.5,
+              "FrameInterval": 5,
+              "MaxDistance": 512,
+              "Mode": "Realtime",
+              "MultiBounce": false,
+              "OnComponentDestroy": null,
+              "OnComponentDisabled": null,
+              "OnComponentEnabled": null,
+              "OnComponentFixedUpdate": null,
+              "OnComponentStart": null,
+              "OnComponentUpdate": null,
+              "Priority": 0,
+              "Projection": "Box",
+              "RenderExcludeTags": "",
+              "Resolution": "Small",
+              "Texture": {
+                "Id": "8cacb3c1-5e16-45e5-b0de-2450661ffc3b",
+                "Path": "textures/cubemaps/default2.vtex"
+              },
+              "TintColor": "1,1,1,1",
+              "UpdateStrategy": "OnEnabled",
+              "ZFar": 4096,
+              "ZNear": 16
+            }
+          ],
+          "Children": []
+        }
+      ]
+    }
+  ],
+  "SceneProperties": {
+    "NetworkInterpolation": true,
+    "PhysicsMode": "Physics3D",
+    "TimeScale": 1,
+    "WantsSystemScene": true,
+    "Metadata": {
+      "Title": "beach"
+    },
+    "NavMesh": {
+      "Enabled": false,
+      "IncludeStaticBodies": true,
+      "IncludeKeyframedBodies": true,
+      "EditorAutoUpdate": true,
+      "AgentHeight": 32,
+      "AgentRadius": 8,
+      "AgentStepSize": 32,
+      "AgentMaxSlope": 80,
+      "GenerateLinks": false,
+      "AgentMaxDrop": 192,
+      "AgentMaxJumpDistance": 250,
+      "AgentMaxJumpHeight": 80,
+      "ExcludedBodies": "nopathing",
+      "IncludedBodies": "",
+      "DeferGeneration": false,
+      "CustomBounds": false
+    },
+    "GameObjectSystems": {
+      "Sandbox.Clutter.ClutterGridSystem": {
+        "Storage": {
+          "$blob": "91eee243-c65c-8086-a4bb-6778a76b101e",
+          "$refs": []
+        }
+      },
+      "Sandbox.SelectionSetsSystem": {
+        "Data": {
+          "SelectionSets": []
+        }
+      }
+    }
+  },
+  "ResourceVersion": 3,
+  "Title": "beach",
+  "Description": null,
+  "__references": [],
+  "__version": 3
+}

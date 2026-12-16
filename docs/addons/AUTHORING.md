@@ -14,10 +14,13 @@ A complete, copyable reference project lives in
 
 An add-on is a normal s&box project with `"Type": "addon"` that targets Grubs.
 
-- One add-on project = **one Workshop item** = **one `GrubsAddonResource` manifest** (`.gaddon`).
-- All equipment (`.geq`) and maps (`.gmap`) in that project belong to that manifest and toggle
+- One add-on project = **one Workshop item** = **one add-on entry** in the in-game manager.
+  There is no separate manifest resource: identity and display metadata come from the project's
+  `.sbproj` `Metadata` (published into the Workshop item's metadata) and the Workshop listing.
+- All equipment (`.geq`) and maps (`.gmap`) in that project belong to that add-on and toggle
   together in the in-game manager. For separately toggleable groups, publish separate add-on
-  projects / Workshop items.
+  projects / Workshop items. Owned resources are attributed automatically from the mounted
+  project/Workshop file path — `.geq`/`.gmap` files do not reference an add-on.
 - Add-on logic lives in `.csx` scripts under `Assets/`. Add-on projects **cannot ship compiled
   `Code/` C#** — publishing skips `Code/` folders and the editor points authors at `.csx` files
   (verified in `AddonPublishingTests`). Everything a script needs from Grubs must be a public API
@@ -43,6 +46,9 @@ look like:
   "PackageReferences": [],
   "Metadata": {
     "ParentPackage": "apetavern.grubs",
+    "Description": "Adds cool weapons and a map.",
+    "Version": "1.0.0",
+    "EnabledByDefault": true,
     "StartupScene": "scenes/addon_test.scene",
     "WorkshopTags": [ "Weapons", "Tools", "Maps" ]
   }
@@ -50,7 +56,9 @@ look like:
 ```
 
 `Metadata.StartupScene` is optional but recommended: it is the scene the editor opens (and Play
-runs) automatically. See **Playtesting before uploading** below.
+runs) automatically. See **Playtesting before uploading** below. `Metadata.Description`,
+`Metadata.Version`, `Metadata.EnabledByDefault` and `Metadata.WorkshopTags` supply the manager
+metadata; `Metadata.WorkshopId` is written automatically by the publisher after upload.
 
 Verified `ProjectConfig` fields are `Title`, `Type`, `Org`, `OrgTitle`, `Ident`, `Schema`,
 `IncludeSourceFiles`, `Resources`, `PublishUsedAssetsOnly`, `PackageReferences`, `EditorReferences`,
@@ -64,16 +72,17 @@ Verified `ProjectConfig` fields are `Title`, `Type`, `Org`, `OrgTitle`, `Ident`,
 
 You can run your add-on inside Grubs without publishing it. The add-on project's parent package
 (`apetavern.grubs`) is mounted read-only, your project's `Assets/` are mounted on top, and
-`AddonManager` automatically includes a local manifest (`WorkshopId: 0`) that is mounted in the
-editor.
+`AddonCatalog` automatically detects the open add-on project and includes it as a local add-on
+(`project:<Org>.<Ident>`, or `workshop:<WorkshopId>` once `Metadata.WorkshopId` is set) without
+publishing.
 
 **Option A — test scene inside the add-on project (works immediately):**
 
 1. Copy `Assets/scenes/beach.scene` from the Grubs repo (or from the sample add-on) into your
    add-on project as `Assets/scenes/addon_test.scene`.
 2. Set `"Metadata": { "StartupScene": "scenes/addon_test.scene" }` in your `.sbproj`.
-3. Open the add-on project in s&box and press **Play**. Grubs' lobby loads, your unlinked manifest
-   shows as included in **Lobby → Add-ons**, and the sample maps/weapons/tools are live.
+3. Open the add-on project in s&box and press **Play**. Grubs' lobby loads, your local add-on
+   shows as included in **Lobby → Add-ons**, and your maps/weapons/tools are live.
 
 `beach.scene` is Grubs' main scene: it has the `Network Manager` (with `AddonManager`), terrain,
 lobby UI and game modes. In the add-on project editor it opens from the parent package read-only
@@ -105,7 +114,6 @@ resources are picked up at each play start.
 your_addon/
   your_addon.sbproj
   Assets/
-    addons/yourorg.your_addon/addon.gaddon
     weapons/<weapon>/<weapon>.geq
     weapons/<weapon>/<weapon>.prefab
     weapons/<weapon>/<weapon>_projectile.prefab
@@ -119,47 +127,56 @@ your_addon/
     scenes/addon_test.scene       # copy of Grubs' scene for Play-testing (see above)
 ```
 
-All resource references inside `.gaddon`, `.geq`, `.gmap`, and prefabs are paths relative to the
-add-on's `Assets/` folder (for example `"weapons/potato_gun/potato_gun.prefab"`).
+All resource references inside `.geq`, `.gmap`, and prefabs are paths relative to the
+add-on's `Assets/` folder (for example `"weapons/potato_gun/potato_gun.prefab"`). The add-on that
+owns a resource is determined from its mounted file path (the open project's `Assets/` folder or
+the Workshop item folder), not from a field inside the resource.
 
 ---
 
-## 2. Add-on manifest: `.gaddon`
+## 2. Add-on identity and metadata: `.sbproj`
 
-Every add-on project must contain exactly one `GrubsAddonResource`. Path convention:
-`Assets/addons/<id>/addon.gaddon`.
+There is no separate manifest file (no `.gaddon`). Grubs identifies an add-on by its s&box project
+/ Workshop item and reads metadata from the project's `.sbproj` (`Metadata`) — which s&box
+publishes into the Workshop item's metadata — and from the Steam Workshop query for subscribed
+items.
 
-```json
-{
-  "Id": "yourorg.cool_weapons",
-  "WorkshopId": 0,
-  "Title": "Cool Weapons",
-  "Description": "Adds cool weapons and a map.",
-  "Author": "Your Name",
-  "Version": "1.0.0",
-  "EnabledByDefault": true,
-  "__references": [],
-  "__version": 0
-}
-```
+- **Local add-on project:** detected when the open project has `"Type": "addon"` and
+  `Metadata.ParentPackage` is `apetavern.grubs` (or the game's own ident).
+- **Subscribed Workshop item:** detected from the mounted Workshop folder
+  (`.../workshop/content/<appId>/<itemId>/`) and paired with the Workshop query (`Storage.Query`).
+- **Config key:** `project:<Org>.<Ident>` before the first publish, then `workshop:<WorkshopId>`
+  once `Metadata.WorkshopId` is set. Publishing writes `Metadata.WorkshopId` back into the
+  `.sbproj` automatically (`Project.Config.SetMeta("WorkshopId", itemId)`), so don't set it by hand.
+  The key is what include/exclude config and drop multipliers use.
+- **Single row:** while an add-on project is open in the editor and has already been published, its
+  local project view is merged with the matching subscribed Workshop item so it appears once.
 
-Fields:
+`Metadata` fields used by Grubs:
 
 | Field | Rules |
 |---|---|
-| `Id` | Required. Lowercase `[a-z0-9_.-]`, 1–64 chars, unique across loaded manifests. Recommended `yourorg.your_addon`. Used as the config key. |
-| `WorkshopId` | `0` while local; after the first Workshop upload set it to the item id so Grubs can pair the manifest with the subscribed Workshop item. Manifests with `WorkshopId: 0` or no matching subscription show as **LOCAL / unlinked**. |
-| `Title`, `Description`, `Author`, `Version` | Display metadata in the in-game manager. |
+| `ParentPackage` | Required. Must be `apetavern.grubs` (the game ident). |
+| `WorkshopId` | Written automatically by the s&box publisher after upload. Leave unset until published. |
+| `Description` (or `Summary`) | Optional display text in the in-game manager; falls back to the Workshop description. |
+| `Version` | Optional version string; defaults to `"1.0.0"`. |
 | `EnabledByDefault` | Default inclusion when the host has no saved preference. Defaults to `true`. |
+| `WorkshopTags` | Up to five category tags from Grubs's `AddonTypes` (`Weapons`, `Tools`, `Maps`). |
+| `StartupScene` | Optional scene opened/played by the editor for local testing. |
+| `Title` (top-level), `OrgTitle`/`Org` | Display title and author; title falls back to `Org.Ident`. |
 
 Rules enforced by `AddonCatalog`:
 
-- Invalid or duplicate manifest `Id` marks the manifest invalid; its equipment/maps are ignored with
-  diagnostics and the row shows `ERROR`.
-- An untagged `.geq` (no `Addon` reference) that is not in the built-in inventory is ignored with a
-  warning; it cannot silently become always-on built-in content.
-- A manifest with no equipment and no maps is valid (`NO CONTENT` badge). Map-only add-ons are valid.
-- `GrubsAddonResource` reference inside `.geq`/`.gmap` is the manifest's asset path.
+- Equipment and map resources that are not part of the built-in inventory are attributed to the
+  add-on owning the file path (the configured local project's `Assets/` folder, or the mounted
+  Workshop item folder). A resource that cannot be attributed to any installed add-on is ignored
+  with a warning; it cannot silently become always-on built-in content.
+- An add-on with no equipment and no maps is valid (`NO CONTENT` badge). Map-only add-ons are valid.
+- Built-in equipment is identified from the built-in inventory prefab (`player_wrapper.prefab`).
+
+Data-loading caveats (same as any s&box resource): a `.geq`/`.gmap` is ignored if its resource
+type is invalid or its required fields are missing; map ids must be unique and must not use the
+reserved `builtin:` prefix.
 
 ---
 
@@ -174,7 +191,6 @@ Rules enforced by `AddonCatalog`:
   "Icon": "models/weapons/grenade/grenade.vmdl_c.png",
   "Type": "Weapon",
   "EquipmentPrefab": "weapons/potato_gun/potato_gun.prefab",
-  "Addon": "addons/yourorg.cool_weapons/addon.gaddon",
   "HideHatWhenDeployed": false,
   "DefaultAmmo": 0,
   "DropChance": 2.0,
@@ -183,8 +199,9 @@ Rules enforced by `AddonCatalog`:
 }
 ```
 
-- `Addon` — **required for add-on equipment**. Groups the item under the add-on's include/exclude
-  toggle. `null` means built-in Grubs equipment.
+- There is no `Addon` field: equipment is assigned to the add-on that owns its `.geq` file
+  (local project `Assets/` or the mounted Workshop item folder). Built-in equipment is identified
+  by the built-in inventory prefab.
 - `Type` — `Weapon` (weapon crate pool) or `Tool` (tool crate pool).
 - `EquipmentPrefab` — **required for add-on equipment**. Must be a prefab with the components below.
 - `DefaultAmmo` — `-1` unlimited; `0` starts unavailable in the inventory and a crate pickup grants
@@ -416,7 +433,6 @@ required, and a mixed add-on can contain weapons/tools plus maps.
   "Id": "yourorg.garden_party.garden_bed",
   "Name": "Garden Bed",
   "Description": "A neat little patch of dirt and stone.",
-  "Addon": "addons/yourorg.garden_party/addon.gaddon",
   "Image": "maps/garden_bed/garden_bed.png",
   "IsLarge": false,
   "__references": [],
@@ -424,11 +440,12 @@ required, and a mixed add-on can contain weapons/tools plus maps.
 }
 ```
 
-- `Id` — stable unique id, same character rules as manifest ids, must not start with `builtin`;
-  duplicates across add-on maps or collisions are rejected. Recommended prefix with the manifest id.
+- `Id` — stable unique id, same character rules as add-on ids (lowercase `[a-z0-9_.-]`, 1–64
+  chars), must not start with `builtin`; duplicates across add-on maps are rejected. Recommended
+  prefix with your add-on's `Org.Ident`.
 - `Name` / `Description` — shown in the lobby map picker (empty name warns and falls back to
   resource name).
-- `Addon` — required manifest reference; untagged `.gmap` files are ignored with a warning.
+- Ownership is automatic from the file path (same as equipment); there is no `Addon` field.
 - `Image` — RGBA PNG resource path. The same PNG is used as the map card thumbnail.
 - `IsLarge` — when `true`, forces the `LARGE` badge. Maps whose image is wider than 1280 px or
   taller than 640 px are automatically treated as large.
@@ -499,12 +516,13 @@ Two distinct concepts:
 Where the UI lives:
 
 - **Main menu → Settings → Add-ons**: persistent user manager. Lists subscribed Workshop Grubs
-  add-ons and loaded manifests, shows loaded/not-loaded/local/no-content/error/excluded badges,
+  add-ons and the local add-on project (when one is open), shows
+  loaded/not-loaded/local/no-content/error/excluded badges,
   validation diagnostics, equipment stats (type, author weight, ammo, effective drop share,
   `BOT ENABLED`/`BOT SKIPPED`), maps (dimensions, world size, LARGE, diagnostics), include/exclude
   toggle, and per-add-on drop-rate multiplier (0–5×). Edits save to `Game.Cookies` under key
   `gr_addons` and apply when you host or play locally. All add-ons default to included unless the
-  manifest sets `EnabledByDefault: false`.
+  project `.sbproj` sets `Metadata.EnabledByDefault: false` (or the Workshop query metadata does).
 - **Lobby → Add-ons**: opens the same view in lobby scope. Host can include/exclude and change
   multipliers before the match starts; changes apply to the current lobby, persist to the host's
   local preferences, and are synced to clients. Non-host clients see read-only synced state; edits
@@ -571,11 +589,12 @@ or anti-cheat. Only include add-ons you trust.
    and `target_ident:apetavern.grubs`.
 3. Subscribe to the published item. The engine loads it at the next host startup (you can
    enable/disable it in the s&box Add-ons menu before hosting).
-4. Copy the Workshop item id into `addon.gaddon` → `WorkshopId` and republish so the in-game
-   manager pairs the subscribed item with the loaded manifest. Until then it shows as LOCAL /
-   unlinked, which still works for singleplayer/local testing.
+4. The s&box publisher writes the Workshop item id into `Metadata.WorkshopId` in the project's
+   `.sbproj` (`Project.Config.SetMeta("WorkshopId", itemId)`). The open project's view then uses
+   the key `workshop:<id>` and merges with the subscribed Workshop query item into a single
+   manager row; no manual id syncing or manifest file is needed.
 5. For multiplayer testing, clients must be able to install/subscribe to the add-on (unlisted or
-   public Workshop item). Local unlinked add-ons require every client to have the same files
+   public Workshop item). Local unpublished add-ons require every client to have the same files
    mounted manually.
 6. Do not use `AssetPackPublisher`/asset packs for gameplay add-ons: asset packs install assets
    into another project and are not mounted as game add-ons.
@@ -586,8 +605,8 @@ or anti-cheat. Only include add-ons you trust.
 
 [`samples/addons/example_garden_party`](../../samples/addons/example_garden_party) contains:
 
-- `Assets/addons/local.example_garden_party/addon.gaddon` — manifest (`EnabledByDefault: true`,
-  `WorkshopId: 0`).
+- `example_garden_party.sbproj` — add-on metadata (`Metadata.ParentPackage`,
+  `Description`, `Version`, `StartupScene`, `WorkshopTags`, `WorkshopId`).
 - `Assets/weapons/potato_gun/` — `potato_gun.geq` (`DefaultAmmo: 0`, `DropChance: 2.0`),
   `potato_gun.prefab` (Equipment + Weapon + `PotatoGunWeapon` + `PotatoGunBot`),
   `potato_gun_projectile.prefab` (physics/explosive projectile cloned from Grenade, damage 75),
@@ -597,6 +616,8 @@ or anti-cheat. Only include add-ons you trust.
   `LeafBlower.csx` (intentionally no `BotEquipmentBehaviour`, so bots skip it).
 - `Assets/maps/garden_bed/` — `garden_bed.gmap` + `garden_bed.png` (1024×512 RGBA: transparent
   sky, opaque rolling grass/soil terrain with soft alpha edge, flowers in RGB).
+- `Assets/models/equipment/leafblower/` and `Assets/models/traps/potato_cannon/` — source FBX,
+  `.vmdl`, `.vmat` and texture assets for the sample equipment.
 - `Assets/scenes/addon_test.scene` — copy of Grubs' main scene, wired as
   `Metadata.StartupScene` so pressing Play in the sample project immediately runs Grubs with the
   local add-on included.
@@ -608,7 +629,9 @@ The sample is not part of the Grubs game build and is not referenced by `grubs.s
 
 ## 9. Author verification checklist
 
-- [ ] `addon.gaddon` has a valid unique `Id`; every `.geq`/`.gmap` references it via `Addon`.
+- [ ] `.sbproj` has `"Type": "addon"`, `Metadata.ParentPackage = "apetavern.grubs"`, and the
+  desired `Title`, `Org`, `Ident`, `WorkshopTags` and optional `Description`/`Version`/
+  `EnabledByDefault`.
 - [ ] Add-on weapon/tool prefabs have `Equipment` (Data points back to the `.geq`), a
   `Weapon`/`Tool` component, a model renderer, and valid `HoldPose`.
 - [ ] `.csx` scripts avoid top-level statements; networking checks `IsProxy`, sync attributes/RPCs
@@ -620,8 +643,9 @@ The sample is not part of the Grubs game build and is not referenced by `grubs.s
 - [ ] Play-test locally before publishing: either `StartupScene` points at an in-project copy of
   `beach.scene` (press Play and confirm your local add-on is included in Lobby → Add-ons), or use
   **Grubs → Play Add-on Test Scene** from the editor menu.
-- [ ] Publish unlisted, subscribe, set `WorkshopId`, verify Settings → Add-ons shows LOADED and the
-  expected weapon/tool/map counts and badges.
+- [ ] Publish unlisted and subscribe (the publisher writes `Metadata.WorkshopId` into the `.sbproj`
+  automatically). Verify Settings → Add-ons shows LOADED (with the local project merged into the
+  subscribed item as one row) and the expected weapon/tool/map counts and badges.
 - [ ] Host a lobby: toggle the add-on off/on, check its equipment disappears/reappears, its map is
   hidden/falls back when excluded, drop multiplier changes `gr_show_droprates`, and a client sees
   synced read-only state.

@@ -1,0 +1,188 @@
+{
+  "RootObject": {
+    "__guid": "a1b2c3d4-0021-4000-8000-000000000021",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "leaf_blower",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "",
+    "Enabled": true,
+    "NetworkMode": 2,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "Sandbox.SkinnedModelRenderer",
+        "__guid": "a1b2c3d4-0021-4000-8000-000000000022",
+        "__enabled": true,
+        "Flags": 0,
+        "Animation": {
+          "Graph": null,
+          "Parameters": {}
+        },
+        "AnimationGraph": null,
+        "BodyGroups": 1,
+        "BoneMergeTarget": null,
+        "CreateAttachments": false,
+        "CreateBoneObjects": false,
+        "DeformationMode": "Normal",
+        "LightmapOffset": null,
+        "LodOverride": null,
+        "LowDetailAnimation": false,
+        "MaterialGroup": null,
+        "MaterialOverride": null,
+        "Materials": null,
+        "Model": {
+          "Id": "8c01cf8c-3f9b-46d0-9493-1c62d6d524da",
+          "Path": "models/equipment/leafblower/leafblower.vmdl"
+        },
+        "Morphs": {},
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "Parameters": {},
+        "PlaybackRate": 1,
+        "RenderOptions": {
+          "GameLayer": true,
+          "OverlayLayer": false,
+          "BloomLayer": false,
+          "AfterUILayer": false
+        },
+        "RenderType": "On",
+        "Sequence": {
+          "Name": null,
+          "Looping": true,
+          "Blending": false
+        },
+        "Tint": "1,1,1,1",
+        "UseAnimGraph": true
+      },
+      {
+        "__type": "Grubs.Equipment.Equipment",
+        "__guid": "a1b2c3d4-0021-4000-8000-000000000023",
+        "__enabled": true,
+        "Flags": 0,
+        "CameraCanZoom": true,
+        "Data": {
+          "Id": "6647ddc7-f85b-47cc-bc34-d504033f2326",
+          "Path": "tools/leaf_blower/leaf_blower.geq"
+        },
+        "HoldPose": "Shotgun",
+        "Icon": "models/equipment/leafblower/leafblower.vmdl.png",
+        "Model": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0021-4000-8000-000000000022",
+          "go": "a1b2c3d4-0021-4000-8000-000000000021",
+          "component_type": "SkinnedModelRenderer"
+        },
+        "Name": "Leaf Blower",
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "ShouldShowAimReticle": false,
+        "SlotIndex": 0,
+        "UnlockDelay": 0
+      },
+      {
+        "__type": "Grubs.Equipment.Tools.Tool",
+        "__guid": "a1b2c3d4-0021-4000-8000-000000000024",
+        "__enabled": true,
+        "Flags": 0,
+        "AmmoType": "Numbered",
+        "CanFireWhileMoving": false,
+        "CanSwapAfterUse": false,
+        "CanSwapDuringUse": false,
+        "Cooldown": 1.5,
+        "Equipment": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0021-4000-8000-000000000023",
+          "go": "a1b2c3d4-0021-4000-8000-000000000021",
+          "component_type": "Equipment"
+        },
+        "FiringType": "Instant",
+        "MaxUses": 1,
+        "Muzzle": null,
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "OnFire": null,
+        "OnFireFinished": null,
+        "StartMultiplier": 1,
+        "UseSound": "sounds/weapons/torch/torch_fire.sound"
+      },
+      {
+        "__type": "LeafBlower",
+        "__guid": "a1b2c3d4-0021-4000-8000-000000000025",
+        "__enabled": true,
+        "Flags": 0,
+        "Equipment": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0021-4000-8000-000000000023",
+          "go": "a1b2c3d4-0021-4000-8000-000000000021",
+          "component_type": "Equipment"
+        },
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "PushForce": 140,
+        "Range": 160,
+        "Weapon": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0021-4000-8000-000000000024",
+          "go": "a1b2c3d4-0021-4000-8000-000000000021",
+          "component_type": "Tool"
+        }
+      }
+    ],
+    "Children": [],
+    "__properties": {
+      "NetworkInterpolation": true,
+      "PhysicsMode": "Physics3D",
+      "TimeScale": 1,
+      "WantsSystemScene": true,
+      "Metadata": {},
+      "NavMesh": {
+        "Enabled": false,
+        "IncludeStaticBodies": true,
+        "IncludeKeyframedBodies": true,
+        "EditorAutoUpdate": false,
+        "AgentHeight": 64,
+        "AgentRadius": 16,
+        "AgentStepSize": 18,
+        "AgentMaxSlope": 40,
+        "GenerateLinks": false,
+        "AgentMaxDrop": 192,
+        "AgentMaxJumpDistance": 250,
+        "AgentMaxJumpHeight": 80,
+        "ExcludedBodies": "nonav",
+        "IncludedBodies": "",
+        "DeferGeneration": false,
+        "CustomBounds": false
+      }
+    },
+    "__variables": []
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "MenuPath": null,
+  "MenuIcon": null,
+  "DontBreakAsTemplate": false,
+  "__references": [],
+  "__version": 2
+}
