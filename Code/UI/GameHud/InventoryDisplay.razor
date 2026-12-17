@@ -15,18 +15,20 @@
 }
 
 <root>
-    <div class="title">INVENTORY</div>
-    @if (HasAddonEquipment)
-    {
-        <div class="inventory-tabs">
-            <button class="inventory-tab @(!ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(false))>
-                Built-in
-            </button>
-            <button class="inventory-tab @(ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(true))>
-                Add-ons (@AddonEquipmentCount)
-            </button>
-        </div>
-    }
+    <div class="inventory-header">
+        <div class="title">INVENTORY</div>
+        @if (HasAddonEquipment)
+        {
+            <div class="inventory-tabs">
+                <button class="inventory-tab @(!ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(false))>
+                    Built-in
+                </button>
+                <button class="inventory-tab @(ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(true))>
+                    Add-ons
+                </button>
+            </div>
+        }
+    </div>
     <div class="body">
         @foreach (var row in VisibleRows)
         {
@@ -78,8 +80,6 @@
     private static bool IsAddonEquipment(Grubs.Equipment.Equipment equipment) => AddonCatalog.IsAddonEquipment(equipment?.Data);
 
     private bool HasAddonEquipment => Inventory?.Equipment is not null && Inventory.Equipment.Any(IsAddonEquipment);
-
-    private int AddonEquipmentCount => Inventory?.Equipment?.Count(IsAddonEquipment) ?? 0;
 
     private List<List<Grubs.Equipment.Equipment>> VisibleRows
     {

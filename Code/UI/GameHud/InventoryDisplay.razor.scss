@@ -16,20 +16,54 @@ InventoryDisplay {
     cursor: none;
   }
   
-  .title {
-    height: 48px;
-    width: 192px;
-    left: 22px;
-    font-size: 32px;
-    padding-bottom: 2px;
+  .inventory-header {
+    flex-direction: row;
     align-items: flex-end;
-    justify-content: center;
-    background-color: $camo-dark;
-    transform: rotate(-0.75deg) translate(24px, 8px);
-    
-    > label {
-      transform: rotate(0.75deg);
-      padding: 0 0 1px 0;
+    justify-content: space-between;
+    width: 520px;
+    height: 48px;
+
+    .title {
+      height: 48px;
+      width: 192px;
+      font-size: 32px;
+      padding-bottom: 2px;
+      align-items: flex-end;
+      justify-content: center;
+      background-color: $camo-dark;
+      transform: rotate(-0.75deg) translate(24px, 8px);
+      
+      > label {
+        transform: rotate(0.75deg);
+        padding: 0 0 1px 0;
+      }
+    }
+
+    .inventory-tabs {
+      flex-direction: row;
+      align-items: flex-end;
+      gap: 4px;
+      height: 40px;
+      padding: 0 6px;
+
+      .inventory-tab {
+        height: 40px;
+        padding: 4px 18px;
+        font-size: 22px;
+        align-items: center;
+        color: #D0CBB1;
+        background-color: $camo-darker;
+
+        &.selected {
+          color: $camo-light;
+          background-color: $camo-dark;
+        }
+
+        &:hover {
+          color: $camo-light;
+          sound-in: ui_button_hover;
+        }
+      }
     }
   }
   
@@ -73,33 +107,6 @@ InventoryDisplay {
     }
   }
   
-  .inventory-tabs {
-    flex-direction: row;
-    align-self: flex-end;
-    width: 520px;
-    gap: 6px;
-    margin-top: 4px;
-    padding: 4px 8px 0 8px;
-    background-color: $camo-dark;
-
-    .inventory-tab {
-      padding: 4px 14px;
-      font-size: 20px;
-      color: #D0CBB1;
-      background-color: $camo-darker;
-
-      &.selected {
-        color: $camo-light;
-        background-color: $camo-dark;
-      }
-
-      &:hover {
-        color: $camo-light;
-        sound-in: ui_button_hover;
-      }
-    }
-  }
-
   .body {
     background-color: $camo-dark;
     width: 520px;

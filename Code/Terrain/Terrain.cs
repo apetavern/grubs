@@ -115,74 +115,137 @@ public partial class GrubsTerrain : Component
 		ResetMapImageState();
 	}
 
-	public Vector3 FindSpawnLocation( bool inAir = false, float size = 16f, float maxAngle = 70f )
+	public Vector3 FindSpawnLocation( bool inAir = false, float size = 16f, float maxAngle = 55f )
 	{
-		var retries = 0;
 		var existingGrubs = Scene.GetAllComponents<Grub>().Select( g => g.GameObject );
 		var existingDrops = Scene.GetAllObjects( true ).Where( go => go.IsRoot && go.Tags.Has( "drop" ) );
 		var allAvoidances = existingGrubs.Concat( existingDrops ).ToList();
-		var fallbackPosition = new Vector3();
 
-		var maxWidth = GrubsConfig.TerrainLength;
-		var maxHeight = GrubsConfig.TerrainHeight - 64;
+		var maxWidth = WorldTextureLength > 0 ? WorldTextureLength : GrubsConfig.TerrainLength;
+		var mapHeight = WorldTextureHeight > 0 ? WorldTextureHeight : GrubsConfig.TerrainHeight;
+		var maxHeight = Math.Max( 128, mapHeight - 32 );
 		var minHeight = 60;
 
+		var halfWidth = MathF.Max( 20f, size * 0.65f );
+		var clearanceHeight = MathF.Max( 72f, size + 44f );
+
 		var dist = 128f;
-		const int maxRetries = 1000;
+		const int maxRetries = 1200;
+		var retries = 0;
+		Vector3? bestFallback = null;
+		var bestFallbackDist = -1f;
 
 		while ( retries < maxRetries )
 		{
 			retries++;
 
 			var randX = Game.Random.Int( maxWidth ) - maxWidth / 2;
-			var randZ = Game.Random.Int( minHeight, maxHeight );
+			var randZ = Game.Random.Int( minHeight + 32, maxHeight + 128 );
 			var startPos = new Vector3( randX, 512, randZ );
 
-			var tr = Scene.Trace.Ray( startPos, startPos + Vector3.Down * maxHeight )
+			var tr = Scene.Trace.Ray( startPos, startPos + Vector3.Down * (maxHeight + 128) )
 				.WithAnyTags( "solid", "player" )
-				.Size( size )
 				.Run();
 
-			if ( tr.Hit && !tr.StartedSolid )
-			{
-				var spawnPosition = inAir ? tr.StartPosition : tr.EndPosition;
+			if ( !tr.Hit || tr.StartedSolid )
+				continue;
 
-			if ( tr.GameObject.Components.TryGet( out Grub _, FindMode.EverythingInSelfAndAncestors ) )
+			if ( tr.GameObject.IsValid() && tr.GameObject.Components.TryGet( out Grub _, FindMode.EverythingInSelfAndAncestors ) )
 				continue;
 
 			if ( Vector3.GetAngle( Vector3.Up, tr.Normal ) > maxAngle )
 				continue;
 
-			var halfSize = size * 0.5f;
-			var surfacePoint = tr.EndPosition - tr.Normal * halfSize;
-
-			if ( spawnPosition.z < minHeight || surfacePoint.z < minHeight )
+			var footPos = tr.EndPosition;
+			if ( footPos.z < minHeight )
 				continue;
 
-			if ( !HasSpawnClearance( surfacePoint, 68f + halfSize ) )
+			var spawnPosition = inAir ? startPos : footPos + Vector3.Up * 4f;
+			if ( spawnPosition.z < minHeight )
 				continue;
 
-				// If one object takes 200 tries to spawn, the rest of them should
-				// assume that calculated distance is a good spot to start.
-				dist = MathF.Min( dist, 128f - (128f * (retries / (float)maxRetries)) );
-				if ( !IsDistanceValid( allAvoidances, spawnPosition, dist ) )
+			if ( inAir )
+			{
+				var airBox = new BBox( new Vector3( -halfWidth, -halfWidth, -halfWidth ), new Vector3( halfWidth, halfWidth, halfWidth ) );
+				var airTr = Scene.Trace.Box( airBox, spawnPosition, spawnPosition )
+					.WithAnyTags( "solid", "player" )
+					.Run();
+				if ( airTr.Hit || airTr.StartedSolid )
 					continue;
-
-				return spawnPosition;
 			}
+			else if ( !HasSpawnClearance( footPos, spawnPosition, halfWidth, clearanceHeight ) )
+			{
+				continue;
+			}
+
+			var minAvoidDist = GetMinDistance( allAvoidances, spawnPosition );
+			if ( minAvoidDist > bestFallbackDist )
+			{
+				bestFallbackDist = minAvoidDist;
+				bestFallback = spawnPosition;
+			}
+
+			dist = MathF.Min( dist, 128f - (128f * (retries / (float)maxRetries)) );
+			if ( minAvoidDist < dist )
+				continue;
+
+			return spawnPosition;
 		}
 
-		return fallbackPosition;
+		return bestFallback ?? new Vector3( 0, 512, maxHeight );
 	}
 
-	private bool HasSpawnClearance( Vector3 footPos, float clearanceTop )
+	private bool HasSpawnClearance( Vector3 footPos, Vector3 spawnPos, float halfWidth, float clearanceHeight )
 	{
-		var box = new BBox( new Vector3( -20f, -20f, 4f ), new Vector3( 20f, 20f, clearanceTop ) );
-		var tr = Scene.Trace.Box( box, footPos, footPos )
+		// 1. Full standing volume clearance above the foot point.
+		var bodyBox = new BBox( new Vector3( -halfWidth, -halfWidth, 4f ), new Vector3( halfWidth, halfWidth, clearanceHeight ) );
+		var bodyTr = Scene.Trace.Box( bodyBox, footPos, footPos )
 			.WithAnyTags( "solid", "player" )
 			.Run();
 
-		return !tr.Hit;
+		if ( bodyTr.Hit || bodyTr.StartedSolid )
+			return false;
+
+		// 2. Short vertical sweep from slightly above to ensure no overhanging lip clips the head.
+		var sweepBox = new BBox( new Vector3( -halfWidth, -halfWidth, 0f ), new Vector3( halfWidth, halfWidth, clearanceHeight - 4f ) );
+		var sweepTr = Scene.Trace.Box( sweepBox, spawnPos + Vector3.Up * 16f, spawnPos )
+			.WithAnyTags( "solid", "player" )
+			.Run();
+
+		if ( sweepTr.Hit || sweepTr.StartedSolid )
+			return false;
+
+		// 3. Horizontal clearance rays at waist and head height to reject narrow crevices/spikes.
+		var sideDist = halfWidth + 4f;
+		foreach ( var zOffset in new[] { 20f, 48f } )
+		{
+			var origin = footPos + Vector3.Up * zOffset;
+			var leftTr = Scene.Trace.Ray( origin, origin + Vector3.Left * sideDist ).WithAnyTags( "solid" ).Run();
+			if ( leftTr.Hit || leftTr.StartedSolid )
+				return false;
+
+			var rightTr = Scene.Trace.Ray( origin, origin + Vector3.Right * sideDist ).WithAnyTags( "solid" ).Run();
+			if ( rightTr.Hit || rightTr.StartedSolid )
+				return false;
+		}
+
+		return true;
+	}
+
+	private static float GetMinDistance( List<GameObject> objects, Vector3 pos )
+	{
+		var minDist = float.MaxValue;
+		foreach ( var go in objects )
+		{
+			if ( !go.IsValid() )
+				continue;
+
+			var d = pos.Distance( go.WorldPosition );
+			if ( d < minDist )
+				minDist = d;
+		}
+
+		return minDist;
 	}
 
 	/// <summary>
