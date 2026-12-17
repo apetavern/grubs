@@ -278,5 +278,9 @@ GameLanding {
 
   &.hide {
     pointer-events: none;
+
+    Chatbox {
+      display: none;
+    }
   }
 }

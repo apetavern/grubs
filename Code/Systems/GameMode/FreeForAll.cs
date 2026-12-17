@@ -219,7 +219,7 @@ public sealed class FreeForAll : BaseGameMode
 
 	private void InitializePlayer( Player player )
 	{
-		const float grubSize = 8f;
+		const float grubSize = 32f;
 		
 		if ( !player.IsValid() )
 			return;

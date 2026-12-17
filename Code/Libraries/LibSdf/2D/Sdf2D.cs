@@ -35,6 +35,7 @@ public static class Sdf2DExtensions
 		ISdf2D.RegisterType( CircleSdf.ReadRaw );
 		ISdf2D.RegisterType( LineSdf.ReadRaw );
 		ISdf2D.RegisterType( TextureSdf.ReadRaw );
+		ISdf2D.RegisterType( AlphaMaskSdf.ReadRaw );
 		ISdf2D.RegisterType( HeightmapSdf2D.ReadRaw );
 		ISdf2D.RegisterType( NoiseSdf2D.ReadRaw );
 		ISdf2D.RegisterType( TransformedSdf2D<ISdf2D>.ReadRaw );

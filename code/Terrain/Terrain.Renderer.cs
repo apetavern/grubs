@@ -6,7 +6,9 @@ public partial class GrubsTerrain
 {
 	private bool _isMapImageWorld;
 	private Texture _mapImageTexture;
-	private Vector4 _mapParams;
+	private int _mapPixelWidth = 1024;
+	private int _mapPixelHeight = 512;
+	private Vector3 _lastMapWorldPosition;
 	private bool _rendererHookAttached;
 	private string _appliedSelectedMapId = "";
 	private Texture _fallbackMapTexture;
@@ -58,7 +60,7 @@ public partial class GrubsTerrain
 		var texture = _mapImageTexture ?? (_fallbackMapTexture ??= Texture.White);
 
 		renderer.Attributes.Set( "MapTexture", texture );
-		renderer.Attributes.Set( "MapParams", _mapParams );
+		renderer.Attributes.Set( "MapParams", GetMapImageParams( _mapPixelWidth, _mapPixelHeight ) );
 		renderer.Attributes.Set( "MapTint", _mapImageTexture is not null
 			? new Vector4( 1f, 1f, 1f, 1f )
 			: new Vector4( 0.62f, 0.48f, 0.34f, 1f ) );
@@ -71,20 +73,37 @@ public partial class GrubsTerrain
 
 		foreach ( var chunk in SdfWorld.Chunks )
 			ApplyMapAttributes( chunk );
+
+		_lastMapWorldPosition = SdfWorld.WorldPosition;
 	}
 
-	private void SetMapImageState( Texture texture, Vector4 mapParams )
+	private void UpdateMapImageProjection()
+	{
+		if ( !_isMapImageWorld || SdfWorld is null || !SdfWorld.IsValid() )
+			return;
+
+		var pos = SdfWorld.WorldPosition;
+		if ( pos == _lastMapWorldPosition )
+			return;
+
+		_lastMapWorldPosition = pos;
+		ApplyMapAttributesToChunks();
+	}
+
+	private void SetMapImageState( Texture texture, int pixelWidth, int pixelHeight )
 	{
 		_isMapImageWorld = true;
 		_mapImageTexture = texture;
-		_mapParams = mapParams;
+		_mapPixelWidth = pixelWidth > 0 ? pixelWidth : 1024;
+		_mapPixelHeight = pixelHeight > 0 ? pixelHeight : 512;
 	}
 
 	private void ResetMapImageState()
 	{
 		_isMapImageWorld = false;
 		_mapImageTexture = null;
-		_mapParams = default;
+		_mapPixelWidth = 1024;
+		_mapPixelHeight = 512;
 	}
 
 	private void UpdateSelectedMapVisuals()
@@ -116,8 +135,10 @@ public partial class GrubsTerrain
 		}
 
 		// Publish a safe fallback before the texture finishes loading so chunks built meanwhile get attributes.
-		var guessedParams = GetMapParamsGuess( entry );
-		SetMapImageState( null, guessedParams );
+		var guessInfo = entry.TextureInfo is { Loaded: true } loadedInfo ? loadedInfo : null;
+		var guessWidth = guessInfo?.PixelWidth ?? 1024;
+		var guessHeight = guessInfo?.PixelHeight ?? 512;
+		SetMapImageState( null, guessWidth, guessHeight );
 		ApplyMapAttributesToChunks();
 
 		Texture texture = null;
@@ -137,29 +158,36 @@ public partial class GrubsTerrain
 		if ( texture is null || texture.IsError || texture.Width <= 0 || texture.Height <= 0 )
 		{
 			Log.Error( $"Map image '{entry.ImagePath}' for synced map '{mapId}' could not be loaded; using fallback texture." );
-			SetMapImageState( null, guessedParams );
+			SetMapImageState( null, guessWidth, guessHeight );
 			ApplyMapAttributesToChunks();
 			return;
 		}
 
-		var width = texture.Width * 2f;
-		var height = texture.Height * 2f;
-
-		SetMapImageState( texture, new Vector4( -width * 0.5f, -64f, width, height ) );
+		SetMapImageState( texture, texture.Width, texture.Height );
 		ApplyMapAttributesToChunks();
 	}
 
-	private static Vector4 GetMapParamsGuess( MapEntry entry )
+	private Vector4 GetMapImageParams( int pixelWidth, int pixelHeight )
 	{
-		if ( entry.TextureInfo is { Loaded: true } info )
-		{
-			var width = info.WorldWidth;
-			var height = info.WorldHeight;
-			return new Vector4( -width * 0.5f, -64f, width, height );
-		}
+		var width = pixelWidth * 2f;
+		var height = pixelHeight * 2f;
 
-		return new Vector4( -1024f, -64f, 2048f, 1024f );
+		var transform = SdfWorld is not null && SdfWorld.IsValid()
+			? SdfWorld.Transform.World
+			: Transform.World;
+
+		// SDF local map rect is (-width/2, -64) .. (width/2, height - 64). Shader UVs use world X/Z,
+		// so convert the rect into world space to keep the image aligned with the terrain silhouette.
+		var min = transform.PointToWorld( new Vector3( -width * 0.5f, -64f, 0f ) );
+		var max = transform.PointToWorld( new Vector3( width * 0.5f, height - 64f, 0f ) );
+
+		return new Vector4(
+			MathF.Min( min.x, max.x ),
+			MathF.Min( min.z, max.z ),
+			MathF.Abs( max.x - min.x ),
+			MathF.Abs( max.z - min.z ) );
 	}
+
 
 	/// <summary>
 	/// Called when add-on inclusion or multipliers change. If the selected add-on map belongs to an

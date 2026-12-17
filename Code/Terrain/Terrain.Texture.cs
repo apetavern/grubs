@@ -128,11 +128,11 @@ public partial class GrubsTerrain
 			return false;
 		}
 
-		TextureSdf mapSdf;
+		ISdf2D mapSdf;
 
 		try
 		{
-			mapSdf = new TextureSdf( mapTexture, 10, mapTexture.Width * 2f, pivot: 0f, channel: ColorChannel.A, invert: true );
+			mapSdf = new AlphaMaskSdf( mapTexture, mapTexture.Width * 2f );
 		}
 		catch ( Exception e )
 		{
@@ -152,7 +152,7 @@ public partial class GrubsTerrain
 		var transformedSdf = mapSdf.Transform( new Vector2( -width / 2f, -64f ) );
 
 		EnsureRendererHook();
-		SetMapImageState( mapTexture, new Vector4( -width / 2f, -64f, width, height ) );
+		SetMapImageState( mapTexture, mapTexture.Width, mapTexture.Height );
 
 		SelectedMapId = entry.Id;
 		_appliedSelectedMapId = entry.Id;

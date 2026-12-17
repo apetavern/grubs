@@ -14,6 +14,9 @@ public partial class GrubsTerrain : Component
 	[Property] public required Sdf2DWorld SdfWorld { get; set; }
 	[Property] public required Water Water { get; set; }
 
+	private Vector3 _initialSdfWorldPosition;
+	private bool _hasInitialSdfWorldPosition;
+
 	[Sync( SyncFlags.FromHost )] public string SelectedMapId { get; set; } = "";
 
 	public int? SeedOverride { get; set; }
@@ -26,6 +29,7 @@ public partial class GrubsTerrain : Component
 	protected override void OnStart()
 	{
 		base.OnStart();
+		ResetTerrainPositionToInitial();
 		EnsureRendererHook();
 	}
 
@@ -39,6 +43,7 @@ public partial class GrubsTerrain : Component
 	{
 		SdfMemoryDiagnostics.Tick();
 		UpdateSelectedMapVisuals();
+		UpdateMapImageProjection();
 	}
 
 	public async void Init()
@@ -52,6 +57,7 @@ public partial class GrubsTerrain : Component
 			return;
 		}
 
+		ResetTerrainPositionToInitial();
 		EnsureRendererHook();
 		await Clear();
 
@@ -82,8 +88,25 @@ public partial class GrubsTerrain : Component
 		}
 	}
 
+	private void ResetTerrainPositionToInitial()
+	{
+		if ( SdfWorld is null || !SdfWorld.IsValid() )
+			return;
+
+		if ( !_hasInitialSdfWorldPosition )
+		{
+			_initialSdfWorldPosition = SdfWorld.WorldPosition;
+			_hasInitialSdfWorldPosition = true;
+			return;
+		}
+
+		SdfWorld.WorldPosition = _initialSdfWorldPosition;
+		_lastMapWorldPosition = _initialSdfWorldPosition;
+	}
+
 	public async Task Clear()
 	{
+		ResetTerrainPositionToInitial();
 		await SdfWorld.ClearAsync();
 		WorldTextureLength = 0;
 		WorldTextureHeight = 0;
@@ -124,17 +147,20 @@ public partial class GrubsTerrain : Component
 			{
 				var spawnPosition = inAir ? tr.StartPosition : tr.EndPosition;
 
-				if ( tr.GameObject.Components.TryGet( out Grub _, FindMode.EverythingInSelfAndAncestors ) )
-					continue;
+			if ( tr.GameObject.Components.TryGet( out Grub _, FindMode.EverythingInSelfAndAncestors ) )
+				continue;
 
-				if ( PointInside( spawnPosition ) )
-					continue;
+			if ( Vector3.GetAngle( Vector3.Up, tr.Normal ) > maxAngle )
+				continue;
 
-				if ( Vector3.GetAngle( Vector3.Up, tr.Normal ) > maxAngle )
-					continue;
+			var halfSize = size * 0.5f;
+			var surfacePoint = tr.EndPosition - tr.Normal * halfSize;
 
-				if ( spawnPosition.z < minHeight )
-					continue;
+			if ( spawnPosition.z < minHeight || surfacePoint.z < minHeight )
+				continue;
+
+			if ( !HasSpawnClearance( surfacePoint, 68f + halfSize ) )
+				continue;
 
 				// If one object takes 200 tries to spawn, the rest of them should
 				// assume that calculated distance is a good spot to start.
@@ -147,6 +173,16 @@ public partial class GrubsTerrain : Component
 		}
 
 		return fallbackPosition;
+	}
+
+	private bool HasSpawnClearance( Vector3 footPos, float clearanceTop )
+	{
+		var box = new BBox( new Vector3( -20f, -20f, 4f ), new Vector3( 20f, 20f, clearanceTop ) );
+		var tr = Scene.Trace.Box( box, footPos, footPos )
+			.WithAnyTags( "solid", "player" )
+			.Run();
+
+		return !tr.Hit;
 	}
 
 	/// <summary>
