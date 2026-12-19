@@ -14,11 +14,12 @@ WindIndicator {
   position: absolute;
   bottom: 55px;
   left: 50%;
-  margin-left: -195px;
-  width: 390px;
+  margin-left: -176px;
+  width: 352px;
   flex-direction: column;
   align-items: center;
   pointer-events: none;
+  font-family: $font-primary;
   transition: bottom 0.25s ease-out;
 
   &.inventory-open {
@@ -30,50 +31,48 @@ WindIndicator {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    background-color: $camo-darker;
-    border: 3px solid $camo-light;
-    border-radius: 6px 6px 0px 0px;
-    padding: 4px 18px;
-    margin-bottom: -3px;
-    box-shadow: 0px 4px 10px rgba(0, 0, 0, 0.7);
+    background-color: $camo-dark;
+    padding: 4px 18px 6px 18px;
+    margin-bottom: -4px;
+    transform: rotate(-0.75deg);
     z-index: 4;
 
     .wind-icon {
-      font-size: 22px;
-      color: #8ee6ff;
+      font-size: 20px;
+      color: $camo-light;
+      transform: rotate(0.75deg);
     }
 
     .wind-title {
       font-family: $font-primary;
       font-size: 22px;
-      font-weight: bold;
       color: $camo-light;
-      letter-spacing: 3px;
+      letter-spacing: 2px;
+      transform: rotate(0.75deg);
     }
 
     .wind-strength {
       font-family: $font-primary;
       font-size: 20px;
-      font-weight: bold;
-      padding-left: 4px;
-      color: #8ee6ff;
+      padding-left: 2px;
+      color: #D0CBB1;
+      transform: rotate(0.75deg);
 
-      &.calm { color: $camo-light; opacity: 0.7; }
-      &.light { color: #7ce4ff; }
-      &.medium { color: #ffd452; }
-      &.strong { color: #ff6b4a; }
+      &.calm { color: #D0CBB1; }
+      &.light { color: $teal-light; }
+      &.medium { color: $camo-light; }
+      &.strong { color: $copper-light; }
     }
   }
 
   .wind-frame {
-    width: 390px;
-    height: 40px;
-    background-color: $camo-darker;
-    border: 3px solid $camo-light;
-    border-radius: 8px;
+    width: 352px;
+    height: 36px;
+    background-color: $camo-dark;
+    padding: 5px;
     flex-direction: row;
     align-items: stretch;
-    box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.75);
+    transform: rotate(0.5deg);
     z-index: 2;
 
     .wind-half {
@@ -82,16 +81,15 @@ WindIndicator {
       height: 100%;
       flex-direction: row;
       align-items: stretch;
+      background-color: $camo-darker;
       overflow: hidden;
 
       &.left {
         justify-content: flex-end;
-        border-radius: 5px 0px 0px 5px;
       }
 
       &.right {
         justify-content: flex-start;
-        border-radius: 0px 5px 5px 0px;
       }
 
       .wind-fill {
@@ -114,15 +112,15 @@ WindIndicator {
         }
 
         &.light {
-          background-color: #26a9e0;
+          background-color: $teal-med;
         }
 
         &.medium {
-          background-color: #e69d22;
+          background-color: $camo-med;
         }
 
         &.strong {
-          background-color: #e04631;
+          background-color: $coral-dark;
         }
 
         .chevron-track {
@@ -134,10 +132,9 @@ WindIndicator {
           animation-iteration-count: infinite;
 
           > i {
-            font-size: 32px;
-            width: 28px;
-            color: white;
-            text-shadow: 0px 2px 3px rgba(0, 0, 0, 0.65);
+            font-size: 26px;
+            width: 24px;
+            color: $camo-light;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
@@ -156,7 +153,7 @@ WindIndicator {
 
     .wind-center {
       width: 4px;
-      background-color: $camo-light;
+      background-color: $camo-dark;
       flex-shrink: 0;
       z-index: 5;
     }

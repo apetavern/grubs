@@ -14,6 +14,9 @@ public readonly struct AlphaMaskSdf : ISdf2D
 {
 	/// <summary>Maximum distance, in world units, encoded by the distance field. Matches the map layer's MaxDistance.</summary>
 	private const float MaxDistance = 64f;
+	/// <summary>Fixed-point quantization scale for <see cref="_samples"/> (64 * 256 = 16384, fits in <see cref="short"/> with ~0.004 unit precision).</summary>
+	private const float QuantScale = 256f;
+	private const float InvQuantScale = 1f / QuantScale;
 
 	private readonly Texture _texture;
 	private readonly Vector2 _worldSize;
@@ -22,7 +25,7 @@ public readonly struct AlphaMaskSdf : ISdf2D
 	private readonly int _pad;
 	private readonly int _paddedWidth;
 	private readonly int _paddedHeight;
-	private readonly float[] _samples;
+	private readonly short[] _samples;
 
 	/// <summary>
 	/// Creates an alpha-mask SDF from <paramref name="texture"/> with the given world width.
@@ -43,13 +46,13 @@ public readonly struct AlphaMaskSdf : ISdf2D
 		_worldSize = worldSize;
 		_worldOffset = worldOffset;
 
-		if ( texture is null || texture.Width <= 0 || texture.Height <= 0 || texture.ResourceId == 0 )
+		if ( texture is null || texture.IsError || texture.Width <= 0 || texture.Height <= 0 || texture.ResourceId == 0 )
 		{
 			_texelSize = 1f;
 			_pad = 0;
 			_paddedWidth = 0;
 			_paddedHeight = 0;
-			_samples = Array.Empty<float>();
+			_samples = Array.Empty<short>();
 			return;
 		}
 
@@ -57,43 +60,76 @@ public readonly struct AlphaMaskSdf : ISdf2D
 		var height = texture.Height;
 		_texelSize = worldSize.x / width;
 
+		var colors = texture.GetPixels();
+		if ( colors is null || colors.Length < width * height )
+		{
+			_pad = 0;
+			_paddedWidth = 0;
+			_paddedHeight = 0;
+			_samples = Array.Empty<short>();
+			return;
+		}
+
 		// Pad by slightly more than MaxDistance so points just outside the image still get a real distance.
 		var pad = Math.Max( 2, (int)MathF.Ceiling( MaxDistance / _texelSize ) + 2 );
 		_pad = pad;
 		_paddedWidth = width + pad * 2;
 		_paddedHeight = height + pad * 2;
 
-		var colors = texture.GetPixels();
-		var solid = new bool[_paddedWidth * _paddedHeight];
+		var cellCount = _paddedWidth * _paddedHeight;
+		// Reuse a single chamfer buffer across both passes and store quantized signed distances to keep
+		// peak and resident memory low on large maps (e.g. 4096x2048).
+		var work = new float[cellCount];
+		_samples = new short[cellCount];
 
+		// Pass 1: distance to nearest solid cell (populates air cells with positive distances).
+		Array.Fill( work, 1e6f );
 		for ( var y = 0; y < height; ++y )
 		{
 			var src = y * width;
 			var dst = (y + pad) * _paddedWidth + pad;
 
 			for ( var x = 0; x < width; ++x )
-				solid[dst + x] = colors[src + x].a >= 128;
+			{
+				if ( colors[src + x].a >= 128 )
+					work[dst + x] = 0f;
+			}
 		}
 
-		var distToSolid = new float[solid.Length];
-		var distToAir = new float[solid.Length];
+		Chamfer( work, _paddedWidth, _paddedHeight );
 
-		for ( var i = 0; i < solid.Length; ++i )
+		for ( var i = 0; i < cellCount; ++i )
 		{
-			distToSolid[i] = solid[i] ? 0f : 1e6f;
-			distToAir[i] = solid[i] ? 1e6f : 0f;
+			if ( work[i] > 0f )
+			{
+				var clamped = Math.Clamp( (work[i] - 0.5f) * _texelSize, -MaxDistance, MaxDistance );
+				_samples[i] = (short)MathF.Round( clamped * QuantScale );
+			}
 		}
 
-		Chamfer( distToSolid, _paddedWidth, _paddedHeight );
-		Chamfer( distToAir, _paddedWidth, _paddedHeight );
-
-		_samples = new float[solid.Length];
-
-		for ( var i = 0; i < solid.Length; ++i )
+		// Pass 2: distance to nearest air cell (populates solid cells with negative distances).
+		Array.Clear( work );
+		for ( var y = 0; y < height; ++y )
 		{
-			// Boundary lies halfway between the nearest solid and air pixel centers.
-			var pixelDistance = solid[i] ? -(distToAir[i] - 0.5f) : (distToSolid[i] - 0.5f);
-			_samples[i] = Math.Clamp( pixelDistance * _texelSize, -MaxDistance, MaxDistance );
+			var src = y * width;
+			var dst = (y + pad) * _paddedWidth + pad;
+
+			for ( var x = 0; x < width; ++x )
+			{
+				if ( colors[src + x].a >= 128 )
+					work[dst + x] = 1e6f;
+			}
+		}
+
+		Chamfer( work, _paddedWidth, _paddedHeight );
+
+		for ( var i = 0; i < cellCount; ++i )
+		{
+			if ( work[i] > 0f )
+			{
+				var clamped = Math.Clamp( -(work[i] - 0.5f) * _texelSize, -MaxDistance, MaxDistance );
+				_samples[i] = (short)MathF.Round( clamped * QuantScale );
+			}
 		}
 	}
 
@@ -202,7 +238,7 @@ public readonly struct AlphaMaskSdf : ISdf2D
 			var s2 = _samples[x0 + y1 * _paddedWidth];
 			var s3 = _samples[x1 + y1 * _paddedWidth];
 
-			return (s0 * (1f - tx) + s1 * tx) * (1f - ty) + (s2 * (1f - tx) + s3 * tx) * ty;
+			return ((s0 * (1f - tx) + s1 * tx) * (1f - ty) + (s2 * (1f - tx) + s3 * tx) * ty) * InvQuantScale;
 		}
 	}
 
@@ -215,9 +251,11 @@ public readonly struct AlphaMaskSdf : ISdf2D
 
 	public static AlphaMaskSdf ReadRaw( ref ByteStream reader, IReadOnlyDictionary<int, SdfReader<ISdf2D>> sdfTypes )
 	{
-		return new AlphaMaskSdf(
-			Texture.Load( reader.Read<string>() ),
-			reader.Read<Vector2>(),
-			reader.Read<Vector2>() );
+		var path = reader.Read<string>();
+		var worldSize = reader.Read<Vector2>();
+		var worldOffset = reader.Read<Vector2>();
+		var texture = string.IsNullOrEmpty( path ) ? null : Texture.Load( path );
+
+		return new AlphaMaskSdf( texture, worldSize, worldOffset );
 	}
 }

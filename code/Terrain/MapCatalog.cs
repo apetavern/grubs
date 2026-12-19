@@ -369,9 +369,15 @@ public static class MapCatalog
 	/// </summary>
 	public static async Task ValidateAllAsync( bool force = false )
 	{
-		if ( _validationTask is { IsCompleted: false } )
+		if ( _validationTask is { IsCompleted: false } inFlight )
 		{
-			try { await _validationTask; } catch ( Exception ) { }
+			if ( !force )
+			{
+				await inFlight;
+				return;
+			}
+
+			try { await inFlight; } catch ( Exception ) { }
 		}
 
 		_validationTask = ValidateAllInternalAsync( force );
@@ -416,7 +422,9 @@ public static class MapCatalog
 				Log.Warning( $"Failed to load map image '{key}': {e.Message}" );
 			}
 
-			if ( texture is null || texture.IsError )
+			await GameTask.MainThread();
+
+			if ( texture is null || texture.IsError || texture.ResourceId == 0 )
 			{
 				info.Checked = true;
 				info.Diagnostics.Add( new( AddonDiagnosticSeverity.Error, $"Failed to load map image '{key}'." ) );

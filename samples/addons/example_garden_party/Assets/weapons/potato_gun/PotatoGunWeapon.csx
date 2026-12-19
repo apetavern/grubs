@@ -1,7 +1,8 @@
 // Reference scripted weapon component for the Example Garden Party add-on.
-// The prefab already has Grubs.Equipment.Equipment and Grubs.Equipment.Weapons.Weapon;
-// this script hooks Weapon.OnFire and spawns its projectile prefab via AddonAPI.
+// Hooks Weapon.OnFire to launch an explosive spud cluster with muzzle smoke/flash feedback.
+using System;
 using Grubs.Addons;
+using Grubs.Systems.Particles;
 
 public sealed class PotatoGunWeapon : Component
 {
@@ -21,7 +22,28 @@ public sealed class PotatoGunWeapon : Component
 		if ( !eq.IsValid() || !eq.Deployed || !weapon.IsValid() || IsProxy )
 			return;
 
-		AddonAPI.SpawnProjectile( weapon, ProjectilePrefab, charge );
-		weapon.FireFinished();
+		// FiringType is Charged, so Weapon.OnUpdate calls FireFinished() after OnFire returns.
+		var go = AddonAPI.SpawnProjectile( weapon, ProjectilePrefab, charge );
+		if ( go.IsValid() )
+		{
+			var muzzle = weapon.GetMuzzleTransform();
+			var forward = weapon.GetMuzzleForward();
+			var pitch = MathF.Atan2( forward.z, MathF.Abs( forward.x ) ) * (180f / MathF.PI);
+			BroadcastFireEffects( muzzle.Position.WithY( 512f ), pitch );
+		}
+	}
+
+	[Rpc.Broadcast]
+	private void BroadcastFireEffects( Vector3 position, float pitch )
+	{
+		if ( !Scene.IsValid() )
+			return;
+
+		MuzzleParticles.Spawn()
+			.SetWorldPosition( position )
+			.SetPitch( pitch );
+
+		SmokeStackParticles.Spawn()
+			.SetWorldPosition( position );
 	}
 }

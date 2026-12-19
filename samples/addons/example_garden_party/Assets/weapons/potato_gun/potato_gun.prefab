@@ -124,19 +124,13 @@
         "OnFire": null,
         "OnFireFinished": null,
         "StartMultiplier": 1,
-        "UseSound": "sounds/weapons/generic_throw.sound"
+        "UseSound": "sounds/weapons/bazooka/bazooka_fire.sound"
       },
       {
         "__type": "PotatoGunWeapon",
         "__guid": "a1b2c3d4-0001-4000-8000-000000000005",
         "__enabled": true,
         "Flags": 0,
-        "Equipment": {
-          "_type": "component",
-          "component_id": "a1b2c3d4-0001-4000-8000-000000000003",
-          "go": "a1b2c3d4-0001-4000-8000-000000000001",
-          "component_type": "Equipment"
-        },
         "OnComponentDestroy": null,
         "OnComponentDisabled": null,
         "OnComponentEnabled": null,
@@ -146,12 +140,6 @@
         "ProjectilePrefab": {
           "_type": "gameobject",
           "prefab": "weapons/potato_gun/potato_gun_projectile.prefab"
-        },
-        "Weapon": {
-          "_type": "component",
-          "component_id": "a1b2c3d4-0001-4000-8000-000000000004",
-          "go": "a1b2c3d4-0001-4000-8000-000000000001",
-          "component_type": "Weapon"
         }
       },
       {
@@ -164,13 +152,7 @@
         "OnComponentEnabled": null,
         "OnComponentFixedUpdate": null,
         "OnComponentStart": null,
-        "OnComponentUpdate": null,
-        "Weapon": {
-          "_type": "component",
-          "component_id": "a1b2c3d4-0001-4000-8000-000000000004",
-          "go": "a1b2c3d4-0001-4000-8000-000000000001",
-          "component_type": "Weapon"
-        }
+        "OnComponentUpdate": null
       }
     ],
     "Children": [

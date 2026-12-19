@@ -3,8 +3,8 @@
 A complete, minimal Grubs add-on project targeting `apetavern.grubs`. It demonstrates:
 
 - one add-on project / Workshop item whose identity and metadata come from `example_garden_party.sbproj`
-  (`Metadata`: `ParentPackage`, `Description`, `Version`, `WorkshopTags`, `WorkshopId`) — there is
-  no separate manifest resource,
+  (`Metadata`: `ParentPackage`, `Description`, `Version` [local editor runs only], `WorkshopTags`,
+  `WorkshopId`) — there is no separate manifest resource,
 - **Potato Gun** — a scripted weapon (`DefaultAmmo: 0`, `DropChance: 2.0`) with a custom
   projectile prefab and bot support (`PotatoGunWeapon.csx` + `PotatoGunBot.csx`),
 - **Leaf Blower** — a scripted tool (`Type: Tool`, `DefaultAmmo: 1`, `DropChance: 1.0`) with no

@@ -476,6 +476,8 @@ public static class AddonCatalog
 			Title = string.IsNullOrWhiteSpace( item.Title ) ? key : item.Title,
 			Description = item.Description ?? "",
 			Author = item.OwnerName ?? "",
+			// Note: s&box's ProjectPublisher only exports ParentPackage into Workshop metadata for add-ons,
+			// so Version and EnabledByDefault are only populated if present (they default to "" / true on Workshop).
 			Version = item.GetMeta<string>( "Version", "" ) ?? "",
 			EnabledByDefault = item.GetMeta<bool>( "EnabledByDefault", true ),
 			WorkshopId = item.Id,

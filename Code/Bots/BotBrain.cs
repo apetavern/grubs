@@ -530,8 +530,12 @@ public sealed class BotBrain : Component
 					if ( !_warnedAddonAimTimeout )
 					{
 						_warnedAddonAimTimeout = true;
-						Log.Warning( $"Add-on bot aim hook for '{_plan.Equipment.Data?.Name}' timed out; finishing turn safely." );
+						Log.Warning( $"Add-on bot aim hook for '{_plan.Equipment.Data?.Name}' timed out; aborting aim and ending turn safely." );
 					}
+
+					// Holster without consuming ammo (UseAmmo only fires when TimesUsed > 0), then advance the turn.
+					if ( BotPlayer.Inventory.IsValid() && weapon.TimesUsed <= 0f )
+						BotPlayer.Inventory.HolsterActive();
 
 					EndTurnSafely( grub, ffa );
 				}

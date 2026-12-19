@@ -39,8 +39,15 @@ public sealed class Inventory : LocalComponent<Inventory>
 		Equipment.Clear();
 	}
 
+	/// <summary>
+	/// Host helper that forwards the current synced add-on session config to the owning client's RPC.
+	/// Intentionally not an RPC itself so it does not double-wrap <see cref="InitializeWeapons(string)"/>.
+	/// </summary>
 	public void InitializeWeapons()
 	{
+		if ( !Networking.IsHost )
+			return;
+
 		InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "" );
 	}
 

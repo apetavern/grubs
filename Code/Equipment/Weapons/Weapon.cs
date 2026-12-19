@@ -37,6 +37,7 @@ public partial class Weapon : Component
 	protected WeaponInfo WeaponInfoPanel;
 
 	private int _weaponCharge;
+	private bool _fireFinishedThisShot;
 	private SoundHandle ChargeSound { get; set; }
 
 	private SkinnedModelRenderer ChargeGauge { get; set; }
@@ -90,6 +91,8 @@ public partial class Weapon : Component
 				if ( ChargeGauge.IsValid() && ChargeGauge.GameObject.IsValid() )
 					ChargeGauge.GameObject.Enabled = false;
 
+				_fireFinishedThisShot = false;
+
 				if ( OnFire is not null )
 					OnFire.Invoke( _weaponCharge );
 				else
@@ -98,7 +101,8 @@ public partial class Weapon : Component
 				TimeSinceLastUsed = 0;
 				_weaponCharge = 0;
 
-				FireFinished();
+				if ( !_fireFinishedThisShot )
+					FireFinished();
 			}
 		}
 		else if ( FiringType is FiringType.Instant )
@@ -147,6 +151,8 @@ public partial class Weapon : Component
 
 				FireEffects( GetStartPosition() );
 
+				_fireFinishedThisShot = false;
+
 				if ( OnFire is not null )
 					OnFire.Invoke( 100 );
 				else
@@ -158,7 +164,8 @@ public partial class Weapon : Component
 				if ( StartMultiplier > 1 && (input?.FirePressed ?? Input.Pressed( "fire" )) )
 					TimesUsed += StartMultiplier - 1;
 
-				FireFinished();
+				if ( !_fireFinishedThisShot )
+					FireFinished();
 			}
 		}
 	}
@@ -214,6 +221,7 @@ public partial class Weapon : Component
 
 	public virtual void FireFinished()
 	{
+		_fireFinishedThisShot = true;
 		IsFiring = false;
 		TimesUsed++;
 

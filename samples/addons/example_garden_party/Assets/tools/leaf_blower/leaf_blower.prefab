@@ -89,7 +89,7 @@
         "OnComponentFixedUpdate": null,
         "OnComponentStart": null,
         "OnComponentUpdate": null,
-        "ShouldShowAimReticle": false,
+        "ShouldShowAimReticle": true,
         "SlotIndex": 0,
         "UnlockDelay": 0
       },
@@ -98,19 +98,19 @@
         "__guid": "a1b2c3d4-0021-4000-8000-000000000024",
         "__enabled": true,
         "Flags": 0,
-        "AmmoType": "Numbered",
-        "CanFireWhileMoving": false,
+        "AmmoType": "Fuel",
+        "CanFireWhileMoving": true,
         "CanSwapAfterUse": false,
         "CanSwapDuringUse": false,
-        "Cooldown": 1.5,
+        "Cooldown": 0.05,
         "Equipment": {
           "_type": "component",
           "component_id": "a1b2c3d4-0021-4000-8000-000000000023",
           "go": "a1b2c3d4-0021-4000-8000-000000000021",
           "component_type": "Equipment"
         },
-        "FiringType": "Instant",
-        "MaxUses": 1,
+        "FiringType": "Continuous",
+        "MaxUses": 45,
         "Muzzle": null,
         "OnComponentDestroy": null,
         "OnComponentDisabled": null,
@@ -120,7 +120,7 @@
         "OnComponentUpdate": null,
         "OnFire": null,
         "OnFireFinished": null,
-        "StartMultiplier": 1,
+        "StartMultiplier": 3,
         "UseSound": "sounds/weapons/torch/torch_fire.sound"
       },
       {
@@ -128,26 +128,17 @@
         "__guid": "a1b2c3d4-0021-4000-8000-000000000025",
         "__enabled": true,
         "Flags": 0,
-        "Equipment": {
-          "_type": "component",
-          "component_id": "a1b2c3d4-0021-4000-8000-000000000023",
-          "go": "a1b2c3d4-0021-4000-8000-000000000021",
-          "component_type": "Equipment"
-        },
+        "ConeDot": 0.45,
+        "ObjectForce": 750,
         "OnComponentDestroy": null,
         "OnComponentDisabled": null,
         "OnComponentEnabled": null,
         "OnComponentFixedUpdate": null,
         "OnComponentStart": null,
         "OnComponentUpdate": null,
-        "PushForce": 140,
-        "Range": 160,
-        "Weapon": {
-          "_type": "component",
-          "component_id": "a1b2c3d4-0021-4000-8000-000000000024",
-          "go": "a1b2c3d4-0021-4000-8000-000000000021",
-          "component_type": "Tool"
-        }
+        "PushForce": 320,
+        "Range": 260,
+        "RecoilForce": 45
       }
     ],
     "Children": [],

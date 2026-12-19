@@ -1,11 +1,18 @@
 {
   "RootObject": {
     "__guid": "a1b2c3d4-0011-4000-8000-000000000011",
+    "__version": 2,
     "Flags": 0,
     "Name": "potato_gun_projectile",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
     "Enabled": true,
     "NetworkMode": 2,
-    "NetworkInterpolation": true,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
     "Tags": "projectile",
     "Components": [
       {
@@ -38,6 +45,14 @@
         "Gravity": true,
         "GravityScale": 1,
         "LinearDamping": 0,
+        "Locking": {
+          "X": false,
+          "Y": true,
+          "Z": false,
+          "Pitch": false,
+          "Yaw": true,
+          "Roll": true
+        },
         "MassOverride": 57,
         "MotionEnabled": true,
         "StartAsleep": false
@@ -61,13 +76,13 @@
         "__type": "Grubs.Equipment.Gadgets.Projectiles.ExplosiveProjectile",
         "__guid": "a1b2c3d4-0011-4000-8000-000000000017",
         "__enabled": true,
-        "CollisionDelay": 0,
+        "CollisionDelay": 0.08,
         "DeleteOnExplode": true,
-        "ExplodeAfter": 3,
-        "ExplodeOnCollision": false,
+        "ExplodeAfter": 4,
+        "ExplodeOnCollision": true,
         "ExplodeOnDeath": true,
-        "ExplosionDamage": 75,
-        "ExplosionRadius": 110,
+        "ExplosionDamage": 48,
+        "ExplosionRadius": 100,
         "ExplosionSound": "sounds/weapons/explosions/explosion_short_tail.sound",
         "UseExplosionTimer": false
       },
@@ -89,10 +104,30 @@
           "go": "a1b2c3d4-0011-4000-8000-000000000011",
           "component_type": "Rigidbody"
         },
-        "ProjectileSpeed": 800,
-        "RotateTowardsVelocity": false,
+        "ProjectileSpeed": 850,
+        "RotateTowardsVelocity": true,
         "SetPositionOnStart": true,
         "SetRotationOnStart": false
+      },
+      {
+        "__type": "Grubs.Equipment.Gadgets.Projectiles.Shrapnel",
+        "__guid": "a1b2c3d4-0011-4000-8000-000000000019",
+        "__enabled": true,
+        "Projectile": {
+          "_type": "component",
+          "component_id": "a1b2c3d4-0011-4000-8000-000000000017",
+          "go": "a1b2c3d4-0011-4000-8000-000000000011",
+          "component_type": "ExplosiveProjectile"
+        },
+        "ShrapnelCount": 4,
+        "ShrapnelPrefab": {
+          "_type": "gameobject",
+          "prefab": "weapons/potato_gun/potato_gun_shrapnel.prefab"
+        },
+        "ShrapnelRandomizeRotation": true,
+        "ShrapnelSpawnRandomness": 30,
+        "ShrapnelSpreadVelocity": 170,
+        "ShrapnelUpVelocity": 260
       }
     ],
     "Children": [],
@@ -101,7 +136,7 @@
   "ShowInMenu": false,
   "MenuPath": null,
   "MenuIcon": null,
-  "ResourceVersion": 1,
+  "ResourceVersion": 2,
   "__references": [],
-  "__version": 1
+  "__version": 2
 }

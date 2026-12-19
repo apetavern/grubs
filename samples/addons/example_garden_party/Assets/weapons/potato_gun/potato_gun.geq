@@ -1,6 +1,6 @@
 {
   "Name": "Potato Gun",
-  "Description": "Lobs a high-explosive potato. Starts unavailable and is granted by weapon crates.",
+  "Description": "Fires an explosive spud that bursts into 4 mini potatoes on impact.",
   "Icon": "models/traps/potato_cannon/potato_canon.vmdl.png",
   "Type": "Weapon",
   "EquipmentPrefab": "weapons/potato_gun/potato_gun.prefab",

@@ -13,189 +13,187 @@
 
 <root class="@(Embedded ? "embedded" : "overlay") @(IsHidden && !Embedded ? "hide" : "")">
     <div class="addon-manager-panel">
-        <div class="addon-header">
-            <div class="addon-title">
-                <i>extension</i>
-                <label>Add-ons</label>
-            </div>
-            <label class="addon-summary">@SummaryText</label>
-            <button class="small-button" onclick=@(() => OnRefresh())>
-                <i>refresh</i>
-                Refresh
-            </button>
-            @if (ShowCloseButton)
-            {
-                <button class="close-button" onclick=@(() => OnClose())>
-                    <i>close</i>
-                    Close
-                </button>
-            }
-        </div>
-        <div class="addon-warning">
-            <div><i>warning</i> Add-ons run scripts with game privileges. Only include add-ons you trust.</div>
-            <div>s&amp;box loads enabled add-ons before Grubs starts. Excluding an add-on here removes its weapons/tools/maps from Grubs gameplay; to stop its script loading, disable it in the s&amp;box Add-ons menu and re-host.</div>
-        </div>
-        @if (AddonManager.IsQuerying)
+        @if (!Embedded)
         {
-            <div class="addon-status">Checking subscribed Workshop add-ons...</div>
-        }
-        @if (!string.IsNullOrEmpty(AddonManager.QueryError))
-        {
-            <div class="addon-status error">@AddonManager.QueryError</div>
-        }
-        @if (LobbyMode && !CanEdit)
-        {
-            <div class="addon-status">Read-only: @ReadOnlyReason</div>
-        }
-        <div class="addon-toolbar">
-            <div class="addon-filters">
-                <button class="@(Filter == "all" ? "selected" : "")" onclick=@(() => SetFilter("all"))>All</button>
-                <button class="@(Filter == "loaded" ? "selected" : "")" onclick=@(() => SetFilter("loaded"))>Loaded</button>
-                <button class="@(Filter == "subscribed" ? "selected" : "")" onclick=@(() => SetFilter("subscribed"))>Subscribed</button>
-                <button class="@(Filter == "errors" ? "selected" : "")" onclick=@(() => SetFilter("errors"))>Errors</button>
-            </div>
-            @if (CanEdit)
-            {
-                <div class="addon-actions">
-                    <button onclick=@(() => OnIncludeAll(true))>Include all</button>
-                    <button onclick=@(() => OnIncludeAll(false))>Exclude all</button>
-                    <button onclick=@(() => OnResetMultipliers())>Reset multipliers</button>
+            <div class="addon-header">
+                <div class="addon-title">
+                    <i>extension</i>
+                    <label>Add-ons</label>
                 </div>
-            }
-        </div>
-        <div class="addon-list">
-            @foreach (var row in VisibleRows)
+                <div class="addon-header-actions">
+                    <button class="small-button" onclick=@(() => OnRefresh())>
+                        <i>refresh</i>
+                        Refresh
+                    </button>
+                    @if (ShowCloseButton)
+                    {
+                        <button class="close-button" onclick=@(() => OnClose())>
+                            <i>close</i>
+                            Close
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+        <div class="addon-body">
+            <div class="addon-summary-row">
+                <label class="addon-summary">@SummaryText</label>
+                @if (Embedded)
+                {
+                    <button class="small-button" onclick=@(() => OnRefresh())>
+                        <i>refresh</i>
+                        Refresh
+                    </button>
+                }
+            </div>
+            <div class="addon-warning">
+                <div><i>warning</i> Add-ons run scripts — only enable ones you trust.</div>
+            </div>
+            @if (AddonManager.IsQuerying)
             {
-                <div class="addon-card @(row.Included ? "" : "excluded")">
-                    <div class="addon-card-header">
-                        @if (!string.IsNullOrEmpty(row.PreviewPath))
-                        {
-                            <div class="addon-thumb" style="background-image: url( @row.PreviewPath );" />
-                        }
-                        else
-                        {
-                            <div class="addon-thumb placeholder"><i>extension</i></div>
-                        }
-                        <div class="addon-card-info">
-                            <div class="addon-card-title">@row.Title</div>
-                            <div class="addon-card-meta">
-                                @if (!string.IsNullOrWhiteSpace(row.Author))
-                                {
-                                    <span>@row.Author</span>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(row.Version))
-                                {
-                                    <span>v@(row.Version)</span>
-                                }
-                                @if (row.WorkshopId != 0)
-                                {
-                                    <span>Workshop @row.WorkshopId</span>
-                                }
-                            </div>
-                            <div class="addon-badges">
-                                @if (row.IsLoaded)
-                                {
-                                    <span class="badge loaded">LOADED</span>
-                                }
-                                else
-                                {
-                                    <span class="badge">NOT LOADED</span>
-                                }
-                                @if (row.IsLocal)
-                                {
-                                    <span class="badge local">LOCAL</span>
-                                }
-                                @if (row.IsLoaded && !row.HasContent)
-                                {
-                                    <span class="badge">NO CONTENT</span>
-                                }
-                                @if (row.HasErrors)
-                                {
-                                    <span class="badge error">ERROR</span>
-                                }
-                                @if (!row.Included)
-                                {
-                                    <span class="badge excluded-badge">EXCLUDED</span>
-                                }
-                                @foreach (var tag in row.TypeTags)
-                                {
-                                    <span class="badge tag">@tag</span>
-                                }
-                            </div>
-                        </div>
-                        <div class="addon-card-controls">
-                            <button class="toggle-button @(row.Included ? "on" : "off") @(CanEdit ? "" : "disabled")"
-                                    onclick=@(() => OnToggleIncluded(row))>
-                                @(row.Included ? "INCLUDED" : "EXCLUDED")
-                            </button>
-                        </div>
+                <div class="addon-status">Checking Workshop...</div>
+            }
+            @if (!string.IsNullOrEmpty(AddonManager.QueryError))
+            {
+                <div class="addon-status error">@AddonManager.QueryError</div>
+            }
+            @if (LobbyMode && !CanEdit)
+            {
+                <div class="addon-status">@ReadOnlyReason</div>
+            }
+            <div class="addon-toolbar">
+                <div class="addon-filters">
+                    <button class="@(Filter == "all" ? "selected" : "")" onclick=@(() => SetFilter("all"))>All</button>
+                    <button class="@(Filter == "loaded" ? "selected" : "")" onclick=@(() => SetFilter("loaded"))>Loaded</button>
+                    <button class="@(Filter == "subscribed" ? "selected" : "")" onclick=@(() => SetFilter("subscribed"))>Subscribed</button>
+                    <button class="@(Filter == "errors" ? "selected" : "")" onclick=@(() => SetFilter("errors"))>Errors</button>
+                </div>
+                @if (CanEdit)
+                {
+                    <div class="addon-actions">
+                        <button onclick=@(() => OnIncludeAll(true))>Enable all</button>
+                        <button onclick=@(() => OnIncludeAll(false))>Disable all</button>
+                        <button onclick=@(() => OnResetMultipliers())>Reset drops</button>
                     </div>
-                    @if (row.HasDroppableEquipment)
-                    {
-                        <div class="addon-multiplier-row">
-                            <label>Drop rate multiplier</label>
-                            <button class="step-button @(CanEdit ? "" : "disabled")" onclick=@(() => OnMultiplierStep(row, -0.1f))>-</button>
-                            <label class="multiplier-value">@($"{row.DropMultiplier:0.0}×")</label>
-                            <button class="step-button @(CanEdit ? "" : "disabled")" onclick=@(() => OnMultiplierStep(row, 0.1f))>+</button>
-                            <label class="multiplier-hint">0× never drops · 5× five times author weight</label>
-                        </div>
-                    }
-                    @if (row.Equipment.Count > 0)
-                    {
-                        <div class="addon-section">
-                            @foreach (var eq in row.Equipment)
+                }
+            </div>
+            <div class="addon-list">
+                @foreach (var row in VisibleRows)
+                {
+                    <div class="addon-card @(row.Included ? "" : "excluded")">
+                        <div class="addon-card-header">
+                            @if (!string.IsNullOrEmpty(row.PreviewPath))
                             {
-                                <div class="addon-equipment-row">
-                                    <div class="addon-equipment-main">
-                                        <div class="addon-equipment-name">@(eq.Resource?.Name ?? "Unknown") <span class="type">(@(eq.Resource?.Type))</span></div>
-                                        <div class="addon-equipment-stats">weight @($"{eq.AuthorWeight:0.##}") · ammo @(eq.Resource?.DefaultAmmo) · share @GetShareText(row, eq)</div>
-                                    </div>
-                                    <div class="addon-equipment-badges">
-                                        @if (eq.HasBotBehaviour)
-                                        {
-                                            <span class="badge bot">BOT ENABLED</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="badge bot-skip">BOT SKIPPED</span>
-                                        }
-                                    </div>
-                                    @foreach (var diag in eq.Diagnostics)
+                                <div class="addon-thumb" style="background-image: url( @row.PreviewPath );" />
+                            }
+                            else
+                            {
+                                <div class="addon-thumb placeholder"><i>extension</i></div>
+                            }
+                            <div class="addon-card-info">
+                                <div class="addon-card-title">@row.Title</div>
+                                <div class="addon-card-meta">
+                                    @if (!string.IsNullOrWhiteSpace(row.Author))
                                     {
-                                        <div class="addon-diagnostic @diag.Severity.ToString().ToLower()">@diag.Message</div>
+                                        <span>@row.Author</span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(row.Version))
+                                    {
+                                        <span>v@(row.Version)</span>
                                     }
                                 </div>
-                            }
-                        </div>
-                    }
-                    @if (row.Maps.Count > 0)
-                    {
-                        <div class="addon-section">
-                            @foreach (var map in row.Maps)
-                            {
-                                <div class="addon-map-row">
-                                    <div class="addon-map-main">
-                                        <div class="addon-map-name">@map.DisplayName <span class="type">(@map.Id)</span></div>
-                                        <div class="addon-map-stats">@GetMapDimensionsText(map) · @(map.IsLarge ? "LARGE" : "Normal")</div>
-                                    </div>
-                                    @foreach (var diag in map.AllDiagnostics)
+                                <div class="addon-badges">
+                                    @if (!row.IsLoaded)
                                     {
-                                        <div class="addon-diagnostic @diag.Severity.ToString().ToLower()">@diag.Message</div>
+                                        <span class="badge">NOT LOADED</span>
+                                    }
+                                    @if (row.IsLocal)
+                                    {
+                                        <span class="badge local">LOCAL</span>
+                                    }
+                                    @if (row.IsLoaded && !row.HasContent)
+                                    {
+                                        <span class="badge">EMPTY</span>
+                                    }
+                                    @if (row.HasErrors)
+                                    {
+                                        <span class="badge error">ERROR</span>
+                                    }
+                                    @foreach (var tag in row.TypeTags)
+                                    {
+                                        <span class="badge tag">@tag</span>
                                     }
                                 </div>
-                            }
+                            </div>
+                            <div class="addon-card-controls">
+                                <button class="toggle-button @(row.Included ? "on" : "off") @(CanEdit ? "" : "disabled")"
+                                        onclick=@(() => OnToggleIncluded(row))>
+                                    @(row.Included ? "ON" : "OFF")
+                                </button>
+                            </div>
                         </div>
-                    }
-                    @foreach (var diag in row.Diagnostics)
-                    {
-                        <div class="addon-diagnostic @diag.Severity.ToString().ToLower()">@diag.Message</div>
-                    }
-                </div>
-            }
-            @if (VisibleRows.Count == 0)
-            {
-                <div class="addon-empty">No add-ons match this view. Subscribe to Grubs add-ons on the Workshop, or open a local Grubs add-on project in the editor.</div>
-            }
+                        @if (row.HasDroppableEquipment)
+                        {
+                            <div class="addon-multiplier-row">
+                                <label>Crate drops</label>
+                                <button class="step-button @(CanEdit ? "" : "disabled")" onclick=@(() => OnMultiplierStep(row, -0.1f))>-</button>
+                                <label class="multiplier-value">@($"{row.DropMultiplier:0.0}×")</label>
+                                <button class="step-button @(CanEdit ? "" : "disabled")" onclick=@(() => OnMultiplierStep(row, 0.1f))>+</button>
+                            </div>
+                        }
+                        @if (row.Equipment.Count > 0)
+                        {
+                            <div class="addon-section">
+                                @foreach (var eq in row.Equipment)
+                                {
+                                    <div class="addon-equipment-row">
+                                        <div class="addon-equipment-main">
+                                            <div class="addon-equipment-name">@(eq.Resource?.Name ?? "Unknown") <span class="type">· @(eq.Resource?.Type)</span></div>
+                                        </div>
+                                        <div class="addon-equipment-badges">
+                                            <span class="addon-equipment-stats">@GetShareText(row, eq)</span>
+                                            @if (eq.HasBotBehaviour)
+                                            {
+                                                <span class="badge bot">BOT</span>
+                                            }
+                                        </div>
+                                        @foreach (var diag in eq.Diagnostics)
+                                        {
+                                            <div class="addon-diagnostic @diag.Severity.ToString().ToLower()">@diag.Message</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                        @if (row.Maps.Count > 0)
+                        {
+                            <div class="addon-section">
+                                @foreach (var map in row.Maps)
+                                {
+                                    <div class="addon-map-row">
+                                        <div class="addon-map-main">
+                                            <div class="addon-map-name">@map.DisplayName</div>
+                                            <span class="badge">@(map.IsLarge ? "LARGE" : "NORMAL")</span>
+                                        </div>
+                                        @foreach (var diag in map.AllDiagnostics)
+                                        {
+                                            <div class="addon-diagnostic @diag.Severity.ToString().ToLower()">@diag.Message</div>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                        @foreach (var diag in row.Diagnostics)
+                        {
+                            <div class="addon-diagnostic @diag.Severity.ToString().ToLower()">@diag.Message</div>
+                        }
+                    </div>
+                }
+                @if (VisibleRows.Count == 0)
+                {
+                    <div class="addon-empty">No add-ons found.</div>
+                }
+            </div>
         </div>
     </div>
 </root>
@@ -217,10 +215,10 @@
         : true;
 
     private string ReadOnlyReason => Networking.IsHost
-        ? "changes are locked while a match is active."
-        : "only the host can change add-ons in the lobby.";
+        ? "Locked during match."
+        : "Host only.";
 
-    private string SummaryText => LobbyMode ? AddonManager.GetSummaryText() : BuildLocalSummary();
+    private string SummaryText => BuildSummary(LobbyMode);
 
     private List<AddonRow> Rows
     {
@@ -285,13 +283,13 @@
         StateHasChanged();
     }
 
-    private static string BuildLocalSummary()
+    private static string BuildSummary(bool sessionScope)
     {
-        var rows = AddonManager.BuildRows(sessionScope: false);
-        var included = rows.Count(r => r.IsLoaded && r.Included && r.View is { IsValid: true });
-        var equipment = rows.Where(r => r.IsLoaded && r.Included).Sum(r => r.Equipment.Count(e => e.IsValid));
+        var rows = AddonManager.BuildRows(sessionScope);
+        var active = rows.Count(r => r.IsLoaded && r.Included && r.View is { IsValid: true });
+        var items = rows.Where(r => r.IsLoaded && r.Included).Sum(r => r.Equipment.Count(e => e.IsValid));
         var maps = rows.Where(r => r.IsLoaded && r.Included).Sum(r => r.Maps.Count(m => m.IsValid));
-        return $"Add-ons: {included} included · {equipment} equipment · {maps} maps";
+        return $"{active} active · {items} items · {maps} maps";
     }
 
     private static string GetShareText(AddonRow row, AddonEquipmentInfo eq)
@@ -308,14 +306,6 @@
             || string.Equals(e.Resource?.ResourcePath, eq.Resource.ResourcePath, StringComparison.OrdinalIgnoreCase));
 
         return entry is null ? "0%" : $"{entry.Share * 100f:0.##}%";
-    }
-
-    private static string GetMapDimensionsText(MapEntry map)
-    {
-        if (map.TextureInfo is { Loaded: true } info)
-            return $"{info.PixelWidth}x{info.PixelHeight}px · {info.WorldWidth}x{info.WorldHeight} world";
-
-        return map.HasStructuralErrors ? "invalid" : "not validated yet";
     }
 
     private void OnToggleIncluded(AddonRow row)

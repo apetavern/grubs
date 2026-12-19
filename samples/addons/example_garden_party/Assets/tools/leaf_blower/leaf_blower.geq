@@ -1,6 +1,6 @@
 {
   "Name": "Leaf Blower",
-  "Description": "A harmless-looking tool that shoves nearby grubs away. Bots skip it because it has no bot behaviour.",
+  "Description": "Hold fire to blast enemies, crates and projectiles away with a gust of air. Bots skip it.",
   "Icon": "models/equipment/leafblower/leafblower.vmdl.png",
   "Type": "Tool",
   "EquipmentPrefab": "tools/leaf_blower/leaf_blower.prefab",

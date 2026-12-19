@@ -57,8 +57,11 @@ look like:
 
 `Metadata.StartupScene` is optional but recommended: it is the scene the editor opens (and Play
 runs) automatically. See **Playtesting before uploading** below. `Metadata.Description`,
-`Metadata.Version`, `Metadata.EnabledByDefault` and `Metadata.WorkshopTags` supply the manager
-metadata; `Metadata.WorkshopId` is written automatically by the publisher after upload.
+`Metadata.Version`, `Metadata.EnabledByDefault` and `Metadata.WorkshopTags` are read when running
+the local project in the editor; `Metadata.WorkshopId` is written automatically by the publisher
+after upload. Note that s&box's publisher currently exports only `Metadata.ParentPackage` into a
+published Workshop item's metadata, so `Version` and `EnabledByDefault` are local-only today
+(published items display no version and default to included).
 
 Verified `ProjectConfig` fields are `Title`, `Type`, `Org`, `OrgTitle`, `Ident`, `Schema`,
 `IncludeSourceFiles`, `Resources`, `PublishUsedAssetsOnly`, `PackageReferences`, `EditorReferences`,
@@ -158,8 +161,8 @@ items.
 | `ParentPackage` | Required. Must be `apetavern.grubs` (the game ident). |
 | `WorkshopId` | Written automatically by the s&box publisher after upload. Leave unset until published. |
 | `Description` (or `Summary`) | Optional display text in the in-game manager; falls back to the Workshop description. |
-| `Version` | Optional version string; defaults to `"1.0.0"`. |
-| `EnabledByDefault` | Default inclusion when the host has no saved preference. Defaults to `true`. |
+| `Version` | Optional version string for local editor runs (defaults to `"1.0.0"`). Not currently exported into Workshop item metadata by s&box's publisher. |
+| `EnabledByDefault` | Default inclusion when the host has no saved preference in local editor runs (defaults to `true`). Not currently exported into Workshop item metadata by s&box's publisher. |
 | `WorkshopTags` | Up to five category tags from Grubs's `AddonTypes` (`Weapons`, `Tools`, `Maps`). |
 | `StartupScene` | Optional scene opened/played by the editor for local testing. |
 | `Title` (top-level), `OrgTitle`/`Org` | Display title and author; title falls back to `Org.Ident`. |
@@ -284,15 +287,17 @@ public sealed class PotatoGunWeapon : Component
         if ( !eq.IsValid() || !eq.Deployed || !weapon.IsValid() || IsProxy )
             return;
 
+        // FiringType is Charged, so Weapon.OnUpdate calls FireFinished() after OnFire returns.
         AddonAPI.SpawnProjectile( weapon, ProjectilePrefab, charge );
-        weapon.FireFinished();
     }
 }
 ```
 
 Setting `Weapon.OnFire` replaces `ProjectileLauncher`'s hook. Return early on `IsProxy` and when
-not deployed. Call `Weapon.FireFinished()` when done so ammo, turn state and `MaxUses` behave like
-built-ins.
+not deployed. For `Instant` and `Cursor` weapons, call `Weapon.FireFinished()` when done so ammo,
+turn state and `MaxUses` behave like built-ins; for `Charged` and `Continuous` weapons,
+`Weapon.OnUpdate` calls `FireFinished()` automatically after `OnFire` returns (calling it inside
+`OnFire` too is now safely deduplicated within the same shot, though unnecessary).
 
 **Pattern B — derive a script component from `Weapon`/`Tool` (or override their virtuals):**
 script classes can derive from Grubs compiled classes (`Weapon`/`Tool` are non-sealed; engine tests
@@ -520,8 +525,9 @@ Where the UI lives:
   validation diagnostics, equipment stats (type, author weight, ammo, effective drop share,
   `BOT ENABLED`/`BOT SKIPPED`), maps (dimensions, world size, LARGE, diagnostics), include/exclude
   toggle, and per-add-on drop-rate multiplier (0–5×). Edits save to `Game.Cookies` under key
-  `gr_addons` and apply when you host or play locally. All add-ons default to included unless the
-  project `.sbproj` sets `Metadata.EnabledByDefault: false` (or the Workshop query metadata does).
+  `gr_addons` and apply when you host or play locally. Published Workshop add-ons default to
+  included (local editor runs respect `Metadata.EnabledByDefault: false` because s&box's publisher
+  only exports `ParentPackage` into Workshop metadata).
 - **Lobby → Add-ons**: opens the same view in lobby scope. Host can include/exclude and change
   multipliers before the match starts; changes apply to the current lobby, persist to the host's
   local preferences, and are synced to clients. Non-host clients see read-only synced state; edits
@@ -629,8 +635,8 @@ The sample is not part of the Grubs game build and is not referenced by `grubs.s
 ## 9. Author verification checklist
 
 - [ ] `.sbproj` has `"Type": "addon"`, `Metadata.ParentPackage = "apetavern.grubs"`, and the
-  desired `Title`, `Org`, `Ident`, `WorkshopTags` and optional `Description`/`Version`/
-  `EnabledByDefault`.
+  desired `Title`, `Org`, `Ident`, `WorkshopTags` and optional `Description` (plus optional
+  `Version`/`EnabledByDefault` for local editor runs — not currently exported to Workshop metadata).
 - [ ] Add-on weapon/tool prefabs have `Equipment` (Data points back to the `.geq`), a
   `Weapon`/`Tool` component, a model renderer, and valid `HoldPose`.
 - [ ] `.csx` scripts avoid top-level statements; networking checks `IsProxy`, sync attributes/RPCs
