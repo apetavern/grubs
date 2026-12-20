@@ -27,8 +27,8 @@ public sealed class GrubAnimator : Component
 		var animation = GrubRenderer.Animation.Parameters;
 
 		animation.Set( "aimangle", Controller.EyeRotation.Pitch() * -Controller.Facing );
-		animation.Set( "grounded", Controller.IsGrounded );
-		animation.Set( "velocity", Controller.Velocity.Length );
+		animation.Set( "grounded", Controller.ExternalMovement || Controller.IsGrounded );
+		animation.Set( "velocity", Controller.ExternalMovement ? 0f : Controller.Velocity.Length );
 		animation.Set( "bot_thinking", Thinking );
 		animation.Set( "heightdiff", Controller.IsOnRope ? 15f : 0f );
 		animation.Set( "jetpack_active", IsOnJetpack );
@@ -46,7 +46,7 @@ public sealed class GrubAnimator : Component
 												 && !lowHp
 												 && !Controller.IsChargingBackflip;
 
-		var shouldHideHands = Controller.Velocity.Length > 0 && !Controller.IsChargingBackflip && !IsOnJetpack && (Grub.ActiveEquipment.IsValid() && !Grub.ActiveEquipment.GetComponent<Weapon>().CanFireWhileMoving);
+		var shouldHideHands = Controller.Velocity.Length > 0 && !Controller.IsChargingBackflip && !IsOnJetpack && !Controller.ExternalMovement && (Grub.ActiveEquipment.IsValid() && Grub.ActiveEquipment.GetComponent<Weapon>()?.CanFireWhileMoving != true);
 
 		GrubRenderer.SetBodyGroup( "hide_hands", shouldHideHands ? 1 : 0 );
 

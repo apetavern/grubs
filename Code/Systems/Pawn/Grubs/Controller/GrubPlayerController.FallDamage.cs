@@ -18,12 +18,22 @@ public partial class GrubPlayerController
 
 	private void UpdateFallVelocity()
 	{
+		if ( SuppressFallDamage )
+		{
+			FallVelocity = 0f;
+			IsHardFalling = false;
+			return;
+		}
+
 		FallVelocity = -Velocity.z;
 		IsHardFalling = !IsGrounded && FallVelocity > FallVelocityDamageThreshold;
 	}
 
 	public void CheckFallDamage()
 	{
+		if ( SuppressFallDamage )
+			return;
+
 		if ( FallVelocity < FallPunchThreshold )
 			return;
 

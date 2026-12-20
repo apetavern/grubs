@@ -147,7 +147,11 @@ public sealed class Grub : Component, IResolvable
 
 	public void OnGrubTurnEnd()
 	{
-
+		if ( PlayerController.IsValid() )
+		{
+			PlayerController.ExternalMovement = false;
+			PlayerController.SuppressFallDamage = false;
+		}
 	}
 
 	protected override void OnUpdate()

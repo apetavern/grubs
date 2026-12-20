@@ -35,6 +35,8 @@ public sealed partial class GrubPlayerController : Component
 	[Sync] public bool IsChargingBackflip { get; set; }
 	[Sync] public float BackflipCharge { get; set; }
 	[Sync] public bool IsOnRope { get; set; }
+	[Sync] public bool ExternalMovement { get; set; }
+	[Sync] public bool SuppressFallDamage { get; set; }
 	public bool IsGrounded => CharacterController.IsOnGround;
 	public Vector3 Velocity => CharacterController.Velocity;
 
@@ -58,6 +60,24 @@ public sealed partial class GrubPlayerController : Component
 			LastGroundHeight = WorldPosition.z;
 			FallVelocity = 0f;
 			IsHardFalling = false;
+			IsChargingBackflip = false;
+			BackflipCharge = 0f;
+			return;
+		}
+
+		if ( ExternalMovement )
+		{
+			if ( SuppressFallDamage )
+			{
+				LastGroundHeight = WorldPosition.z;
+				FallVelocity = 0f;
+				IsHardFalling = false;
+			}
+			else
+			{
+				UpdateFallVelocity();
+			}
+
 			IsChargingBackflip = false;
 			BackflipCharge = 0f;
 			return;
@@ -89,7 +109,7 @@ public sealed partial class GrubPlayerController : Component
 
 	private void UpdateRotation()
 	{
-		if ( IsOnRope || IsChargingBackflip )
+		if ( IsOnRope || ExternalMovement || IsChargingBackflip )
 			return;
 
 		var canTurnMidAir = Grub.ActiveEquipment.IsValid()
@@ -108,7 +128,7 @@ public sealed partial class GrubPlayerController : Component
 
 	private void UpdateLookAngles()
 	{
-		if ( IsOnRope )
+		if ( IsOnRope || ExternalMovement )
 			return;
 
 		if ( Grub.ActiveEquipment.IsValid() && Grub.ActiveEquipment.Components.TryGet<Weapon>( out var weapon ) )

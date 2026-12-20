@@ -221,11 +221,15 @@ public class GrubCharacterController : Component
 
 	protected void OnLanded()
 	{
-		Controller.CheckFallDamage();
-		Velocity /= 1.8f;
+		if ( !Controller.SuppressFallDamage )
+		{
+			Controller.CheckFallDamage();
+			Velocity /= 1.8f;
+		}
+
 		OnLandedEffects( WorldPosition );
 
-		if ( Controller.IsHardFalling )
+		if ( !Controller.SuppressFallDamage && Controller.IsHardFalling )
 			Controller.Grub.OnHardFall();
 	}
 

@@ -17,6 +17,7 @@ public class Equipment : Component
 	[Property, ResourceType( "jpg" )] public string Icon { get; set; } = "";
 	[Property] public bool CameraCanZoom { get; set; } = true;
 	[Property] public bool ShouldShowAimReticle { get; set; } = false;
+	[Property] public bool UseBoneMerge { get; set; } = true;
 	[Property] public int UnlockDelay { get; set; } = 0;
 
 	/// <summary>
@@ -94,11 +95,19 @@ public class Equipment : Component
 			return;
 
 		GameObject.SetParent( grub.GameObject, false );
-		Model.BoneMergeTarget = grub.Components.Get<SkinnedModelRenderer>();
+		if ( !UseBoneMerge )
+		{
+			GameObject.LocalPosition = Vector3.Zero;
+			GameObject.LocalRotation = Rotation.Identity;
+			GameObject.LocalScale = Vector3.One;
+		}
+
+		var boneMergeTarget = UseBoneMerge ? grub.Components.Get<SkinnedModelRenderer>() : null;
+		Model.BoneMergeTarget = boneMergeTarget;
 
 		foreach ( var item in GetComponentsInChildren<SkinnedModelRenderer>(true) )
 		{
-			item.BoneMergeTarget = grub.Components.Get<SkinnedModelRenderer>();
+			item.BoneMergeTarget = boneMergeTarget;
 			item.Enabled = true;
 		}
 
@@ -189,7 +198,8 @@ public class Equipment : Component
 
 		foreach ( var model in modelRenderer ) { 
 			var item = Gizmo.Draw.Model( model.Model );
-			item.MergeBones( citizen );
+			if ( UseBoneMerge )
+				item.MergeBones( citizen );
 		}
 	}
 }

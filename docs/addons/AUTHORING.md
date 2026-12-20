@@ -255,7 +255,24 @@ previously private are now public:
   `WorldPopupHelper` RPCs, `GrubsTerrain` public `[Rpc.Host]` modification methods
 - `Grub.Health`, `Grub.Owner`, `Grub.PlayerController`, `Grub.CharacterController`, `Grub.Animator`,
   `Grub.ActiveEquipment`, `Grub.WorldPosition`
-- `Equipment.Grub`, `Equipment.Deployed`, `Equipment.Ammo`, `Equipment.Data`, `Equipment.Model`
+- `Equipment.Grub`, `Equipment.Deployed`, `Equipment.Ammo`, `Equipment.Data`, `Equipment.Model`,
+  `Equipment.UseBoneMerge` (set `false` on props/vehicles with their own skeleton so `Deploy()`
+  parents them to the grub without bone-merging to `citizenworm.vmdl`)
+- `GrubPlayerController.ExternalMovement` (lets a riding/vehicle tool drive `CharacterController`
+  directly without standard walk/jump/backflip/gravity overrides, keeps the grub standing still
+  with hands visible, forces `grounded = true` so mid-air animations don't play, and preserves
+  `incline` for slope alignment) and `GrubPlayerController.SuppressFallDamage` (prevents fall
+  damage, hard-fall holstering, and landing velocity damping while active)
+
+**Non-bone-merged `Holster()` → `Deploy()` transform gotcha:** `Equipment.Holster()` re-parents
+the equipment root back to `Grub.Owner.GameObject` with `keepWorldPosition: true`, which bakes the
+grub's current world offset into the root's `LocalPosition`. On subsequent deploys,
+`Equipment.Deploy()` calls `SetParent( grub.GameObject, false )`, preserving that stale local
+offset unless it is reset. Current Grubs builds reset `LocalPosition`/`LocalRotation`/`LocalScale`
+automatically when `!UseBoneMerge`; if your add-on may run against older Grubs builds, also reset
+the root's local transform in your script on deploy (and while deployed). Similarly, if you need
+procedural bone caches on a non-bone-merged `SkinnedModelRenderer`, clear and re-cache them on
+re-deploy.
 
 ### 3.3 `.csx` script patterns
 
