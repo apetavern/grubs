@@ -95,11 +95,43 @@ public sealed class Grub : Component, IResolvable
 		Network.Refresh();
 	}
 
+	private static readonly string[] HatAndHairTags =
+	[
+		nameof( Clothing.ClothingCategory.Hat ),
+		nameof( Clothing.ClothingCategory.HatCap ),
+		nameof( Clothing.ClothingCategory.HatBeanie ),
+		nameof( Clothing.ClothingCategory.HatCostume ),
+		nameof( Clothing.ClothingCategory.HatSpecial ),
+		nameof( Clothing.ClothingCategory.Headwear ),
+		nameof( Clothing.ClothingCategory.HeadSpecial ),
+		nameof( Clothing.ClothingCategory.Hair ),
+		nameof( Clothing.ClothingCategory.HairShort ),
+		nameof( Clothing.ClothingCategory.HairMedium ),
+		nameof( Clothing.ClothingCategory.HairLong )
+	];
+
 	public void SetHatVisible( bool visible )
 	{
-		foreach (var go in GameObject.Children.Where(go => go.Tags.Has( Clothing.ClothingCategory.Hat.ToString() ) ||
-		                                                   go.Tags.Has( Clothing.ClothingCategory.Hair.ToString() )))
+		// Human-rigged/community cosmetics are parented under the head bone object rather than
+		// directly under the grub root, so search all descendants (not just GameObject.Children).
+		foreach ( var go in GameObject.GetAllObjects( false ) )
 		{
+			if ( !go.IsValid() || go == GameObject )
+				continue;
+
+			var isHatOrHair = false;
+			foreach ( var tag in HatAndHairTags )
+			{
+				if ( go.Tags.Has( tag ) )
+				{
+					isHatOrHair = true;
+					break;
+				}
+			}
+
+			if ( !isHatOrHair )
+				continue;
+
 			if ( go.Components.TryGet<SkinnedModelRenderer>( out var renderer, FindMode.EverythingInSelf ) )
 			{
 				renderer.Enabled = visible;
