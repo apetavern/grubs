@@ -25,7 +25,18 @@
         <div @ref="MenuBody" class="body">
             <div class="game-info">
                 <label class="lobby">Lobby</label>
-                <label class="gamemode-name">@BaseGameMode.Current.Name</label>
+                @if (IsHost())
+                {
+                    <div class="gamemode-picker">
+                        <button class="mode-arrow" onclick=@(() => CycleMatchMode(-1))><i>chevron_left</i></button>
+                        <button class="gamemode-name-btn" onclick=@(() => CycleMatchMode(1))>@BaseGameMode.Current.Name</button>
+                        <button class="mode-arrow" onclick=@(() => CycleMatchMode(1))><i>chevron_right</i></button>
+                    </div>
+                }
+                else
+                {
+                    <label class="gamemode-name">@BaseGameMode.Current.Name</label>
+                }
             </div>
             <div class="player-cards">
                 @foreach (var player in Player.All)
@@ -154,6 +165,25 @@
         GameRulesPanel?.SetClass("hide", false);
     }
 
+    private void CycleMatchMode(int delta)
+    {
+        if (!IsHost())
+            return;
+
+        var modes = Enum.GetValues<GrubsConfig.MatchMode>();
+        var current = (BaseGameMode.Current as FreeForAll)?.ActiveMatchMode ?? GrubsConfig.SelectedMatchMode;
+        var idx = Array.IndexOf(modes, current);
+        if (idx < 0) idx = 0;
+        var next = modes[(idx + delta + modes.Length) % modes.Length];
+
+        if (BaseGameMode.Current is FreeForAll ffa)
+            ffa.SetMatchMode(next);
+        else
+            GrubsConfig.SelectedMatchMode = next;
+
+        StateHasChanged();
+    }
+
     private void OpenTerrainSettings()
     {
         if (!IsHost())
@@ -184,7 +214,6 @@
         if (IsHost() && Player.All.Count() == 1)
         {
             GrubsConfig.KeepGameAlive = true;
-            GrubsConfig.InfiniteAmmo = true;
             BaseGameMode.Current.IsSandboxMode = true;
             BaseGameMode.Current.Start();
         }
@@ -203,6 +232,6 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(IsHidden, Connection.All?.Count, Player.All.Count(), GrubsConfig.TerrainLength, GrubsConfig.WorldTerrainType);
+        return HashCode.Combine(IsHidden, BaseGameMode.Current?.Name, Connection.All?.Count, Player.All.Count(), GrubsConfig.TerrainLength, GrubsConfig.WorldTerrainType);
     }
 }

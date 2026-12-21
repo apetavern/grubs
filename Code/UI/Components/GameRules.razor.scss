@@ -113,8 +113,19 @@ GameRules {
     }
   }
 
+  .mode-description {
+    background-color: darken(rgb(233, 239, 232), 42%);
+    color: #e9efe8;
+    padding: 8px 14px;
+    border-radius: 4px;
+    font-size: 17px;
+    text-shadow: 1px 1px black;
+    flex-shrink: 0;
+  }
+
   .terrain-type-picker {
     flex-direction: row;
+    flex-shrink: 0;
     width: 100%;
     gap: 0;
     border-radius: 4px;

@@ -1,6 +1,7 @@
 ﻿@inherits Panel
 
 @using Grubs
+@using Grubs.Systems.GameMode
 @using Grubs.Terrain;
 @using Grubs.UI.Components
 @using Grubs.UI.GameLanding
@@ -32,6 +33,21 @@
         <div class="scrollable @(SelectedTab == "terrain" ? "terrain-tab" : "")">
             @if (SelectedTab == "rules")
             {
+                <div class="terrain-type-picker">
+                    <button class="terrain-type-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.FreeForAll ? "selected" : "")"
+                            onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.FreeForAll))>
+                        <i>groups</i>Free For All
+                    </button>
+                    <button class="terrain-type-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.Scavenger ? "selected" : "")"
+                            onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.Scavenger))>
+                        <i>inventory_2</i>Scavenger
+                    </button>
+                    <button class="terrain-type-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.RopeAndMelee ? "selected" : "")"
+                            onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.RopeAndMelee))>
+                        <i>sports_mma</i>Rope &amp; Melee
+                    </button>
+                </div>
+                <div class="mode-description">@GetMatchModeDescription()</div>
                 <ControlInput class="control-wrap" Label="Grub Count: @(GrubsConfig.GrubCount)">
                     <Control>
                         <SliderControl Min=@(1) Max=@(10) Value:bind=@GrubsConfig.GrubCount style="cursor: none" />
@@ -198,6 +214,23 @@
         StateHasChanged();
     }
 
+    private void MatchModeChanged(GrubsConfig.MatchMode mode)
+    {
+        if (BaseGameMode.Current is FreeForAll ffa)
+            ffa.SetMatchMode(mode);
+        else
+            GrubsConfig.SelectedMatchMode = mode;
+
+        StateHasChanged();
+    }
+
+    private static string GetMatchModeDescription() => GrubsConfig.SelectedMatchMode switch
+    {
+        GrubsConfig.MatchMode.Scavenger => "Start with Ninja Rope, Baseball Bat, Blowtorch, and 1 Dynamite. Extra crates drop every turn (plus 4 at match start) — scramble for weapons!",
+        GrubsConfig.MatchMode.RopeAndMelee => "Infinite Ninja Rope, Baseball Bat, and Brass Knuckles with close-quarters traps & weapons. Crates stay within the Rope & Melee pool.",
+        _ => "Classic Grubs: full starting arsenal and escalating crate drops over the match."
+    };
+
     private void TerrainTypeChanged(int value)
     {
         GrubsConfig.WorldTerrainType = (GrubsConfig.TerrainType)value;
@@ -262,6 +295,6 @@
         var terrainGen = GrubsConfig.TerrainLength + GrubsConfig.TerrainHeight + GrubsConfig.TerrainAmplitude + GrubsConfig.TerrainFrequency + GrubsConfig.TerrainNoiseZoom;
         var terrainOpts = HashCode.Combine((int)GrubsConfig.WorldTerrainType, (int)GrubsConfig.WorldTerrainTexture, GrubsConfig.WorldMapId ?? "");
         var suddenDeath = GrubsConfig.SuddenDeathDelay;
-        return HashCode.Combine(SelectedTab, GrubsConfig.GrubCount, GrubsConfig.TurnDuration, crateOdds, terrainGen, terrainOpts, suddenDeath, GrubsConfig.WindEnabled);
+        return HashCode.Combine(SelectedTab, GrubsConfig.SelectedMatchMode, GrubsConfig.GrubCount, GrubsConfig.TurnDuration, crateOdds, terrainGen, terrainOpts, HashCode.Combine(suddenDeath, GrubsConfig.WindEnabled));
     }
 }

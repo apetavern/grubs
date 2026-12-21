@@ -16,7 +16,15 @@ public sealed class FreeForAll : BaseGameMode
 {
 	private static readonly Logger Log = new( "FreeForAll" );
 	
-	public override string Name => "Free For All";
+	public override string Name => ActiveMatchMode switch
+	{
+		GrubsConfig.MatchMode.Scavenger => "Scavenger",
+		GrubsConfig.MatchMode.RopeAndMelee => "Rope & Melee",
+		_ => "Free For All"
+	};
+
+	[Sync( SyncFlags.FromHost )]
+	public GrubsConfig.MatchMode ActiveMatchMode { get; private set; } = GrubsConfig.MatchMode.FreeForAll;
 	
 	[Sync( SyncFlags.FromHost )]
 	public FreeForAllState State { get; set; } = FreeForAllState.Lobby;
@@ -67,8 +75,26 @@ public sealed class FreeForAll : BaseGameMode
 		Log.Info( $"{Name} mode initializing." );
 
 		State = FreeForAllState.Lobby;
+		ActiveMatchMode = GrubsConfig.SelectedMatchMode;
 
 		GrubsTerrain.Instance.Init();
+	}
+
+	public void SetMatchMode( GrubsConfig.MatchMode mode )
+	{
+		GrubsConfig.SelectedMatchMode = mode;
+
+		if ( Networking.IsHost && State == FreeForAllState.Lobby )
+			ActiveMatchMode = mode;
+	}
+
+	public static bool IsAllowedInRopeAndMeleeCrate( Equipment.EquipmentResource resource )
+	{
+		var name = resource?.Name?.ToLowerInvariant() ?? "";
+		return name is
+			"ninja rope" or "jetpack" or "girder" or "blowtorch" or "teleporter" or
+			"baseball bat" or "brass knuckles" or "dynamite" or "landmine" or
+			"shotgun" or "flamethrower" or "gas spray" or "petrol bomb" or "gas grenade";
 	}
 
 	protected override void OnModeStarted()
@@ -84,6 +110,7 @@ public sealed class FreeForAll : BaseGameMode
 		GrubCount = GrubsConfig.GrubCount;
 		RoundsUntilSuddenDeath = GrubsConfig.SuddenDeathDelay;
 		TurnsPlayed = 0;
+		ActiveMatchMode = IsSandboxMode ? GrubsConfig.MatchMode.FreeForAll : GrubsConfig.SelectedMatchMode;
 
 		// Finalize the host's add-on session configuration before round start.
 		AddonManager.Current?.PrepareForRoundStart();
@@ -92,6 +119,11 @@ public sealed class FreeForAll : BaseGameMode
 		foreach ( var player in Players )
 		{
 			InitializePlayer( player );
+		}
+
+		if ( ActiveMatchMode == GrubsConfig.MatchMode.Scavenger )
+		{
+			SpawnStartingScavengerCrates();
 		}
 
 		RotateActivePlayer();
@@ -121,6 +153,7 @@ public sealed class FreeForAll : BaseGameMode
 			{
 				Log.Info( "GameOver state time elapsed. Moving to Lobby state." );
 				State = FreeForAllState.Lobby;
+				ActiveMatchMode = GrubsConfig.SelectedMatchMode;
 			}
 		}
 	}
@@ -236,7 +269,8 @@ public sealed class FreeForAll : BaseGameMode
 		
 		var inv = player.Components.Get<Inventory>();
 		inv.Player = player;
-		inv.InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "" );
+		var infiniteAmmo = IsSandboxMode || GrubsConfig.InfiniteAmmo;
+		inv.InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "", (int)ActiveMatchMode, infiniteAmmo );
 			
 		PlayerQueue.Add( player );
 	}
@@ -367,19 +401,53 @@ public sealed class FreeForAll : BaseGameMode
 		SuddenDeathEffectEnded = false;
 	}
 
+	private void SpawnStartingScavengerCrates()
+	{
+		if ( !GrubsTerrain.Instance.IsValid() || !CrateUtility.Instance.IsValid() )
+			return;
+
+		for ( var i = 0; i < 4; i++ )
+		{
+			var crate = CrateUtility.Instance.SpawnCrate( DropType.Weapon );
+			crate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
+		}
+
+		for ( var i = 0; i < 2; i++ )
+		{
+			var toolCrate = CrateUtility.Instance.SpawnCrate( DropType.Tool );
+			toolCrate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
+		}
+	}
+
 	private async Task ResolveCrates()
 	{
 		CratesSpawnStarted = true;
-		
-		await RollCrateSpawn( DropType.Weapon,
-			GetEscalatedCrateChance( GrubsConfig.WeaponCrateChancePerTurn, 0.02f, 0.50f ),
-			"A weapon crate has been spawned!" );
-		await RollCrateSpawn( DropType.Health,
-			GetEscalatedCrateChance( GrubsConfig.HealthCrateChancePerTurn, 0.01f, 0.25f ),
-			"A health crate has been spawned!" );
-		await RollCrateSpawn( DropType.Tool,
-			GetEscalatedCrateChance( GrubsConfig.ToolCrateChancePerTurn, 0.015f, 0.35f ),
-			"A tool crate has been spawned!" );
+
+		if ( ActiveMatchMode == GrubsConfig.MatchMode.Scavenger )
+		{
+			await RollCrateSpawn( DropType.Weapon, 1f, "A weapon crate has been spawned!", 1f );
+			await RollCrateSpawn( DropType.Weapon, 0.65f, "A bonus weapon crate has been spawned!", 1f );
+			await RollCrateSpawn( DropType.Tool, 0.45f, "A tool crate has been spawned!", 1f );
+			await RollCrateSpawn( DropType.Health, 0.25f, "A health crate has been spawned!", 1f );
+		}
+		else if ( ActiveMatchMode == GrubsConfig.MatchMode.RopeAndMelee )
+		{
+			await RollCrateSpawn( DropType.Weapon, 0.55f, "A weapon crate has been spawned!", 1.5f );
+			await RollCrateSpawn( DropType.Tool, 0.35f, "A tool crate has been spawned!", 1.5f );
+			await RollCrateSpawn( DropType.Health, 0.20f, "A health crate has been spawned!", 1.5f );
+		}
+		else
+		{
+			await RollCrateSpawn( DropType.Weapon,
+				GetEscalatedCrateChance( GrubsConfig.WeaponCrateChancePerTurn, 0.02f, 0.50f ),
+				"A weapon crate has been spawned!" );
+			await RollCrateSpawn( DropType.Health,
+				GetEscalatedCrateChance( GrubsConfig.HealthCrateChancePerTurn, 0.01f, 0.25f ),
+				"A health crate has been spawned!" );
+			await RollCrateSpawn( DropType.Tool,
+				GetEscalatedCrateChance( GrubsConfig.ToolCrateChancePerTurn, 0.015f, 0.35f ),
+				"A tool crate has been spawned!" );
+		}
 
 		CratesResolved = true;
 	}
@@ -393,10 +461,8 @@ public sealed class FreeForAll : BaseGameMode
 		return MathF.Min( scaled, MathF.Max( baseChance, maxChance ) );
 	}
 
-	private async Task RollCrateSpawn( DropType dropType, float chance, string message )
+	private async Task RollCrateSpawn( DropType dropType, float chance, string message, float crateSpawnDelay = 2f )
 	{
-		const float crateSpawnDelay = 2f;
-		
 		if ( Game.Random.Float( 1f ) >= chance )
 			return;
 
@@ -501,6 +567,11 @@ public sealed class FreeForAll : BaseGameMode
 		Log.Info( "Resetting FFA mode to defaults." );
 
 		State = FreeForAllState.GameOver;
+
+		// Clear mode flags first so cleanup exceptions can never leak sandbox settings into the next match.
+		GrubsConfig.InfiniteAmmo = false;
+		GrubsConfig.KeepGameAlive = false;
+		IsSandboxMode = false;
 		
 		PlayerQueue.Clear();
 		ActivePlayer = null;
@@ -531,10 +602,6 @@ public sealed class FreeForAll : BaseGameMode
 		
 		_rotateCount = 0;
 		TurnsPlayed = 0;
-
-		GrubsConfig.InfiniteAmmo = false;
-		GrubsConfig.KeepGameAlive = false;
-		IsSandboxMode = false;
 		
 		GrubsTerrain.Instance.Init();
 	}

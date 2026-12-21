@@ -155,6 +155,32 @@ public static class CrateDrops
 		return GetToolTable().Roll();
 	}
 
+	public static EquipmentResource RollFiltered( EquipmentType type, Func<EquipmentResource, bool> predicate )
+	{
+		var table = type == EquipmentType.Tool ? GetToolTable() : GetWeaponTable();
+		if ( table.IsEmpty || predicate is null )
+			return table.Roll();
+
+		var filtered = table.Entries.Where( e => e.Resource is not null && predicate( e.Resource ) ).ToList();
+		if ( filtered.Count == 0 )
+			return table.Roll();
+
+		var totalWeight = filtered.Sum( e => e.EffectiveWeight );
+		if ( totalWeight <= 0f || float.IsNaN( totalWeight ) || float.IsInfinity( totalWeight ) )
+			return filtered[^1].Resource;
+
+		var roll = Game.Random.Float( 0f, totalWeight );
+		var accum = 0f;
+		foreach ( var entry in filtered )
+		{
+			accum += entry.EffectiveWeight;
+			if ( roll <= accum )
+				return entry.Resource;
+		}
+
+		return filtered[^1].Resource;
+	}
+
 	[ConCmd( "gr_show_droprates" )]
 	public static void ShowDropRates()
 	{

@@ -3,6 +3,7 @@ using Grubs.Common;
 using Grubs.Equipment;
 using Grubs.Equipment.Weapons;
 using Grubs.Pawn;
+using Grubs.Systems.GameMode;
 using Grubs.Systems.Pawn.Grubs;
 
 namespace Grubs.Systems.Pawn;
@@ -48,11 +49,15 @@ public sealed class Inventory : LocalComponent<Inventory>
 		if ( !Networking.IsHost )
 			return;
 
-		InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "" );
+		var ffa = BaseGameMode.Current as GameMode.FreeForAll;
+		var mode = ffa.IsValid() ? ffa.ActiveMatchMode : GrubsConfig.SelectedMatchMode;
+		var infiniteAmmo = (ffa.IsValid() && ffa.IsSandboxMode) || GrubsConfig.InfiniteAmmo;
+
+		InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "", (int)mode, infiniteAmmo );
 	}
 
 	[Rpc.Owner( NetFlags.HostOnly )]
-	public void InitializeWeapons( string addonSessionJson )
+	public void InitializeWeapons( string addonSessionJson, int matchModeValue = 0, bool infiniteAmmo = false )
 	{
 		if ( IsProxy )
 			return;
@@ -63,7 +68,9 @@ public sealed class Inventory : LocalComponent<Inventory>
 			return;
 		}
 
-		var infiniteAmmo = GrubsConfig.InfiniteAmmo;
+		var matchMode = Enum.IsDefined( typeof( GrubsConfig.MatchMode ), matchModeValue )
+			? (GrubsConfig.MatchMode)matchModeValue
+			: GrubsConfig.MatchMode.FreeForAll;
 
 		EquipmentActive = false;
 
@@ -79,7 +86,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 				continue;
 			}
 
-			TryAddSpawnedEquipment( go, infiniteAmmo );
+			TryAddSpawnedEquipment( go, infiniteAmmo, matchMode );
 		}
 
 		var config = string.IsNullOrEmpty( addonSessionJson )
@@ -96,7 +103,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 				continue;
 			}
 
-			TryAddSpawnedEquipment( go, infiniteAmmo );
+			TryAddSpawnedEquipment( go, infiniteAmmo, matchMode );
 		}
 
 		SortEquipment();
@@ -108,7 +115,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 		}
 	}
 
-	private bool TryAddSpawnedEquipment( GameObject go, bool infiniteAmmo )
+	private bool TryAddSpawnedEquipment( GameObject go, bool infiniteAmmo, GrubsConfig.MatchMode matchMode )
 	{
 		go.NetworkSpawn();
 
@@ -125,11 +132,46 @@ public sealed class Inventory : LocalComponent<Inventory>
 		equipment.SlotIndex = Equipment.Count - 1;
 
 		if ( infiniteAmmo )
-			equipment.Ammo = -1;
+			equipment.SetInitialAmmo( -1 );
+		else if ( matchMode != GrubsConfig.MatchMode.FreeForAll )
+			equipment.SetInitialAmmo( GetMatchModeStartingAmmo( matchMode, equipment.Data ) );
 
 		equipment.Initialize( Player );
 		equipment.Holster();
 		return true;
+	}
+
+	private static int GetMatchModeStartingAmmo( GrubsConfig.MatchMode mode, EquipmentResource data )
+	{
+		var name = data?.Name?.ToLowerInvariant() ?? "";
+
+		return mode switch
+		{
+			GrubsConfig.MatchMode.Scavenger => name switch
+			{
+				"smoke break" => -1,
+				"ninja rope" => -1,
+				"baseball bat" => -1,
+				"blowtorch" => 4,
+				"dynamite" => 1,
+				_ => 0
+			},
+			GrubsConfig.MatchMode.RopeAndMelee => name switch
+			{
+				"smoke break" => -1,
+				"ninja rope" => -1,
+				"baseball bat" => -1,
+				"brass knuckles" => -1,
+				"jetpack" => 2,
+				"girder" => 2,
+				"blowtorch" => 4,
+				"dynamite" => 2,
+				"landmine" => 2,
+				"shotgun" => 1,
+				_ => 0
+			},
+			_ => data?.DefaultAmmo ?? 0
+		};
 	}
 
 	private void SortEquipment()

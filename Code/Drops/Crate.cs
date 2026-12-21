@@ -1,6 +1,7 @@
 ﻿using Grubs.Equipment;
 using Grubs.Helpers;
 using Grubs.Pawn;
+using Grubs.Systems.GameMode;
 using Grubs.Systems.Pawn.Grubs;
 
 namespace Grubs.Drops;
@@ -37,7 +38,16 @@ public sealed class Crate : Component, Component.ITriggerListener
 		if ( Connection.Local != other.GameObject.Root.Network.Owner )
 			return;
 
-		var equipmentResource = isTool ? CrateDrops.RollTool() : CrateDrops.RollWeapon();
+		EquipmentResource equipmentResource;
+		if ( BaseGameMode.Current is FreeForAll ffa && ffa.ActiveMatchMode == GrubsConfig.MatchMode.RopeAndMelee )
+		{
+			var type = isTool ? EquipmentType.Tool : EquipmentType.Weapon;
+			equipmentResource = CrateDrops.RollFiltered( type, FreeForAll.IsAllowedInRopeAndMeleeCrate );
+		}
+		else
+		{
+			equipmentResource = isTool ? CrateDrops.RollTool() : CrateDrops.RollWeapon();
+		}
 
 		if ( equipmentResource is null )
 		{

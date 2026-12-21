@@ -38,12 +38,20 @@ public class Equipment : Component
 	// public bool Unlocked => RoundsUntilUnlock == 0 || Ammo == -1;
 	public bool IsAvailable => Ammo != 0;
 
+	private bool _initialAmmoSet;
+
+	public void SetInitialAmmo( int ammo )
+	{
+		Ammo = ammo;
+		_initialAmmoSet = true;
+	}
+
 	protected override void OnStart()
 	{
 		base.OnStart();
 
-		// If we've set ammo before OnStart (e.g. Infinite Ammo), don't overwrite it.
-		if ( Ammo != -1 )
+		// If we've set ammo before OnStart (e.g. Infinite Ammo or match mode loadout), don't overwrite it.
+		if ( !_initialAmmoSet && Ammo != -1 )
 			Ammo = Data.DefaultAmmo;
 
 		Holster();

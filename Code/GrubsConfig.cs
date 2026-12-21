@@ -8,6 +8,19 @@ public static class GrubsConfig
 	[ConVar( "grubs_game" )]
 	public static string Gamemode { get; set; } = "FreeForAll";
 
+	public enum MatchMode
+	{
+		FreeForAll = 0,
+		Scavenger = 1,
+		RopeAndMelee = 2
+	}
+
+	/// <summary>
+	/// The match preset to play within Free For All.
+	/// </summary>
+	[ConVar( "gr_match_mode" )]
+	public static MatchMode SelectedMatchMode { get; set; } = MatchMode.FreeForAll;
+
 	/// <summary>
 	/// The minimum amount of players needed to start the game.
 	/// </summary>
