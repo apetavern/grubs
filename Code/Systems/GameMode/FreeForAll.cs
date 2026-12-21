@@ -42,6 +42,7 @@ public sealed class FreeForAll : BaseGameMode
 	private TimeUntil TimeUntilNextDequeue { get; set; }
 	
 	private int RoundsUntilSuddenDeath { get; set; }
+	private int TurnsPlayed { get; set; }
 	
 	/// <summary>
 	/// The amount of time elapsed since we started changing turns.
@@ -82,6 +83,7 @@ public sealed class FreeForAll : BaseGameMode
 		
 		GrubCount = GrubsConfig.GrubCount;
 		RoundsUntilSuddenDeath = GrubsConfig.SuddenDeathDelay;
+		TurnsPlayed = 0;
 
 		// Finalize the host's add-on session configuration before round start.
 		AddonManager.Current?.PrepareForRoundStart();
@@ -245,6 +247,7 @@ public sealed class FreeForAll : BaseGameMode
 		
 		if ( ActivePlayer.IsValid() )
 			ActivePlayer.OnTurnEnd(ActivePlayer.ActiveGrub);
+		TurnsPlayed++;
 		TimeSinceTurnChangeStarted = 0;
 		TurnIsChanging = true;
 	}
@@ -368,13 +371,26 @@ public sealed class FreeForAll : BaseGameMode
 	{
 		CratesSpawnStarted = true;
 		
-		await RollCrateSpawn( DropType.Weapon, GrubsConfig.WeaponCrateChancePerTurn,
+		await RollCrateSpawn( DropType.Weapon,
+			GetEscalatedCrateChance( GrubsConfig.WeaponCrateChancePerTurn, 0.02f, 0.50f ),
 			"A weapon crate has been spawned!" );
-		await RollCrateSpawn( DropType.Health, GrubsConfig.HealthCrateChancePerTurn,
+		await RollCrateSpawn( DropType.Health,
+			GetEscalatedCrateChance( GrubsConfig.HealthCrateChancePerTurn, 0.01f, 0.25f ),
 			"A health crate has been spawned!" );
-		await RollCrateSpawn( DropType.Tool, GrubsConfig.ToolCrateChancePerTurn, "A tool crate has been spawned!" );
+		await RollCrateSpawn( DropType.Tool,
+			GetEscalatedCrateChance( GrubsConfig.ToolCrateChancePerTurn, 0.015f, 0.35f ),
+			"A tool crate has been spawned!" );
 
 		CratesResolved = true;
+	}
+
+	private float GetEscalatedCrateChance( float baseChance, float perTurnBonus, float maxChance )
+	{
+		if ( baseChance <= 0f )
+			return 0f;
+
+		var scaled = baseChance + Math.Max( 0, TurnsPlayed - 1 ) * perTurnBonus;
+		return MathF.Min( scaled, MathF.Max( baseChance, maxChance ) );
 	}
 
 	private async Task RollCrateSpawn( DropType dropType, float chance, string message )
@@ -514,6 +530,7 @@ public sealed class FreeForAll : BaseGameMode
 			} );
 		
 		_rotateCount = 0;
+		TurnsPlayed = 0;
 
 		GrubsConfig.InfiniteAmmo = false;
 		GrubsConfig.KeepGameAlive = false;
