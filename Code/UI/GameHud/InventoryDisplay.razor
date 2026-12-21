@@ -20,23 +20,24 @@
         @if (HasAddonEquipment)
         {
             <div class="inventory-tabs">
-                <button class="inventory-tab @(!ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(false))>
+                <button class="@(ShowAddonsTab ? "inventory-tab" : "inventory-tab selected")" onclick=@(() => SetTab(false))>
                     Built-in
                 </button>
-                <button class="inventory-tab @(ShowAddonsTab ? "selected" : "")" onclick=@(() => SetTab(true))>
+                <button class="@(ShowAddonsTab ? "inventory-tab selected" : "inventory-tab")" onclick=@(() => SetTab(true))>
                     Add-ons
                 </button>
             </div>
         }
     </div>
-    <div class="body">
+    <div class="body" @key=@(ShowAddonsTab ? "addons" : "builtin")>
         @foreach (var row in VisibleRows)
         {
             <div class="inventory-row">
                 @foreach (var equipment in row)
                 {
                     <div 
-                        class="inventory-square @(equipment.Ammo == 0 ? "disabled" : "")"
+                        @key=@equipment.Id
+                        class="@(equipment.Ammo == 0 ? "inventory-square disabled" : "inventory-square")"
                         onclick=@(() => OnInventoryItemClicked(equipment))
                         onmouseover=@(() => HoveredEquipment = equipment)
                     >
@@ -126,15 +127,16 @@
         Cursor.Enabled( "inventory", showInventory );
         SetClass( "show", showInventory );
 
-        if (!showInventory && ShowAddonsTab)
+        if (!showInventory && HoveredEquipment is not null)
         {
-            ShowAddonsTab = false;
             HoveredEquipment = null;
+            StateHasChanged();
         }
         else if (showInventory && ShowAddonsTab && !HasAddonEquipment)
         {
             ShowAddonsTab = false;
             HoveredEquipment = null;
+            StateHasChanged();
         }
     }
 
@@ -151,6 +153,6 @@
         var equipment = Inventory?.Equipment;
         var totalCount = equipment?.Count ?? 0;
         var addonCount = equipment?.Count(IsAddonEquipment) ?? 0;
-        return HashCode.Combine(Inventory, Inventory?.GetHashCode(), ShowAddonsTab, totalCount, addonCount);
+        return HashCode.Combine(Inventory, Inventory?.GetHashCode(), ShowAddonsTab, totalCount, addonCount, HoveredEquipment);
     }
 }
