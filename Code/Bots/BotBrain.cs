@@ -63,6 +63,8 @@ public sealed class BotBrain : Component
 	private int _jitteredCharge;
 
 	private bool _targetingClickSent;
+	private bool _homingStage2Started;
+	private TimeSince _timeInHomingStage2;
 	private bool _goatLaunchSent;
 	private float _goatClosestEnemyDist = float.MaxValue;
 	private bool _retreatPlanned;
@@ -261,6 +263,7 @@ public sealed class BotBrain : Component
 		_graph = null;
 		_navigator.Clear();
 		_targetingClickSent = false;
+		_homingStage2Started = false;
 		_goatLaunchSent = false;
 		_goatClosestEnemyDist = float.MaxValue;
 		_retreatPlanned = false;
@@ -353,11 +356,24 @@ public sealed class BotBrain : Component
 		if ( _plan == null || !_plan.Solution.Valid )
 			return;
 
+		var eqName = _plan.Equipment?.Data?.Name?.ToLowerInvariant() ?? "";
+		var isHoming = eqName.Contains( "homing" );
+
 		_aimAngleNoise = Game.Random.Float( -diff.AimAngleJitterDeg, diff.AimAngleJitterDeg );
 		_jitteredPitch = (_plan.Solution.TargetPitch + _aimAngleNoise).Clamp( -80f, 75f );
 
-		var chargeNoise = Game.Random.Float( -diff.ChargeErrorPercent, diff.ChargeErrorPercent );
-		_jitteredCharge = (int)(_plan.Solution.TargetCharge + chargeNoise).Clamp( 15f, 100f );
+		var chargeError = isHoming ? MathF.Min( diff.ChargeErrorPercent, 5f ) : diff.ChargeErrorPercent;
+		var chargeNoise = Game.Random.Float( -chargeError, chargeError );
+		_jitteredCharge = (int)(_plan.Solution.TargetCharge + chargeNoise).Clamp( 15f, isHoming ? 68f : 100f );
+
+		if ( isHoming )
+		{
+			// Keep homing bazooka launches aimed steeply upward even on lower difficulties.
+			var facing = _plan.Solution.Facing == 0 ? 1 : _plan.Solution.Facing;
+			_jitteredPitch = facing == 1
+				? MathF.Min( _jitteredPitch, -52f )
+				: MathF.Max( _jitteredPitch, 52f );
+		}
 	}
 
 	private void TickMoving( Grub grub, PlayerInput input, FreeForAll ffa, BotDifficultySettings diff )
@@ -481,6 +497,7 @@ public sealed class BotBrain : Component
 		if ( _timeInState >= 0.25f )
 		{
 			_targetingClickSent = false;
+			_homingStage2Started = false;
 			_goatLaunchSent = false;
 			_goatClosestEnemyDist = float.MaxValue;
 			PauseThen( Game.Random.Float( 0.55f, 1.2f ), BotState.Aiming, ffa );
@@ -722,6 +739,12 @@ public sealed class BotBrain : Component
 			// Stage 2 for Homing Bazooka (switched to FiringType.Charged after target lock!)
 			if ( targeting.FiringType == FiringType.Charged )
 			{
+				if ( !_homingStage2Started )
+				{
+					_homingStage2Started = true;
+					_timeInHomingStage2 = 0f;
+				}
+
 				CameraFocusPoint = Vector3.Zero;
 				var pc = grub.PlayerController;
 				var desiredFacing = _plan.Solution.Facing == 0 ? 1 : _plan.Solution.Facing;
@@ -732,8 +755,19 @@ public sealed class BotBrain : Component
 				}
 				input.BotAnalogMove = Vector3.Zero;
 
-				if ( !targeting.IsCharging && !SmoothAimTowardPitch( pc, input, _jitteredPitch, diff.AimSpeedDegPerSec ) && _timeInState < 2.2f )
+				if ( !targeting.IsCharging && !SmoothAimTowardPitch( pc, input, _jitteredPitch, diff.AimSpeedDegPerSec ) )
+				{
+					if ( _timeInHomingStage2 < 3.5f )
+						return;
+
+					// Failed to reach our steep open-air launch pitch in time; abort instead of shooting into a wall.
+					input.BotLookInput = 0f;
+					input.SetFireDown( false );
+					if ( BotPlayer.Inventory.IsValid() && targeting.TimesUsed <= 0f )
+						BotPlayer.Inventory.HolsterActive();
+					EndTurnSafely( grub, ffa );
 					return;
+				}
 
 				input.BotLookInput = 0f;
 				if ( targeting.CurrentCharge < _jitteredCharge )

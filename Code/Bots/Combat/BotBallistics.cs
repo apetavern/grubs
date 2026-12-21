@@ -714,31 +714,199 @@ public static class BotBallistics
 			return BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, Vector3.Zero, targetPos, 90f, 180f, enemies, friendlies );
 		}
 
-		// 4. Homing Bazooka: lock open-air cursor near enemy, launch upward into clear sky.
+		// 4. Homing Bazooka: requires full open sky above both shooter and target, plus a clear
+		// pre-homing ballistic arc (~1.1s before homing engages) and unobstructed homing corridor.
 		if ( name.Contains( "homing" ) )
 		{
-			var cursor = (targetPos + Vector3.Up * 28f).WithY( PlayPlaneY );
-			var muzzle = (standPos + Vector3.Up * 24f).WithY( PlayPlaneY );
-			var facing = targetPos.x >= standPos.x ? 1 : -1;
+			return SolveHomingBazooka( scene, shooter, standPos, primaryTarget, enemies, friendlies, targetPos, ceilingThickness, maxHeight, windForce );
+		}
 
-			// Pick an upward launch direction with at least 180u clearance for the 1s pre-homing arc.
-			foreach ( var elev in new[] { 65f, 50f, 75f, 35f } )
+		return default;
+	}
+
+	private static AimSolution SolveHomingBazooka(
+		Scene scene,
+		Grub shooter,
+		Vector3 standPos,
+		Grub primaryTarget,
+		List<Grub> enemies,
+		List<Grub> friendlies,
+		Vector3 targetPos,
+		float targetCeilingThickness,
+		float maxHeight,
+		float windForce )
+	{
+		// Reject targets under any roof, tunnel, or ceiling.
+		if ( targetCeilingThickness > 0f )
+			return default;
+
+		var muzzle = GetGrubCenterAt( shooter, standPos );
+		var dist = Vector3.DistanceBetween( muzzle, targetPos );
+		if ( dist < 240f )
+			return default;
+
+		// Require full open sky directly above the target.
+		var targetSky = scene.Trace.Ray( targetPos + Vector3.Up * 16f, new Vector3( targetPos.x, PlayPlaneY, maxHeight ) )
+			.Size( 12f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		if ( targetSky.Hit )
+			return default;
+
+		// Require full open sky directly above the shooter (no overhang/cave roof).
+		var shooterSky = scene.Trace.Ray( muzzle + Vector3.Up * 16f, new Vector3( muzzle.x, PlayPlaneY, maxHeight ) )
+			.Size( 12f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		if ( shooterSky.Hit )
+			return default;
+
+		// Cursor sits in open air just above the target.
+		var cursor = (targetPos + Vector3.Up * 36f).WithY( PlayPlaneY );
+		if ( shooter.CharacterController.IsValid() )
+		{
+			var cursorBox = scene.Trace.Box( shooter.CharacterController.BoundingBox, cursor, cursor )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
+				.Run();
+			if ( cursorBox.Hit )
+				return default;
+		}
+
+		// Ensure the target isn't wedged inside a narrow pocket/wall nook.
+		Vector3[] pocketChecks =
+		[
+			Vector3.Forward * 80f,
+			Vector3.Backward * 80f,
+			Vector3.Up * 110f,
+			(Vector3.Forward + Vector3.Up).Normal * 100f,
+			(Vector3.Backward + Vector3.Up).Normal * 100f
+		];
+		foreach ( var offset in pocketChecks )
+		{
+			var tr = scene.Trace.Ray( cursor, cursor + offset )
+				.Size( 8f )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+			if ( tr.Hit )
+				return default;
+		}
+
+		var facing = targetPos.x >= standPos.x ? 1 : -1;
+
+		// Use steep upward angles (all inside [-80, 75] for both facings) and moderate charges
+		// so the missile arcs cleanly into open sky instead of slamming into walls.
+		float[] elevations = [72f, 64f, 56f];
+		int[] charges = [42, 52, 62];
+
+		foreach ( var elev in elevations )
+		{
+			var pitch = facing == 1 ? -elev : elev;
+			var dir = PitchToDirection( facing, pitch );
+
+			// Check straight barrel/launch clearance along both target angle and slightly flatter jitter angle.
+			var jitterDir = PitchToDirection( facing, facing == 1 ? -(elev - 8f) : (elev - 8f) );
+			var straightClear = scene.Trace.Ray( muzzle + dir * 16f, muzzle + dir * 480f )
+				.Size( 14f )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+			var jitterClear = scene.Trace.Ray( muzzle + jitterDir * 16f, muzzle + jitterDir * 360f )
+				.Size( 12f )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+			if ( straightClear.Hit || jitterClear.Hit )
+				continue;
+
+			foreach ( var charge in charges )
 			{
-				var pitch = facing == 1 ? -elev : elev;
-				var dir = PitchToDirection( facing, pitch );
-				var clearTr = scene.Trace.Ray( muzzle + dir * 16f, muzzle + dir * 220f )
-					.Size( 8f )
+				// Simulate conservative pre-homing flight (~1.1s for TimeBeforeHoming = 1.0s + margin).
+				var lockPoint = SimulateHomingPreLock( scene, shooter, muzzle, dir, charge, windForce, 1.1f );
+				if ( !lockPoint.HasValue )
+					continue;
+
+				// Also check the homing approach corridor from the lock point (and slightly lower to account
+				// for the missile's wide turning radius) to the cursor so it won't clip a hill or ledge.
+				var approachClear = scene.Trace.Ray( lockPoint.Value, cursor )
+					.Size( 16f )
 					.WithAnyTags( "solid", "terrain" )
 					.IgnoreGameObjectHierarchy( shooter.GameObject )
+					.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
 					.Run();
-				if ( !clearTr.Hit )
+				if ( approachClear.Hit )
+					continue;
+
+				if ( lockPoint.Value.z > targetPos.z + 100f )
 				{
-					return BuildExplosionSolution( scene, standPos, shooter, facing, pitch, 65, cursor, Vector3.Zero, targetPos, 30f, 100f, enemies, friendlies );
+					var midTurn = Vector3.Lerp( lockPoint.Value, cursor, 0.35f ) + Vector3.Down * 40f;
+					var turnClearA = scene.Trace.Ray( lockPoint.Value, midTurn )
+						.Size( 12f )
+						.WithAnyTags( "solid", "terrain" )
+						.IgnoreGameObjectHierarchy( shooter.GameObject )
+						.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
+						.Run();
+					var turnClearB = scene.Trace.Ray( midTurn, cursor )
+						.Size( 12f )
+						.WithAnyTags( "solid", "terrain" )
+						.IgnoreGameObjectHierarchy( shooter.GameObject )
+						.IgnoreGameObjectHierarchy( primaryTarget.GameObject )
+						.Run();
+					if ( turnClearA.Hit || turnClearB.Hit )
+						continue;
 				}
+
+				return BuildExplosionSolution( scene, standPos, shooter, facing, pitch, charge, cursor, Vector3.Zero, targetPos, 30f, 100f, enemies, friendlies );
 			}
 		}
 
 		return default;
+	}
+
+	private static Vector3? SimulateHomingPreLock(
+		Scene scene,
+		Grub shooter,
+		Vector3 muzzle,
+		Vector3 dir,
+		int charge,
+		float windForce,
+		float duration )
+	{
+		const float speed = 700f;
+		const float mass = 50f;
+		const float linearDamping = 1f;
+		const float dt = 0.08f;
+
+		var pos = muzzle + dir * 18f;
+		var vel = dir * (charge * speed / mass);
+		var windAccelX = (windForce * 7500f) / mass;
+		var steps = Math.Max( 1, (int)MathF.Ceiling( duration / dt ) );
+
+		for ( var i = 0; i < steps; i++ )
+		{
+			vel.x += windAccelX * dt;
+			vel.z -= Gravity * dt;
+			vel *= MathF.Max( 0f, 1f - linearDamping * dt );
+			var nextPos = (pos + vel * dt).WithY( PlayPlaneY );
+
+			var tr = scene.Trace.Ray( pos, nextPos )
+				.Size( 12f )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+			if ( tr.Hit || nextPos.z <= 24f )
+				return null;
+
+			pos = nextPos;
+		}
+
+		return pos;
 	}
 
 	private static AimSolution SolveGoat(
