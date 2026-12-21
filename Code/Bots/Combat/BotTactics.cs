@@ -5,6 +5,7 @@ using Grubs.Drops;
 using Grubs.Equipment;
 using Grubs.Equipment.Tools;
 using Grubs.Equipment.Weapons;
+using Grubs.Systems.GameMode;
 using Grubs.Systems.Pawn;
 using Grubs.Systems.Pawn.Grubs;
 using Grubs.Systems.Wind;
@@ -269,59 +270,14 @@ public static class BotTactics
 		var goal = goalPos.WithY( TerrainNavGraph.PlayPlaneY );
 		var toGoal = goal - start;
 		var distToGoal = toGoal.Length;
-		if ( distToGoal < 65f || distToGoal > 640f )
+		if ( distToGoal < 65f )
 			return null;
 
-		// Ensure there's an upward anchor point somewhere between us and the goal (or above us)
-		// that stays within MaxRopeLength and avoids instant face-plant walls.
-		var facing = toGoal.x >= 0f ? 1 : -1;
-		var maxLen = MathF.Min( rope.MaxRopeLength - 24f, 490f );
-		var bestAnchor = Vector3.Zero;
-		var bestAnchorScore = float.NegativeInfinity;
-		var bestPitch = 0f;
+		// If the target is far away, aim the first grapple partway in their direction (bot will chain ropes!).
+		if ( distToGoal > 640f )
+			goal = (start + toGoal.Normal * 480f).WithY( TerrainNavGraph.PlayPlaneY );
 
-		float[] elevations = [78f, 68f, 58f, 48f, 38f, 28f, 20f];
-		foreach ( var elev in elevations )
-		{
-			var pitch = facing == 1 ? -elev : elev;
-			var dir = BotBallistics.PitchToDirection( facing, pitch );
-			var tr = scene.Trace.Ray( start + dir * 10f, start + dir * maxLen )
-				.WithoutTags( "player", "tool", "projectile", "crate" )
-				.IgnoreGameObjectHierarchy( shooter.GameObject )
-				.Radius( 2f )
-				.Run();
-
-			if ( !tr.Hit )
-				continue;
-
-			var anchor = tr.HitPosition.WithY( TerrainNavGraph.PlayPlaneY );
-			var anchorDist = Vector3.DistanceBetween( start, anchor );
-			if ( anchorDist < 68f || anchor.z < start.z + 10f )
-				continue;
-
-			// Prefer anchors roughly above the midpoint between start and goal, with reasonable swing clearance.
-			var midX = MathX.Lerp( start.x, goal.x, 0.55f );
-			var xScore = -MathF.Abs( anchor.x - midX ) * 0.35f;
-			var heightScore = MathF.Min( anchor.z - MathF.Max( start.z, goal.z ), 220f ) * 0.25f;
-			var lenPenalty = anchorDist > 380f ? (anchorDist - 380f) * 0.15f : 0f;
-
-			// Bonus if the anchor has a clear downward line toward the goal (clean pendulum arc).
-			var toGoalFromAnchor = scene.Trace.Ray( anchor, goal + Vector3.Up * 20f )
-				.WithoutTags( "player", "tool", "projectile", "crate" )
-				.IgnoreGameObjectHierarchy( shooter.GameObject )
-				.Run();
-			var clearBonus = !toGoalFromAnchor.Hit ? 35f : -20f;
-
-			var score = xScore + heightScore + clearBonus - lenPenalty;
-			if ( score > bestAnchorScore )
-			{
-				bestAnchorScore = score;
-				bestAnchor = anchor;
-				bestPitch = pitch;
-			}
-		}
-
-		if ( bestAnchor == Vector3.Zero || bestAnchorScore < -75f )
+		if ( !FindBestRopeAnchor( scene, shooter, start, goal, rope.MaxRopeLength, out var bestAnchor, out var bestPitch, out var bestFacing, out var bestAnchorScore ) )
 			return null;
 
 		return new BotPlan
@@ -331,9 +287,101 @@ public static class BotTactics
 			MobilityTarget = goal,
 			RopeAnchor = bestAnchor,
 			Equipment = ropeEq,
-			Solution = new AimSolution( true, facing, bestPitch, 100, Vector3.Zero, Vector3.Zero, goal, 0f, 0f, 0f, 0f, false ),
+			Solution = new AimSolution( true, bestFacing, bestPitch, 100, Vector3.Zero, Vector3.Zero, goal, 0f, 0f, 0f, 0f, false ),
 			Score = baseScore + MathF.Max( bestAnchorScore * 0.2f, -10f )
 		};
+	}
+
+	/// <summary>
+	/// Finds the best upward grapple anchor point from <paramref name="start"/> for swinging toward <paramref name="goal"/>.
+	/// Shared between initial planning and mid-air Ninja Rope chaining.
+	/// </summary>
+	public static bool FindBestRopeAnchor(
+		Scene scene,
+		Grub shooter,
+		Vector3 start,
+		Vector3 goal,
+		float maxRopeLength,
+		out Vector3 bestAnchor,
+		out float bestPitch,
+		out int bestFacing,
+		out float bestAnchorScore,
+		Vector3? avoidAnchor = null )
+	{
+		bestAnchor = Vector3.Zero;
+		bestPitch = 0f;
+		bestFacing = goal.x >= start.x ? 1 : -1;
+		bestAnchorScore = float.NegativeInfinity;
+
+		var maxLen = MathF.Min( maxRopeLength - 20f, 500f );
+		var goalDirX = goal.x >= start.x ? 1f : -1f;
+		var primaryFacing = goalDirX >= 0f ? 1 : -1;
+		int[] facings = MathF.Abs( goal.x - start.x ) < 60f ? [primaryFacing, -primaryFacing] : [primaryFacing];
+		float[] elevations = [82f, 74f, 65f, 56f, 46f, 36f, 26f];
+
+		foreach ( var facing in facings )
+		{
+			foreach ( var elev in elevations )
+			{
+				var pitch = facing == 1 ? -elev : elev;
+				var dir = BotBallistics.PitchToDirection( facing, pitch );
+				var tr = scene.Trace.Ray( start + dir * 10f, start + dir * maxLen )
+					.WithoutTags( "player", "tool", "projectile", "crate" )
+					.IgnoreGameObjectHierarchy( shooter.GameObject )
+					.Radius( 2f )
+					.Run();
+
+				if ( !tr.Hit )
+					continue;
+
+				var anchor = tr.HitPosition.WithY( TerrainNavGraph.PlayPlaneY );
+				var anchorDist = Vector3.DistanceBetween( start, anchor );
+
+				// Must give enough vertical clearance and distance to actually swing/lift off the ground.
+				if ( anchorDist < 56f || anchor.z < start.z + 28f )
+					continue;
+
+				// Skip an anchor we just failed on or are chaining away from.
+				if ( avoidAnchor.HasValue && Vector3.DistanceBetween( anchor, avoidAnchor.Value ) < 48f )
+					continue;
+
+				// Prefer anchors ahead of us roughly above the midpoint toward the goal.
+				var forwardProgress = (anchor.x - start.x) * goalDirX;
+				var midX = MathX.Lerp( start.x, goal.x, 0.55f );
+				var xScore = -MathF.Abs( anchor.x - midX ) * 0.35f + forwardProgress.Clamp( -80f, 220f ) * 0.18f;
+				var heightScore = MathF.Min( anchor.z - MathF.Max( start.z, goal.z ), 220f ) * 0.25f;
+				var lenPenalty = anchorDist > 360f ? (anchorDist - 360f) * 0.15f : 0f;
+
+				// Check swing line from anchor toward the goal (inset slightly so we don't hit the anchor face itself).
+				var toGoalVec = (goal + Vector3.Up * 24f) - anchor;
+				var toGoalLen = toGoalVec.Length;
+				var clearBonus = 0f;
+				if ( toGoalLen > 24f )
+				{
+					var toGoalDir = toGoalVec / toGoalLen;
+					var clearTr = scene.Trace.Ray( anchor + toGoalDir * 14f, goal + Vector3.Up * 24f )
+						.WithoutTags( "player", "tool", "projectile", "crate" )
+						.IgnoreGameObjectHierarchy( shooter.GameObject )
+						.Run();
+					clearBonus = !clearTr.Hit ? 55f : -25f;
+				}
+
+				// Penalize steep low-angle wall hits that immediately drag us into dirt.
+				if ( elev < 32f && anchor.z < start.z + 65f )
+					clearBonus -= 35f;
+
+				var score = xScore + heightScore + clearBonus - lenPenalty;
+				if ( score > bestAnchorScore )
+				{
+					bestAnchorScore = score;
+					bestAnchor = anchor;
+					bestPitch = pitch;
+					bestFacing = facing;
+				}
+			}
+		}
+
+		return bestAnchor != Vector3.Zero && bestAnchorScore >= -65f;
 	}
 
 	public static BotPlan TryBuildJetpackPlan(
@@ -354,11 +402,21 @@ public static class BotTactics
 
 		var start = shooter.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
 		var goal = goalPos.WithY( TerrainNavGraph.PlayPlaneY );
-		var dist = Vector3.DistanceBetween( start, goal );
-		var dz = goal.z - start.z;
+		var toGoal = goal - start;
+		var dist = toGoal.Length;
 
-		// Conservative range matching JetpackTool MaxUses (~5s fuel).
-		if ( dist < 70f || dist > 660f || dz > 420f )
+		// Conservative range matching JetpackTool MaxUses (~5s fuel). If farther, fly partway!
+		if ( dist < 70f )
+			return null;
+
+		if ( dist > 560f )
+		{
+			goal = (start + toGoal.Normal * 500f).WithY( TerrainNavGraph.PlayPlaneY );
+			goal.z = MathF.Max( goal.z, start.z + 80f );
+		}
+
+		var dz = goal.z - start.z;
+		if ( dz > 420f )
 			return null;
 
 		// Verify enough headroom right above the grub to take off cleanly.
@@ -390,7 +448,8 @@ public static class BotTactics
 		BotDifficultySettings diff,
 		bool isStuck = false,
 		IReadOnlyList<string> recentWeapons = null,
-		bool standOnly = false )
+		bool standOnly = false,
+		bool allowMobilityClose = true )
 	{
 		var allGrubs = scene.GetAllComponents<Grub>()
 			.Where( g => g.IsValid() && g.Health.IsValid() && g.Health.CurrentHealth > 0f )
@@ -534,37 +593,45 @@ public static class BotTactics
 		}
 
 		var bestPlan = SelectWeightedWeaponPlan( bestByWeapon.Values, diff );
+		var isRopeAndMelee = BaseGameMode.Current is FreeForAll ffa && ffa.ActiveMatchMode == GrubsConfig.MatchMode.RopeAndMelee;
 
-		// If stuck, low HP and exposed, or no strong offensive shot was found, consider Teleporter, Girder bunker, or Blowtorch!
-		var wantsEscapeOrBunker = isStuck || bestPlan == null || bestPlan.Score < 22f;
-		if ( (diff.AllowUtilityTools || isStuck) && wantsEscapeOrBunker )
+		// If stuck, low HP and exposed, or no strong offensive shot was found, consider mobility or bunker tools!
+		var wantsEscapeOrBunker = isStuck || bestPlan == null || bestPlan.Score < (isRopeAndMelee ? 16f : 22f);
+		if ( (diff.AllowUtilityTools || isStuck || isRopeAndMelee) && wantsEscapeOrBunker )
 		{
 			var telePlan = TryBuildTeleportPlan( scene, shooter, enemies, availableEquipment, isStuck );
 			if ( telePlan != null && (bestPlan == null || telePlan.Score > bestPlan.Score) )
 				bestPlan = telePlan;
 
-			// Use Jetpack or Ninja Rope to close distance toward enemies (especially awesome in Rope & Melee!).
+			// Use Jetpack or Ninja Rope to close distance toward enemies (especially aggressive in Rope & Melee!).
 			var closestEnemy = enemies.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) ).FirstOrDefault();
-			if ( closestEnemy != null && Vector3.DistanceBetween( shooter.WorldPosition, closestEnemy.WorldPosition ) > 110f )
+			if ( allowMobilityClose && closestEnemy != null && Vector3.DistanceBetween( shooter.WorldPosition, closestEnemy.WorldPosition ) > 95f )
 			{
-				var ropeClosePlan = TryBuildNinjaRopePlan( scene, shooter, closestEnemy.WorldPosition, availableEquipment, null, isStuck ? 36f : 28f );
+				var ropeBaseScore = isRopeAndMelee ? 44f : (isStuck ? 36f : 28f);
+				var jetBaseScore = isRopeAndMelee ? 42f : (isStuck ? 34f : 26f);
+
+				var ropeClosePlan = TryBuildNinjaRopePlan( scene, shooter, closestEnemy.WorldPosition, availableEquipment, null, ropeBaseScore );
 				if ( ropeClosePlan != null && (bestPlan == null || ropeClosePlan.Score > bestPlan.Score) )
 					bestPlan = ropeClosePlan;
 
-				var jetClosePlan = TryBuildJetpackPlan( scene, shooter, closestEnemy.WorldPosition, availableEquipment, null, isStuck ? 34f : 26f );
+				var jetClosePlan = TryBuildJetpackPlan( scene, shooter, closestEnemy.WorldPosition, availableEquipment, null, jetBaseScore );
 				if ( jetClosePlan != null && (bestPlan == null || jetClosePlan.Score > bestPlan.Score) )
 					bestPlan = jetClosePlan;
 			}
 
-			var girderPlan = TryBuildGirderBunkerPlan( scene, shooter, graph, enemies, availableEquipment, isStuck );
-			if ( girderPlan != null && (bestPlan == null || girderPlan.Score > bestPlan.Score) )
-				bestPlan = girderPlan;
+			// Don't turtle under sky-bunker girders in Rope & Melee — there are no airstrikes/bazookas to hide from.
+			if ( !isRopeAndMelee )
+			{
+				var girderPlan = TryBuildGirderBunkerPlan( scene, shooter, graph, enemies, availableEquipment, isStuck );
+				if ( girderPlan != null && (bestPlan == null || girderPlan.Score > bestPlan.Score) )
+					bestPlan = girderPlan;
+			}
 
 			var torchPlan = TryBuildBlowtorchPlan( scene, graph, shooter, enemies, availableEquipment );
 			if ( torchPlan != null && (bestPlan == null || torchPlan.Score > bestPlan.Score) )
 				bestPlan = torchPlan;
 		}
-		else if ( diff.AllowUtilityTools && shooter.HealthPercentage < 0.45f )
+		else if ( !isRopeAndMelee && diff.AllowUtilityTools && shooter.HealthPercentage < 0.45f )
 		{
 			// Low-HP bot can proactively bunker itself in with a girder if exposed to open sky and only has a mediocre shot.
 			var girderPlan = TryBuildGirderBunkerPlan( scene, shooter, graph, enemies, availableEquipment, false );
@@ -578,13 +645,20 @@ public static class BotTactics
 		// Before giving up and skipping the turn, move toward the nearest crate or enemy!
 		if ( !standOnly )
 		{
-			var moveCrate = TryBuildMoveTowardCratePlan( scene, graph, shooter );
-			if ( moveCrate != null )
-				return moveCrate;
+			if ( !isRopeAndMelee )
+			{
+				var moveCrate = TryBuildMoveTowardCratePlan( scene, graph, shooter );
+				if ( moveCrate != null )
+					return moveCrate;
+			}
 
 			var moveEnemy = TryBuildMoveTowardEnemyPlan( graph, shooter, enemies );
 			if ( moveEnemy != null )
 				return moveEnemy;
+
+			var fallbackCrate = TryBuildMoveTowardCratePlan( scene, graph, shooter );
+			if ( fallbackCrate != null )
+				return fallbackCrate;
 		}
 
 		return BuildSkipFallback( graph, availableEquipment );

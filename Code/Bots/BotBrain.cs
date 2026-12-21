@@ -76,7 +76,13 @@ public sealed class BotBrain : Component
 	private bool _mobilityToolFailed;
 	private bool _mobilityFired;
 	private bool _ropeJumpDetaching;
+	private bool _ropeChainPending;
 	private int _ropeRetryCount;
+	private Vector3 _activeRopeAnchor;
+	private Vector3 _lastRopeAnchor;
+	private float _ropeBestDistToTarget;
+	private float _ropeStallTimer;
+	private float _ropeWallBlockTimer;
 	private TimeSince _timeInMobilityPhase;
 	private Vector3 _dangerOrigin;
 	private bool _warnedAddonAimTimeout;
@@ -285,7 +291,13 @@ public sealed class BotBrain : Component
 		_mobilityToolFailed = false;
 		_mobilityFired = false;
 		_ropeJumpDetaching = false;
+		_ropeChainPending = false;
 		_ropeRetryCount = 0;
+		_activeRopeAnchor = Vector3.Zero;
+		_lastRopeAnchor = Vector3.Zero;
+		_ropeBestDistToTarget = float.PositiveInfinity;
+		_ropeStallTimer = 0f;
+		_ropeWallBlockTimer = 0f;
 		_warnedAddonAimTimeout = false;
 		_warnedAddonFireTimeout = false;
 	}
@@ -383,15 +395,16 @@ public sealed class BotBrain : Component
 			}
 		}
 
-		_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, false, _recentWeapons );
+		var canUseMobilityClose = !_mobilityToolFailed && (!ffa.IsValid() || ffa.TimeUntilTurnOver > 12f);
+		_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, false, _recentWeapons, standOnly: false, allowMobilityClose: canUseMobilityClose );
 		ApplyDifficultyJitter( diff );
 
 		if ( _plan.Kind is BotPlanKind.MoveToward && _plan.Path is { Count: > 0 } )
 		{
 			if ( _movedTowardGoalThisTurn )
 			{
-				// Already chased once this turn — don't loop!
-				_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, true, _recentWeapons, standOnly: true );
+				// Already chased once this turn — evaluate strictly from here so we don't loop.
+				_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, true, _recentWeapons, standOnly: true, allowMobilityClose: false );
 				ApplyDifficultyJitter( diff );
 				SetState( BotState.Equipping );
 				return;
@@ -403,7 +416,7 @@ public sealed class BotBrain : Component
 			return;
 		}
 
-		if ( _plan.Kind is BotPlanKind.NinjaRope or BotPlanKind.Jetpack && !_mobilityToolFailed && (!ffa.IsValid() || ffa.TimeUntilTurnOver > 12f) )
+		if ( _plan.Kind is BotPlanKind.NinjaRope or BotPlanKind.Jetpack && canUseMobilityClose )
 		{
 			BeginMobilityTool();
 			return;
@@ -424,7 +437,13 @@ public sealed class BotBrain : Component
 	{
 		_mobilityFired = false;
 		_ropeJumpDetaching = false;
+		_ropeChainPending = false;
 		_ropeRetryCount = 0;
+		_activeRopeAnchor = _plan?.RopeAnchor ?? Vector3.Zero;
+		_lastRopeAnchor = Vector3.Zero;
+		_ropeBestDistToTarget = float.PositiveInfinity;
+		_ropeStallTimer = 0f;
+		_ropeWallBlockTimer = 0f;
 		_timeInMobilityPhase = 0f;
 		SetState( BotState.UsingMobilityTool );
 	}
@@ -561,29 +580,59 @@ public sealed class BotBrain : Component
 		}
 
 		var pc = grub.PlayerController;
+		var cc = grub.CharacterController;
 		var pos = grub.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+		var grubAnchor = (pos + Vector3.Up * 20f).WithY( TerrainNavGraph.PlayPlaneY );
 		var dx = targetPos.x - pos.x;
+		var dirX = dx >= 0f ? 1f : -1f;
 		var dist = Vector3.DistanceBetween( pos, targetPos );
 
-		// Phase 1: aim at anchor and fire the hook.
+		// Phase 1: aim pixel-precisely at the active anchor (pro rope skill on all difficulties!) and fire.
 		if ( !_mobilityFired )
 		{
 			input.SetFireDown( false );
-			var desiredFacing = _plan.Solution.Facing == 0 ? 1 : _plan.Solution.Facing;
+
+			if ( _activeRopeAnchor == Vector3.Zero )
+			{
+				if ( !BotTactics.FindBestRopeAnchor( Scene, grub, grubAnchor, targetPos, rope.MaxRopeLength, out _activeRopeAnchor, out _, out _, out _, _lastRopeAnchor == Vector3.Zero ? null : _lastRopeAnchor ) )
+				{
+					_mobilityToolFailed = true;
+					FinishMobilityTool( grub, crateGrabbed );
+					return;
+				}
+			}
+
+			// Recompute facing & pitch live from current position so sliding/mid-air motion never causes a miss.
+			var toAnchor = (_activeRopeAnchor - grubAnchor).WithY( 0f );
+			var desiredFacing = toAnchor.x >= 0f ? 1 : -1;
+			var targetPitch = BotBallistics.DirectionToControllerPitch( toAnchor.Normal, desiredFacing );
+
 			if ( pc.Facing != desiredFacing )
 			{
-				input.BotAnalogMove = new Vector3( 0f, desiredFacing > 0 ? -0.4f : 0.4f, 0f );
+				input.BotAnalogMove = new Vector3( 0f, desiredFacing > 0 ? -0.5f : 0.5f, 0f );
 				input.BotLookInput = 0f;
 				return;
 			}
 
 			input.BotAnalogMove = Vector3.Zero;
-			if ( !SmoothAimTowardPitch( pc, input, _plan.Solution.TargetPitch, MathF.Max( diff.AimSpeedDegPerSec, 85f ) ) && _timeInMobilityPhase < 1.6f )
+			var pitchError = MathF.Abs( pc.LookAngles.pitch - targetPitch );
+			if ( !SmoothAimTowardPitch( pc, input, targetPitch, 280f ) && pitchError > 2.5f && _timeInMobilityPhase < 0.9f )
 				return;
+
+			// Respect rope cooldown when chaining swings back-to-back.
+			if ( rope.TimeSinceLastUsed < rope.Cooldown )
+			{
+				input.BotLookInput = 0f;
+				return;
+			}
 
 			input.BotLookInput = 0f;
 			input.SetFireDown( true );
 			_mobilityFired = true;
+			_ropeChainPending = false;
+			_ropeBestDistToTarget = dist;
+			_ropeStallTimer = 0f;
+			_ropeWallBlockTimer = 0f;
 			_timeInMobilityPhase = 0f;
 			return;
 		}
@@ -591,7 +640,7 @@ public sealed class BotBrain : Component
 		// Release fire pulse on the next frame.
 		input.SetFireDown( false );
 
-		// Phase 2: wait for hook to latch (or retract if missed).
+		// Phase 2: wait for hook to latch, finish a rope-jump detach, or chain into the next mid-air grapple!
 		if ( !rope.IsAttached )
 		{
 			if ( _ropeJumpDetaching )
@@ -600,11 +649,30 @@ public sealed class BotBrain : Component
 				return;
 			}
 
-			input.BotAnalogMove = Vector3.Zero;
-			if ( !rope.IsFiring || _timeInMobilityPhase > 1.8f )
+			if ( _ropeChainPending )
 			{
-				if ( _ropeRetryCount < 1 && !crateGrabbed )
+				input.BotAnalogMove = Vector3.Zero;
+				if ( !rope.IsFiring && rope.TimeSinceLastUsed >= rope.Cooldown && rope.TimesUsed < rope.MaxUses )
 				{
+					// Immediately re-aim from mid-air and fire the next chained grapple!
+					_ropeChainPending = false;
+					_mobilityFired = false;
+					_timeInMobilityPhase = 0f;
+				}
+				else if ( _timeInMobilityPhase > 0.6f )
+				{
+					FinishMobilityTool( grub, crateGrabbed || (_plan.TargetCrate != null && dist < 52f) );
+				}
+				return;
+			}
+
+			input.BotAnalogMove = Vector3.Zero;
+			if ( !rope.IsFiring || _timeInMobilityPhase > 1.5f )
+			{
+				if ( _ropeRetryCount < 2 && !crateGrabbed && rope.TimesUsed < rope.MaxUses )
+				{
+					_lastRopeAnchor = _activeRopeAnchor;
+					_activeRopeAnchor = Vector3.Zero;
 					_ropeRetryCount++;
 					_mobilityFired = false;
 					_timeInMobilityPhase = 0f;
@@ -617,41 +685,120 @@ public sealed class BotBrain : Component
 			return;
 		}
 
-		// Phase 3: attached! Swing and reel toward the target (crate or enemy).
+		// Phase 3: attached! Full Worms-style pendulum swinging, wall climbing, predictive release, and chaining.
 		var pivot = rope.CurrentAnchorPoint;
+		var ropeLen = Vector3.DistanceBetween( grubAnchor, pivot );
+		var vel = cc.IsValid() ? cc.Velocity.WithY( 0f ) : Vector3.Zero;
+
 		var groundBelow = Scene.Trace.Ray( pos + Vector3.Up * 12f, new Vector3( pos.x, TerrainNavGraph.PlayPlaneY, 4f ) )
 			.WithAnyTags( "solid", "terrain" )
 			.IgnoreGameObjectHierarchy( grub.GameObject )
 			.Run();
 		var safeBelow = groundBelow.Hit && groundBelow.HitPosition.z >= 26f;
 
-		// Swing toward the target horizontally.
-		var swingY = (-dx / 45f).Clamp( -1f, 1f );
-		// Reel in when below target/low to the water; extend gently when high directly above it.
-		var climbX = 0f;
-		if ( pos.z < targetPos.z - 22f || pos.z < 90f || MathF.Abs( dx ) > 90f )
-			climbX = 1f;
-		else if ( pos.z > targetPos.z + 45f && MathF.Abs( dx ) < 60f )
-			climbX = -0.8f;
+		var wallAhead = Scene.Trace.Ray( pos + Vector3.Up * 20f, pos + new Vector3( dirX * 36f, 0f, 20f ) )
+			.Size( 10f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( grub.GameObject )
+			.Run();
 
-		// Keep swinging/reeling if close to the hook pivot isn't enough — avoid dropping into water.
-		if ( !safeBelow && pos.z < 120f )
+		// Track progress & wall stalls so we chain a smarter forward rope instead of hanging helplessly.
+		if ( dist < _ropeBestDistToTarget - 14f )
+		{
+			_ropeBestDistToTarget = dist;
+			_ropeStallTimer = 0f;
+		}
+		else
+		{
+			_ropeStallTimer += Time.Delta;
+		}
+
+		if ( wallAhead.Hit && MathF.Abs( vel.x ) < 60f )
+			_ropeWallBlockTimer += Time.Delta;
+		else
+			_ropeWallBlockTimer = MathF.Max( 0f, _ropeWallBlockTimer - Time.Delta );
+
+		// 1. Check predictive release trajectory (both clean release and rope-jump boost!).
+		//    If releasing right now lands us on/near the crate or enemy, take the shot immediately!
+		if ( !crateGrabbed && dist < 340f && _timeInMobilityPhase > 0.12f )
+		{
+			var cleanHits = DoesReleaseArcReachGoal( grub, pos, vel, targetPos, 36f );
+			var jumpVel = new Vector3( vel.x, 0f, MathF.Max( vel.z + 140f, 220f ) );
+			var jumpHits = DoesReleaseArcReachGoal( grub, pos, jumpVel, targetPos, 36f );
+
+			if ( cleanHits || jumpHits )
+			{
+				if ( jumpHits && !cleanHits )
+				{
+					_ropeJumpDetaching = true;
+					input.QueueJump();
+					return;
+				}
+
+				input.SetFireDown( true );
+				FinishMobilityTool( grub, _plan.TargetCrate != null && dist < 60f );
+				return;
+			}
+		}
+
+		// 2. Full-power pendulum pumping toward the target (gentle only right above the goal).
+		var swingY = MathF.Abs( dx ) > 42f ? -dirX : (-dx / 42f).Clamp( -1f, 1f );
+
+		// 3. Smart rope length control:
+		//    - Reel IN when hitting a wall, too low/over water, below target, or whipping through the bottom of the arc.
+		//    - Extend gently when far away on a short rope (so we get big sweeping arcs!) or dropping directly onto target.
+		var climbX = 0f;
+		var nearBottomWhip = pos.z < pivot.z - 40f && vel.x * dirX > 75f && ropeLen > 95f;
+		if ( wallAhead.Hit || (!safeBelow && pos.z < 130f) || pos.z < targetPos.z - 28f || nearBottomWhip )
 			climbX = 1f;
+		else if ( MathF.Abs( dx ) < 60f && pos.z > targetPos.z + 50f )
+			climbX = -0.9f;
+		else if ( MathF.Abs( dx ) > 110f && ropeLen < 120f && pos.z > targetPos.z + 12f )
+			climbX = -0.45f;
 
 		input.BotAnalogMove = new Vector3( climbX, swingY, 0f );
 
+		// 4. Chain a fresh forward grapple if we have uses left, are still far, and either swung past the anchor
+		//    or stalled against an obstacle — classic Worms Ninja Rope chaining!
+		var canChainMore = !crateGrabbed && dist > 105f && rope.TimesUsed < rope.MaxUses - 1 && _timeInMobilityPhase > 0.35f;
+		var pastAnchor = (pos.x - pivot.x) * dirX > 36f && vel.x * dirX > 55f;
+		var wantsChain = pastAnchor || _ropeStallTimer > 0.9f || _ropeWallBlockTimer > 0.55f;
+
+		if ( canChainMore && wantsChain )
+		{
+			var nextStart = grubAnchor + vel * 0.1f;
+			if ( BotTactics.FindBestRopeAnchor( Scene, grub, nextStart, targetPos, rope.MaxRopeLength, out var nextAnchor, out _, out _, out _, pivot ) )
+			{
+				var currPivotDist = MathF.Abs( targetPos.x - pivot.x );
+				var nextPivotDist = MathF.Abs( targetPos.x - nextAnchor.x );
+				if ( nextPivotDist < currPivotDist - 35f || _ropeStallTimer > 0.9f || _ropeWallBlockTimer > 0.55f )
+				{
+					_lastRopeAnchor = pivot;
+					_activeRopeAnchor = nextAnchor;
+					_ropeChainPending = true;
+					_timeInMobilityPhase = 0f;
+
+					// Jump-boost forward if rising/level helps reach the next anchor, otherwise clean release.
+					if ( nextAnchor.z > pos.z + 60f || !safeBelow )
+						input.QueueJump();
+					else
+						input.SetFireDown( true );
+					return;
+				}
+			}
+		}
+
+		// 5. Final detach condition (reached crate/goal or safety timeout).
 		var readyToDetach = crateGrabbed
 			|| dist < 42f
-			|| (MathF.Abs( dx ) < 34f && pos.z >= targetPos.z - 12f && pos.z <= targetPos.z + 90f)
-			|| _timeInMobilityPhase > 4.2f;
+			|| (MathF.Abs( dx ) < 34f && pos.z >= targetPos.z - 12f && pos.z <= targetPos.z + 85f)
+			|| _timeInMobilityPhase > 3.8f;
 
-		if ( readyToDetach && (safeBelow || _timeInMobilityPhase > 5.0f) )
+		if ( readyToDetach && (safeBelow || _timeInMobilityPhase > 4.6f) )
 		{
-			// Rope-jump upward if the target is slightly above or ahead, otherwise clean release!
 			var shouldJump = !crateGrabbed && targetPos.z > pos.z + 10f && pivot.z > pos.z + 20f;
 			if ( shouldJump )
 			{
-				// Let NinjaRopeWeapon.OnUpdate() consume the jump and detach with upward boost first.
 				_ropeJumpDetaching = true;
 				input.QueueJump();
 				return;
@@ -660,6 +807,40 @@ public sealed class BotBrain : Component
 			input.SetFireDown( true );
 			FinishMobilityTool( grub, crateGrabbed || (_plan.TargetCrate != null && dist < 52f) );
 		}
+	}
+
+	private bool DoesReleaseArcReachGoal( Grub grub, Vector3 startPos, Vector3 startVel, Vector3 goalPos, float tolerance )
+	{
+		const float gravity = 800f;
+		const float dt = 0.06f;
+
+		var pos = startPos.WithY( TerrainNavGraph.PlayPlaneY );
+		var vel = startVel.WithY( 0f );
+
+		for ( var i = 0; i < 20; i++ )
+		{
+			vel.z -= gravity * dt;
+			var nextPos = (pos + vel * dt).WithY( TerrainNavGraph.PlayPlaneY );
+
+			var tr = Scene.Trace.Ray( pos + Vector3.Up * 16f, nextPos + Vector3.Up * 16f )
+				.Size( 10f )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( grub.GameObject )
+				.Run();
+
+			if ( tr.Hit )
+				return Vector3.DistanceBetween( tr.HitPosition.WithY( TerrainNavGraph.PlayPlaneY ), goalPos ) <= tolerance + 14f;
+
+			if ( Vector3.DistanceBetween( nextPos, goalPos ) <= tolerance )
+				return true;
+
+			if ( nextPos.z <= 12f )
+				return false;
+
+			pos = nextPos;
+		}
+
+		return false;
 	}
 
 	private void FinishMobilityTool( Grub grub, bool grabbedCrate )
@@ -676,7 +857,9 @@ public sealed class BotBrain : Component
 
 		_mobilityFired = false;
 		_ropeJumpDetaching = false;
+		_ropeChainPending = false;
 		_ropeRetryCount = 0;
+		_activeRopeAnchor = Vector3.Zero;
 
 		if ( _plan?.TargetCrate != null )
 		{
@@ -814,7 +997,7 @@ public sealed class BotBrain : Component
 		// Quick local re-solve strictly from wherever the grub ended up (standOnly = true)
 		// so we never pick a melee/droppable plan meant for a distant node and fire it from here!
 		_graph = TerrainNavGraph.Build( Scene, grub.WorldPosition, false, grub.GameObject );
-		var localPlan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, isStuck, _recentWeapons, standOnly: true );
+		var localPlan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, isStuck, _recentWeapons, standOnly: true, allowMobilityClose: false );
 		if ( localPlan != null )
 		{
 			_plan = new BotPlan
