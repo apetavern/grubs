@@ -124,8 +124,7 @@ public sealed class GirderTool : Tool
 		if ( !valid )
 			return;
 
-		var girder = GirderPrefab.Clone( CursorVisual.Transform.World );
-		girder.NetworkSpawn( Connection.Host );
+		SpawnGirderRpc( CursorVisual.WorldPosition, CursorVisual.WorldRotation );
 
 		Equipment.Deployed = false;
 		IsFiring = false;
@@ -133,5 +132,16 @@ public sealed class GirderTool : Tool
 		Sound.Play( UseSound );
 
 		FireFinished();
+	}
+
+	[Rpc.Host( NetFlags.OwnerOnly )]
+	private void SpawnGirderRpc( Vector3 position, Rotation rotation )
+	{
+		if ( !GirderPrefab.IsValid() )
+			return;
+
+		var girder = GirderPrefab.Clone( new Transform( position, rotation ) );
+		girder.Network.SetOrphanedMode( NetworkOrphaned.Host );
+		girder.NetworkSpawn( Connection.Host );
 	}
 }
