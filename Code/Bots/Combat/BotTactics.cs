@@ -15,6 +15,9 @@ public enum BotPlanKind
 {
 	Attack,
 	GrabCrate,
+	MoveToward,
+	NinjaRope,
+	Jetpack,
 	Teleport,
 	Girder,
 	Blowtorch,
@@ -27,6 +30,9 @@ public sealed class BotPlan
 	public NavNode MoveToNode { get; init; }
 	public List<NavStep> Path { get; init; } = new();
 	public Grub TargetGrub { get; init; }
+	public Crate TargetCrate { get; init; }
+	public Vector3 MobilityTarget { get; init; }
+	public Vector3 RopeAnchor { get; init; }
 	public Equipment.Equipment Equipment { get; init; }
 	public AimSolution Solution { get; init; }
 	public BotEquipmentBehaviour Behaviour { get; init; }
@@ -40,48 +46,187 @@ public sealed class BotPlan
 /// </summary>
 public static class BotTactics
 {
-	public static BotPlan TryBuildNearbyCratePlan(
+	public static BotPlan TryBuildCratePlan(
 		Scene scene,
+		Player botPlayer,
 		TerrainNavGraph graph,
-		Grub shooter )
+		Grub shooter,
+		bool isScavenger,
+		BotDifficultySettings diff,
+		IReadOnlyCollection<Crate> ignoreCrates = null )
 	{
-		if ( graph == null || !shooter.IsValid() )
+		if ( graph == null || !shooter.IsValid() || !botPlayer.IsValid() )
 			return null;
 
-		var crates = scene.GetAllComponents<Crate>().Where( c => c.IsValid() ).ToList();
+		var crates = scene.GetAllComponents<Crate>()
+			.Where( c => c.IsValid() && (ignoreCrates == null || !ignoreCrates.Contains( c )) )
+			.ToList();
 		if ( crates.Count == 0 )
 			return null;
 
-		NavNode bestNode = null;
+		var available = botPlayer.Inventory.IsValid()
+			? botPlayer.Inventory.Equipment.Where( e => e.IsValid() && e.Data.IsValid() && e.Ammo != 0 ).ToList()
+			: new List<Equipment.Equipment>();
+
+		// Count usable limited-ammo weapons so normal-mode bots also hunt crates more eagerly when running dry.
+		var usableWeapons = available.Count( e =>
+		{
+			if ( e.Data.Type != EquipmentType.Weapon )
+				return false;
+			var n = e.Data.Name?.ToLowerInvariant() ?? "";
+			return n is not "baseball bat" and not "smoke break";
+		} );
+		var isLowOnWeapons = isScavenger || usableWeapons <= 2;
+
+		var maxWalkDirectDist = isScavenger ? 1600f : (isLowOnWeapons ? 720f : 520f);
+		var maxWalkCost = isScavenger ? 1200f : (isLowOnWeapons ? 620f : 460f);
+		var allowAirTools = diff.AllowUtilityTools || isScavenger;
+
+		BotPlan bestPlan = null;
 		var bestScore = float.NegativeInfinity;
 
 		foreach ( var crate in crates )
 		{
-			var directDist = Vector3.DistanceBetween( shooter.WorldPosition, crate.WorldPosition );
-			if ( directDist > 260f )
-				continue;
-
 			// Skip health crates if already basically full HP.
-			if ( crate.DropType == DropType.Health && shooter.HealthPercentage >= 0.92f )
+			if ( crate.DropType == DropType.Health && shooter.HealthPercentage >= 0.90f )
 				continue;
 
-			var node = graph.FindNearestReachableNode( crate.WorldPosition, 64f );
-			if ( node == null || node.Id == graph.StartNodeId )
+			var baseValue = crate.DropType switch
+			{
+				DropType.Health => shooter.HealthPercentage < 0.65f ? 190f : 95f,
+				DropType.Weapon => isScavenger ? 270f : (isLowOnWeapons ? 210f : 155f),
+				_ => isScavenger ? 175f : 120f
+			};
+
+			// Project straight down if the crate is still parachuting/hovering so pathing finds the landing spot.
+			var cratePos = crate.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+			var downTr = scene.Trace.Ray( cratePos + Vector3.Up * 8f, new Vector3( cratePos.x, TerrainNavGraph.PlayPlaneY, 4f ) )
+				.WithAnyTags( "solid", "terrain" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+			var crateGroundPos = downTr.Hit ? downTr.HitPosition.WithY( TerrainNavGraph.PlayPlaneY ) : cratePos;
+			var directDist = Vector3.DistanceBetween( shooter.WorldPosition, crateGroundPos );
+
+			// 1. Standard ground / jump / backflip pathfinding.
+			if ( directDist <= maxWalkDirectDist )
+			{
+				var node = graph.FindNearestReachableNode( crateGroundPos, 110f );
+				if ( node != null && node.Id != graph.StartNodeId && node.ReachCost <= maxWalkCost && node.HazardCost < 60f )
+				{
+					var score = baseValue - node.ReachCost * 0.22f - node.HazardCost;
+					if ( score > bestScore )
+					{
+						var path = graph.FindPath( node.Id );
+						if ( path.Count > 0 )
+						{
+							bestScore = score;
+							bestPlan = new BotPlan
+							{
+								Kind = BotPlanKind.GrabCrate,
+								MoveToNode = node,
+								Path = path,
+								TargetCrate = crate,
+								Score = score
+							};
+						}
+					}
+				}
+			}
+
+			if ( !allowAirTools || directDist < 70f )
 				continue;
 
-			// Don't go out of the way or through hazards just for a crate.
-			if ( node.ReachCost > 240f || node.HazardCost >= 40f )
+			// 2. Jetpack to unreachable, high, or distant crates.
+			var jetPlan = TryBuildJetpackPlan( scene, shooter, crate.WorldPosition, available, crate, baseValue - directDist * 0.24f - 28f );
+			if ( jetPlan != null && jetPlan.Score > bestScore )
+			{
+				bestScore = jetPlan.Score;
+				bestPlan = jetPlan;
+			}
+
+			// 3. Ninja Rope swing toward crates with a clean overhead latch point.
+			var ropePlan = TryBuildNinjaRopePlan( scene, shooter, crate.WorldPosition, available, crate, baseValue - directDist * 0.26f - 22f );
+			if ( ropePlan != null && ropePlan.Score > bestScore )
+			{
+				bestScore = ropePlan.Score;
+				bestPlan = ropePlan;
+			}
+		}
+
+		return bestPlan;
+	}
+
+	public static BotPlan TryBuildMoveTowardCratePlan(
+		Scene scene,
+		TerrainNavGraph graph,
+		Grub shooter,
+		IReadOnlyCollection<Crate> ignoreCrates = null )
+	{
+		if ( graph == null || !shooter.IsValid() || graph.Nodes.Count == 0 )
+			return null;
+
+		var crates = scene.GetAllComponents<Crate>()
+			.Where( c => c.IsValid() && (ignoreCrates == null || !ignoreCrates.Contains( c )) )
+			.Where( c => c.DropType != DropType.Health || shooter.HealthPercentage < 0.90f )
+			.ToList();
+		if ( crates.Count == 0 )
+			return null;
+
+		// Pick the nearest crate (prioritizing weapon crates slightly in Scavenger/low-ammo situations).
+		var targetCrate = crates
+			.OrderBy( c => Vector3.DistanceBetween( shooter.WorldPosition, c.WorldPosition ) - (c.DropType == DropType.Weapon ? 180f : 0f) )
+			.First();
+
+		return BuildMoveTowardPositionPlan( graph, shooter, targetCrate.WorldPosition, targetCrate, null );
+	}
+
+	public static BotPlan TryBuildMoveTowardEnemyPlan(
+		TerrainNavGraph graph,
+		Grub shooter,
+		List<Grub> enemies )
+	{
+		if ( graph == null || !shooter.IsValid() || enemies == null || enemies.Count == 0 )
+			return null;
+
+		var target = enemies
+			.Where( e => e.IsValid() )
+			.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) )
+			.FirstOrDefault();
+		if ( target == null )
+			return null;
+
+		return BuildMoveTowardPositionPlan( graph, shooter, target.WorldPosition, null, target );
+	}
+
+	private static BotPlan BuildMoveTowardPositionPlan(
+		TerrainNavGraph graph,
+		Grub shooter,
+		Vector3 goalPos,
+		Crate targetCrate,
+		Grub targetGrub )
+	{
+		var startPos = shooter.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+		var goal = goalPos.WithY( TerrainNavGraph.PlayPlaneY );
+		var startDist = Vector3.DistanceBetween( startPos, goal );
+
+		NavNode bestNode = null;
+		var bestScore = float.NegativeInfinity;
+
+		foreach ( var n in graph.Nodes )
+		{
+			if ( n.Id == graph.StartNodeId || float.IsInfinity( n.ReachCost ) || n.HazardCost >= 60f )
 				continue;
 
-			var value = crate.DropType == DropType.Health
-				? (shooter.HealthPercentage < 0.65f ? 120f : 70f)
-				: 100f;
-			var score = value - node.ReachCost * 0.45f - node.HazardCost;
+			var newDist = Vector3.DistanceBetween( n.Position, goal );
+			var progress = startDist - newDist;
+			if ( progress < 40f )
+				continue;
 
+			var score = progress - n.ReachCost * 0.15f - n.HazardCost * 0.5f;
 			if ( score > bestScore )
 			{
 				bestScore = score;
-				bestNode = node;
+				bestNode = n;
 			}
 		}
 
@@ -94,10 +239,146 @@ public static class BotTactics
 
 		return new BotPlan
 		{
-			Kind = BotPlanKind.GrabCrate,
+			Kind = BotPlanKind.MoveToward,
 			MoveToNode = bestNode,
 			Path = path,
-			Score = bestScore
+			TargetCrate = targetCrate,
+			TargetGrub = targetGrub,
+			MobilityTarget = goal,
+			Score = 5f + bestScore * 0.05f
+		};
+	}
+
+	public static BotPlan TryBuildNinjaRopePlan(
+		Scene scene,
+		Grub shooter,
+		Vector3 goalPos,
+		List<Equipment.Equipment> available,
+		Crate targetCrate = null,
+		float baseScore = 40f )
+	{
+		var ropeEq = available.FirstOrDefault( e => e.Components.Get<NinjaRopeWeapon>().IsValid() );
+		if ( ropeEq == null )
+			return null;
+
+		var rope = ropeEq.Components.Get<NinjaRopeWeapon>();
+		if ( !rope.IsValid() )
+			return null;
+
+		var start = (shooter.WorldPosition + Vector3.Up * 20f).WithY( TerrainNavGraph.PlayPlaneY );
+		var goal = goalPos.WithY( TerrainNavGraph.PlayPlaneY );
+		var toGoal = goal - start;
+		var distToGoal = toGoal.Length;
+		if ( distToGoal < 65f || distToGoal > 640f )
+			return null;
+
+		// Ensure there's an upward anchor point somewhere between us and the goal (or above us)
+		// that stays within MaxRopeLength and avoids instant face-plant walls.
+		var facing = toGoal.x >= 0f ? 1 : -1;
+		var maxLen = MathF.Min( rope.MaxRopeLength - 24f, 490f );
+		var bestAnchor = Vector3.Zero;
+		var bestAnchorScore = float.NegativeInfinity;
+		var bestPitch = 0f;
+
+		float[] elevations = [78f, 68f, 58f, 48f, 38f, 28f, 20f];
+		foreach ( var elev in elevations )
+		{
+			var pitch = facing == 1 ? -elev : elev;
+			var dir = BotBallistics.PitchToDirection( facing, pitch );
+			var tr = scene.Trace.Ray( start + dir * 10f, start + dir * maxLen )
+				.WithoutTags( "player", "tool", "projectile", "crate" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Radius( 2f )
+				.Run();
+
+			if ( !tr.Hit )
+				continue;
+
+			var anchor = tr.HitPosition.WithY( TerrainNavGraph.PlayPlaneY );
+			var anchorDist = Vector3.DistanceBetween( start, anchor );
+			if ( anchorDist < 68f || anchor.z < start.z + 10f )
+				continue;
+
+			// Prefer anchors roughly above the midpoint between start and goal, with reasonable swing clearance.
+			var midX = MathX.Lerp( start.x, goal.x, 0.55f );
+			var xScore = -MathF.Abs( anchor.x - midX ) * 0.35f;
+			var heightScore = MathF.Min( anchor.z - MathF.Max( start.z, goal.z ), 220f ) * 0.25f;
+			var lenPenalty = anchorDist > 380f ? (anchorDist - 380f) * 0.15f : 0f;
+
+			// Bonus if the anchor has a clear downward line toward the goal (clean pendulum arc).
+			var toGoalFromAnchor = scene.Trace.Ray( anchor, goal + Vector3.Up * 20f )
+				.WithoutTags( "player", "tool", "projectile", "crate" )
+				.IgnoreGameObjectHierarchy( shooter.GameObject )
+				.Run();
+			var clearBonus = !toGoalFromAnchor.Hit ? 35f : -20f;
+
+			var score = xScore + heightScore + clearBonus - lenPenalty;
+			if ( score > bestAnchorScore )
+			{
+				bestAnchorScore = score;
+				bestAnchor = anchor;
+				bestPitch = pitch;
+			}
+		}
+
+		if ( bestAnchor == Vector3.Zero || bestAnchorScore < -75f )
+			return null;
+
+		return new BotPlan
+		{
+			Kind = BotPlanKind.NinjaRope,
+			TargetCrate = targetCrate,
+			MobilityTarget = goal,
+			RopeAnchor = bestAnchor,
+			Equipment = ropeEq,
+			Solution = new AimSolution( true, facing, bestPitch, 100, Vector3.Zero, Vector3.Zero, goal, 0f, 0f, 0f, 0f, false ),
+			Score = baseScore + MathF.Max( bestAnchorScore * 0.2f, -10f )
+		};
+	}
+
+	public static BotPlan TryBuildJetpackPlan(
+		Scene scene,
+		Grub shooter,
+		Vector3 goalPos,
+		List<Equipment.Equipment> available,
+		Crate targetCrate = null,
+		float baseScore = 36f )
+	{
+		var jetEq = available.FirstOrDefault( e => e.Components.Get<JetpackTool>().IsValid() );
+		if ( jetEq == null )
+			return null;
+
+		var jet = jetEq.Components.Get<JetpackTool>();
+		if ( !jet.IsValid() )
+			return null;
+
+		var start = shooter.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+		var goal = goalPos.WithY( TerrainNavGraph.PlayPlaneY );
+		var dist = Vector3.DistanceBetween( start, goal );
+		var dz = goal.z - start.z;
+
+		// Conservative range matching JetpackTool MaxUses (~5s fuel).
+		if ( dist < 70f || dist > 660f || dz > 420f )
+			return null;
+
+		// Verify enough headroom right above the grub to take off cleanly.
+		var headroom = scene.Trace.Ray( start + Vector3.Up * 24f, start + Vector3.Up * 90f )
+			.Size( 12f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( shooter.GameObject )
+			.Run();
+		if ( headroom.Hit )
+			return null;
+
+		var facing = goal.x >= start.x ? 1 : -1;
+		return new BotPlan
+		{
+			Kind = BotPlanKind.Jetpack,
+			TargetCrate = targetCrate,
+			MobilityTarget = goal,
+			Equipment = jetEq,
+			Solution = new AimSolution( true, facing, 0f, 100, Vector3.Zero, Vector3.Zero, goal, 0f, 0f, 0f, 0f, false ),
+			Score = baseScore
 		};
 	}
 
@@ -152,7 +433,7 @@ public static class BotTactics
 		{
 			var w = e.Components.Get<Weapon>();
 			if ( !w.IsValid() ) return false;
-			if ( w is SkipTurnWeapon or TeleportTool or GirderTool or JetpackTool or TorchWeapon )
+			if ( w is SkipTurnWeapon or TeleportTool or GirderTool or JetpackTool or TorchWeapon or NinjaRopeWeapon )
 				return false;
 			return true;
 		} ).ToList();
@@ -262,6 +543,19 @@ public static class BotTactics
 			if ( telePlan != null && (bestPlan == null || telePlan.Score > bestPlan.Score) )
 				bestPlan = telePlan;
 
+			// Use Jetpack or Ninja Rope to close distance toward enemies (especially awesome in Rope & Melee!).
+			var closestEnemy = enemies.OrderBy( e => Vector3.DistanceBetween( shooter.WorldPosition, e.WorldPosition ) ).FirstOrDefault();
+			if ( closestEnemy != null && Vector3.DistanceBetween( shooter.WorldPosition, closestEnemy.WorldPosition ) > 110f )
+			{
+				var ropeClosePlan = TryBuildNinjaRopePlan( scene, shooter, closestEnemy.WorldPosition, availableEquipment, null, isStuck ? 36f : 28f );
+				if ( ropeClosePlan != null && (bestPlan == null || ropeClosePlan.Score > bestPlan.Score) )
+					bestPlan = ropeClosePlan;
+
+				var jetClosePlan = TryBuildJetpackPlan( scene, shooter, closestEnemy.WorldPosition, availableEquipment, null, isStuck ? 34f : 26f );
+				if ( jetClosePlan != null && (bestPlan == null || jetClosePlan.Score > bestPlan.Score) )
+					bestPlan = jetClosePlan;
+			}
+
 			var girderPlan = TryBuildGirderBunkerPlan( scene, shooter, graph, enemies, availableEquipment, isStuck );
 			if ( girderPlan != null && (bestPlan == null || girderPlan.Score > bestPlan.Score) )
 				bestPlan = girderPlan;
@@ -278,7 +572,22 @@ public static class BotTactics
 				bestPlan = girderPlan;
 		}
 
-		return bestPlan ?? BuildSkipFallback( graph, availableEquipment );
+		if ( bestPlan != null )
+			return bestPlan;
+
+		// Before giving up and skipping the turn, move toward the nearest crate or enemy!
+		if ( !standOnly )
+		{
+			var moveCrate = TryBuildMoveTowardCratePlan( scene, graph, shooter );
+			if ( moveCrate != null )
+				return moveCrate;
+
+			var moveEnemy = TryBuildMoveTowardEnemyPlan( graph, shooter, enemies );
+			if ( moveEnemy != null )
+				return moveEnemy;
+		}
+
+		return BuildSkipFallback( graph, availableEquipment );
 	}
 
 	public static List<NavStep> FindRetreatPath(

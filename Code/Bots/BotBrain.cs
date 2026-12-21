@@ -18,6 +18,7 @@ public enum BotState
 	Thinking,
 	Pausing,
 	Moving,
+	UsingMobilityTool,
 	Equipping,
 	Aiming,
 	Firing,
@@ -69,7 +70,14 @@ public sealed class BotBrain : Component
 	private float _goatClosestEnemyDist = float.MaxValue;
 	private bool _retreatPlanned;
 	private readonly List<string> _recentWeapons = new();
-	private bool _grabbedCrateThisTurn;
+	private int _cratesGrabbedThisTurn;
+	private readonly HashSet<Drops.Crate> _attemptedCrates = new();
+	private bool _movedTowardGoalThisTurn;
+	private bool _mobilityToolFailed;
+	private bool _mobilityFired;
+	private bool _ropeJumpDetaching;
+	private int _ropeRetryCount;
+	private TimeSince _timeInMobilityPhase;
 	private Vector3 _dangerOrigin;
 	private bool _warnedAddonAimTimeout;
 	private bool _warnedAddonFireTimeout;
@@ -141,6 +149,10 @@ public sealed class BotBrain : Component
 
 			case BotState.Moving:
 				TickMoving( grub, input, ffa, diff );
+				break;
+
+			case BotState.UsingMobilityTool:
+				TickMobilityTool( grub, input, ffa, diff );
 				break;
 
 			case BotState.Equipping:
@@ -267,7 +279,13 @@ public sealed class BotBrain : Component
 		_goatLaunchSent = false;
 		_goatClosestEnemyDist = float.MaxValue;
 		_retreatPlanned = false;
-		_grabbedCrateThisTurn = false;
+		_cratesGrabbedThisTurn = 0;
+		_attemptedCrates.Clear();
+		_movedTowardGoalThisTurn = false;
+		_mobilityToolFailed = false;
+		_mobilityFired = false;
+		_ropeJumpDetaching = false;
+		_ropeRetryCount = 0;
 		_warnedAddonAimTimeout = false;
 		_warnedAddonFireTimeout = false;
 	}
@@ -324,21 +342,72 @@ public sealed class BotBrain : Component
 
 		_graph = TerrainNavGraph.Build( Scene, grub.WorldPosition, diff.AllowBackflips, grub.GameObject );
 
-		// Prioritize nearby, easily reachable crates before targeting enemies (if we have enough turn time).
-		if ( !_grabbedCrateThisTurn && (!ffa.IsValid() || ffa.TimeUntilTurnOver > 14f) )
+		var isScavenger = ffa.IsValid() && ffa.ActiveMatchMode == GrubsConfig.MatchMode.Scavenger;
+		var maxCratesPerTurn = isScavenger ? 2 : 1;
+
+		// Aggressively hunt crates across the map (especially in Scavenger mode or when low on weapons),
+		// using walking, Ninja Rope, or Jetpack as needed while keeping time to attack.
+		if ( _cratesGrabbedThisTurn < maxCratesPerTurn && (!ffa.IsValid() || ffa.TimeUntilTurnOver > 12f) )
 		{
-			var cratePlan = BotTactics.TryBuildNearbyCratePlan( Scene, _graph, grub );
+			var cratePlan = BotTactics.TryBuildCratePlan( Scene, BotPlayer, _graph, grub, isScavenger, diff, _attemptedCrates );
 			if ( cratePlan != null )
 			{
 				_plan = cratePlan;
+				if ( _plan.TargetCrate.IsValid() )
+					_attemptedCrates.Add( _plan.TargetCrate );
+
+				if ( _plan.Kind is BotPlanKind.NinjaRope or BotPlanKind.Jetpack )
+				{
+					BeginMobilityTool();
+					return;
+				}
+
 				_navigator.SetPath( _plan.Path, grub.WorldPosition );
 				SetState( BotState.Moving );
 				return;
+			}
+
+			// In Scavenger, if no crate is directly reachable yet, walk/jump toward the nearest one
+			// instead of standing still and skipping turns!
+			if ( isScavenger && !_movedTowardGoalThisTurn && (!ffa.IsValid() || ffa.TimeUntilTurnOver > 14f) )
+			{
+				var chasePlan = BotTactics.TryBuildMoveTowardCratePlan( Scene, _graph, grub, _attemptedCrates );
+				if ( chasePlan != null )
+				{
+					_plan = chasePlan;
+					_movedTowardGoalThisTurn = true;
+					_navigator.SetPath( _plan.Path, grub.WorldPosition );
+					SetState( BotState.Moving );
+					return;
+				}
 			}
 		}
 
 		_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, false, _recentWeapons );
 		ApplyDifficultyJitter( diff );
+
+		if ( _plan.Kind is BotPlanKind.MoveToward && _plan.Path is { Count: > 0 } )
+		{
+			if ( _movedTowardGoalThisTurn )
+			{
+				// Already chased once this turn — don't loop!
+				_plan = BotTactics.ChoosePlan( Scene, BotPlayer, grub, _graph, diff, true, _recentWeapons, standOnly: true );
+				ApplyDifficultyJitter( diff );
+				SetState( BotState.Equipping );
+				return;
+			}
+
+			_movedTowardGoalThisTurn = true;
+			_navigator.SetPath( _plan.Path, grub.WorldPosition );
+			SetState( BotState.Moving );
+			return;
+		}
+
+		if ( _plan.Kind is BotPlanKind.NinjaRope or BotPlanKind.Jetpack && !_mobilityToolFailed && (!ffa.IsValid() || ffa.TimeUntilTurnOver > 12f) )
+		{
+			BeginMobilityTool();
+			return;
+		}
 
 		if ( _plan.Path is { Count: > 0 } )
 		{
@@ -348,6 +417,279 @@ public sealed class BotBrain : Component
 		else
 		{
 			SetState( BotState.Equipping );
+		}
+	}
+
+	private void BeginMobilityTool()
+	{
+		_mobilityFired = false;
+		_ropeJumpDetaching = false;
+		_ropeRetryCount = 0;
+		_timeInMobilityPhase = 0f;
+		SetState( BotState.UsingMobilityTool );
+	}
+
+	private void TickMobilityTool( Grub grub, PlayerInput input, FreeForAll ffa, BotDifficultySettings diff )
+	{
+		if ( _plan == null || !_plan.Equipment.IsValid() )
+		{
+			FinishMobilityTool( grub, grabbedCrate: false );
+			return;
+		}
+
+		if ( ffa.IsValid() && ffa.TimeUntilTurnOver < 9f )
+		{
+			FinishMobilityTool( grub, grabbedCrate: false );
+			return;
+		}
+
+		if ( BotPlayer.Inventory.ActiveEquipment != _plan.Equipment )
+		{
+			BotPlayer.Inventory.EquipItem( _plan.Equipment );
+			_timeInMobilityPhase = 0f;
+			return;
+		}
+
+		// Update target dynamically if hunting a crate that is still in the world.
+		var targetPos = _plan.MobilityTarget;
+		var crateGrabbed = false;
+		if ( _plan.TargetCrate != null )
+		{
+			if ( _plan.TargetCrate.IsValid() )
+				targetPos = _plan.TargetCrate.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+			else
+				crateGrabbed = true;
+		}
+
+		if ( _plan.Kind == BotPlanKind.Jetpack )
+		{
+			TickJetpackMobility( grub, input, targetPos, crateGrabbed );
+			return;
+		}
+
+		if ( _plan.Kind == BotPlanKind.NinjaRope )
+		{
+			TickNinjaRopeMobility( grub, input, diff, targetPos, crateGrabbed );
+			return;
+		}
+
+		FinishMobilityTool( grub, crateGrabbed );
+	}
+
+	private void TickJetpackMobility( Grub grub, PlayerInput input, Vector3 targetPos, bool crateGrabbed )
+	{
+		var jet = _plan.Equipment.Components.Get<JetpackTool>();
+		if ( !jet.IsValid() )
+		{
+			FinishMobilityTool( grub, crateGrabbed );
+			return;
+		}
+
+		var pos = grub.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+		var dx = targetPos.x - pos.x;
+		var dz = targetPos.z - pos.z;
+		var dist = Vector3.DistanceBetween( pos, targetPos );
+		var fuelRemaining = jet.MaxUses - jet.TimesUsed;
+
+		// Stop conditions: crate grabbed, arrived close, fuel nearly out, or timeout.
+		if ( crateGrabbed || dist < 34f || fuelRemaining < 0.45f || _timeInMobilityPhase > 4.6f )
+		{
+			FinishMobilityTool( grub, crateGrabbed || (_plan.TargetCrate != null && dist < 44f) );
+			return;
+		}
+
+		// Ignite jetpack on first frame.
+		if ( !_mobilityFired )
+		{
+			input.BotAnalogMove = new Vector3( 1f, 0f, 0f );
+			input.SetFireDown( true );
+			_mobilityFired = true;
+			return;
+		}
+
+		input.SetFireDown( false );
+
+		// Obstacle checks ahead and overhead so the bot climbs over cliffs instead of grinding walls.
+		var moveDirX = dx >= 0f ? 1f : -1f;
+		var wallAhead = Scene.Trace.Ray( pos + Vector3.Up * 24f, pos + new Vector3( moveDirX * 64f, 0f, 24f ) )
+			.Size( 12f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( grub.GameObject )
+			.Run();
+
+		var ceilingAbove = Scene.Trace.Ray( pos + Vector3.Up * 32f, pos + Vector3.Up * 78f )
+			.Size( 10f )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( grub.GameObject )
+			.Run();
+
+		var desiredZ = MathF.Abs( dx ) > 42f ? MathF.Max( targetPos.z + 32f, pos.z + (wallAhead.Hit ? 65f : 0f) ) : targetPos.z;
+		var thrustX = ((desiredZ - pos.z) / 55f).Clamp( -0.6f, 1f );
+		var thrustY = (-dx / 65f).Clamp( -1f, 1f );
+
+		if ( wallAhead.Hit )
+		{
+			thrustX = 1f;
+			thrustY *= 0.25f;
+		}
+
+		if ( ceilingAbove.Hit && thrustX > 0f )
+		{
+			thrustX = -0.15f;
+		}
+
+		// Safety: if running low on fuel over water, keep lifting slightly while steering toward land.
+		var groundBelow = Scene.Trace.Ray( pos + Vector3.Up * 12f, new Vector3( pos.x, TerrainNavGraph.PlayPlaneY, 4f ) )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( grub.GameObject )
+			.Run();
+		if ( (!groundBelow.Hit || groundBelow.HitPosition.z < 20f) && fuelRemaining < 1.2f )
+		{
+			thrustX = 1f;
+		}
+
+		input.BotAnalogMove = new Vector3( thrustX, thrustY, 0f );
+	}
+
+	private void TickNinjaRopeMobility( Grub grub, PlayerInput input, BotDifficultySettings diff, Vector3 targetPos, bool crateGrabbed )
+	{
+		var rope = _plan.Equipment.Components.Get<NinjaRopeWeapon>();
+		if ( !rope.IsValid() )
+		{
+			FinishMobilityTool( grub, crateGrabbed );
+			return;
+		}
+
+		var pc = grub.PlayerController;
+		var pos = grub.WorldPosition.WithY( TerrainNavGraph.PlayPlaneY );
+		var dx = targetPos.x - pos.x;
+		var dist = Vector3.DistanceBetween( pos, targetPos );
+
+		// Phase 1: aim at anchor and fire the hook.
+		if ( !_mobilityFired )
+		{
+			input.SetFireDown( false );
+			var desiredFacing = _plan.Solution.Facing == 0 ? 1 : _plan.Solution.Facing;
+			if ( pc.Facing != desiredFacing )
+			{
+				input.BotAnalogMove = new Vector3( 0f, desiredFacing > 0 ? -0.4f : 0.4f, 0f );
+				input.BotLookInput = 0f;
+				return;
+			}
+
+			input.BotAnalogMove = Vector3.Zero;
+			if ( !SmoothAimTowardPitch( pc, input, _plan.Solution.TargetPitch, MathF.Max( diff.AimSpeedDegPerSec, 85f ) ) && _timeInMobilityPhase < 1.6f )
+				return;
+
+			input.BotLookInput = 0f;
+			input.SetFireDown( true );
+			_mobilityFired = true;
+			_timeInMobilityPhase = 0f;
+			return;
+		}
+
+		// Release fire pulse on the next frame.
+		input.SetFireDown( false );
+
+		// Phase 2: wait for hook to latch (or retract if missed).
+		if ( !rope.IsAttached )
+		{
+			if ( _ropeJumpDetaching )
+			{
+				FinishMobilityTool( grub, crateGrabbed || (_plan.TargetCrate != null && dist < 52f) );
+				return;
+			}
+
+			input.BotAnalogMove = Vector3.Zero;
+			if ( !rope.IsFiring || _timeInMobilityPhase > 1.8f )
+			{
+				if ( _ropeRetryCount < 1 && !crateGrabbed )
+				{
+					_ropeRetryCount++;
+					_mobilityFired = false;
+					_timeInMobilityPhase = 0f;
+					return;
+				}
+
+				_mobilityToolFailed = true;
+				FinishMobilityTool( grub, crateGrabbed );
+			}
+			return;
+		}
+
+		// Phase 3: attached! Swing and reel toward the target (crate or enemy).
+		var pivot = rope.CurrentAnchorPoint;
+		var groundBelow = Scene.Trace.Ray( pos + Vector3.Up * 12f, new Vector3( pos.x, TerrainNavGraph.PlayPlaneY, 4f ) )
+			.WithAnyTags( "solid", "terrain" )
+			.IgnoreGameObjectHierarchy( grub.GameObject )
+			.Run();
+		var safeBelow = groundBelow.Hit && groundBelow.HitPosition.z >= 26f;
+
+		// Swing toward the target horizontally.
+		var swingY = (-dx / 45f).Clamp( -1f, 1f );
+		// Reel in when below target/low to the water; extend gently when high directly above it.
+		var climbX = 0f;
+		if ( pos.z < targetPos.z - 22f || pos.z < 90f || MathF.Abs( dx ) > 90f )
+			climbX = 1f;
+		else if ( pos.z > targetPos.z + 45f && MathF.Abs( dx ) < 60f )
+			climbX = -0.8f;
+
+		// Keep swinging/reeling if close to the hook pivot isn't enough — avoid dropping into water.
+		if ( !safeBelow && pos.z < 120f )
+			climbX = 1f;
+
+		input.BotAnalogMove = new Vector3( climbX, swingY, 0f );
+
+		var readyToDetach = crateGrabbed
+			|| dist < 42f
+			|| (MathF.Abs( dx ) < 34f && pos.z >= targetPos.z - 12f && pos.z <= targetPos.z + 90f)
+			|| _timeInMobilityPhase > 4.2f;
+
+		if ( readyToDetach && (safeBelow || _timeInMobilityPhase > 5.0f) )
+		{
+			// Rope-jump upward if the target is slightly above or ahead, otherwise clean release!
+			var shouldJump = !crateGrabbed && targetPos.z > pos.z + 10f && pivot.z > pos.z + 20f;
+			if ( shouldJump )
+			{
+				// Let NinjaRopeWeapon.OnUpdate() consume the jump and detach with upward boost first.
+				_ropeJumpDetaching = true;
+				input.QueueJump();
+				return;
+			}
+
+			input.SetFireDown( true );
+			FinishMobilityTool( grub, crateGrabbed || (_plan.TargetCrate != null && dist < 52f) );
+		}
+	}
+
+	private void FinishMobilityTool( Grub grub, bool grabbedCrate )
+	{
+		BotPlayer.PlayerInput.SetFireDown( false );
+		BotPlayer.PlayerInput.BotAnalogMove = Vector3.Zero;
+		BotPlayer.PlayerInput.BotLookInput = 0f;
+
+		if ( BotPlayer.Inventory.IsValid() && BotPlayer.Inventory.ActiveEquipment == _plan?.Equipment )
+			BotPlayer.Inventory.HolsterActive();
+
+		if ( grabbedCrate )
+			_cratesGrabbedThisTurn++;
+
+		_mobilityFired = false;
+		_ropeJumpDetaching = false;
+		_ropeRetryCount = 0;
+
+		if ( _plan?.TargetCrate != null )
+		{
+			// Finished a crate-hunt maneuver — re-think to attack (or grab another crate in Scavenger).
+			_thinkDelay = Game.Random.Float( 0.45f, 0.85f );
+			SetState( BotState.Thinking );
+		}
+		else
+		{
+			// Finished closing distance toward an enemy — re-solve immediately from the landing spot.
+			_thinkDelay = Game.Random.Float( 0.35f, 0.7f );
+			_mobilityToolFailed = true;
+			SetState( BotState.Thinking );
 		}
 	}
 
@@ -395,10 +737,17 @@ public sealed class BotBrain : Component
 			input.BotAnalogMove = Vector3.Zero;
 			input.SetBackflipDown( false );
 
+			if ( _plan?.Kind == BotPlanKind.MoveToward )
+			{
+				_thinkDelay = Game.Random.Float( 0.25f, 0.5f );
+				SetState( BotState.Thinking );
+				return;
+			}
+
 			if ( _plan?.Kind == BotPlanKind.GrabCrate )
 			{
 				// Grabbed the nearby crate — now think and pick a target/weapon (including any new crate item)!
-				_grabbedCrateThisTurn = true;
+				_cratesGrabbedThisTurn++;
 				_thinkDelay = Game.Random.Float( 0.5f, 0.95f );
 				SetState( BotState.Thinking );
 				return;
@@ -417,9 +766,16 @@ public sealed class BotBrain : Component
 			input.BotAnalogMove = Vector3.Zero;
 			input.SetBackflipDown( false );
 
+			if ( _plan?.Kind == BotPlanKind.MoveToward )
+			{
+				_thinkDelay = Game.Random.Float( 0.25f, 0.5f );
+				SetState( BotState.Thinking );
+				return;
+			}
+
 			if ( _plan?.Kind == BotPlanKind.GrabCrate )
 			{
-				_grabbedCrateThisTurn = true;
+				// Already marked in _attemptedCrates — let Thinking try another crate or switch to attacking.
 				_thinkDelay = Game.Random.Float( 0.45f, 0.8f );
 				SetState( BotState.Thinking );
 				return;

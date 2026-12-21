@@ -52,6 +52,7 @@ public class NinjaRopeWeapon : Weapon
 	private ModelRenderer _hookRenderer;
 
 	public bool IsAttached => State == RopeState.Attached;
+	public Vector3 CurrentAnchorPoint => SyncAnchorPoints.Count > 0 ? SyncAnchorPoints[^1] : HookPosition;
 
 	protected override void OnDestroy()
 	{
