@@ -113,6 +113,42 @@ GameRules {
     }
   }
 
+  .match-mode-picker {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    width: 100%;
+    gap: 6px;
+
+    .match-mode-btn {
+      flex-grow: 1;
+      min-width: 170px;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 12px;
+      background-color: darken(rgb(233, 239, 232), 45%);
+      font-size: 19px;
+      text-shadow: 1px 1px black;
+      border-radius: 4px;
+      box-shadow: 2px 2px 6px rgba(black, 0.7);
+      transition: background-color 0.1s ease;
+
+      > i {
+        font-size: 26px;
+      }
+
+      &:hover {
+        background-color: darken(rgb(233, 239, 232), 35%);
+        sound-in: ui_button_hover;
+      }
+
+      &.selected {
+        background-color: rgb(66, 118, 62);
+      }
+    }
+  }
+
   .mode-description {
     background-color: darken(rgb(233, 239, 232), 42%);
     color: #e9efe8;

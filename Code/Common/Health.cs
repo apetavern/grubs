@@ -36,6 +36,13 @@ public partial class Health : Component
 		CurrentHealth = MaxHealth;
 	}
 
+	[Rpc.Broadcast( NetFlags.HostOnly )]
+	public void SetMaxHealthRpc( float maxHealth )
+	{
+		MaxHealth = maxHealth;
+		CurrentHealth = maxHealth;
+	}
+
 	public void TakeDamage( GrubsDamageInfo damageInfo, bool immediate = false )
 	{
 		if ( !this.IsValid() || Components is null )

@@ -12,7 +12,11 @@ public static class GrubsConfig
 	{
 		FreeForAll = 0,
 		Scavenger = 1,
-		RopeAndMelee = 2
+		RopeAndMelee = 2,
+		Minefield = 3,
+		BunkerSiege = 4,
+		Knockback = 5,
+		ArsenalRoulette = 6
 	}
 
 	/// <summary>

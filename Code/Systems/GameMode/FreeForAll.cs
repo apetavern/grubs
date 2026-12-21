@@ -1,6 +1,7 @@
 ﻿using Grubs.Addons;
 using Grubs.Common;
 using Grubs.Drops;
+using Grubs.Equipment.Gadgets.Ground;
 using Grubs.Helpers;
 using Grubs.Pawn;
 using Grubs.Systems.Network;
@@ -20,6 +21,10 @@ public sealed class FreeForAll : BaseGameMode
 	{
 		GrubsConfig.MatchMode.Scavenger => "Scavenger",
 		GrubsConfig.MatchMode.RopeAndMelee => "Rope & Melee",
+		GrubsConfig.MatchMode.Minefield => "Minefield",
+		GrubsConfig.MatchMode.BunkerSiege => "Bunker Siege",
+		GrubsConfig.MatchMode.Knockback => "Knockback",
+		GrubsConfig.MatchMode.ArsenalRoulette => "Arsenal Roulette",
 		_ => "Free For All"
 	};
 
@@ -97,6 +102,30 @@ public sealed class FreeForAll : BaseGameMode
 			"shotgun" or "flamethrower" or "gas spray" or "petrol bomb" or "gas grenade";
 	}
 
+	public static bool IsAllowedInKnockbackCrate( Equipment.EquipmentResource resource )
+	{
+		var name = resource?.Name?.ToLowerInvariant() ?? "";
+		return name is
+			"baseball bat" or "brass knuckles" or "shotgun" or "dynamite" or "landmine" or "bazooka" or "revolver" or
+			"ninja rope" or "jetpack" or "girder" or "blowtorch" or "teleporter";
+	}
+
+	public static bool IsAllowedInMinefieldWeaponCrate( Equipment.EquipmentResource resource )
+	{
+		var name = resource?.Name?.ToLowerInvariant() ?? "";
+		return name is
+			"dynamite" or "landmine" or "cluster grenade" or "banana bomb" or
+			"petrol bomb" or "gas grenade" or "bazooka" or "multiple rocket launcher";
+	}
+
+	private int GetTurnDurationForCurrentTurn()
+	{
+		if ( ActiveMatchMode == GrubsConfig.MatchMode.BunkerSiege && TurnsPlayed < Math.Max( 1, Player.AllLiving.Count() ) )
+			return Math.Clamp( (int)(GrubsConfig.TurnDuration * 1.5f), 45, 90 );
+
+		return GrubsConfig.TurnDuration;
+	}
+
 	protected override void OnModeStarted()
 	{
 		if ( State is FreeForAllState.Playing )
@@ -126,8 +155,20 @@ public sealed class FreeForAll : BaseGameMode
 			SpawnStartingScavengerCrates();
 		}
 
+		// Spawn map hazards (previously never invoked in FreeForAll!).
+		var hazardCount = ActiveMatchMode == GrubsConfig.MatchMode.Minefield
+			? 16
+			: GrubsConfig.LandmineSpawnCount;
+		SpawnInitialHazards( hazardCount );
+
+		if ( ActiveMatchMode == GrubsConfig.MatchMode.BunkerSiege )
+			ChatHelper.Instance?.SendInfoMessage( "Setup round — build your bunker!" );
+
 		RotateActivePlayer();
-		TimeUntilTurnOver = GrubsConfig.TurnDuration;
+		if ( ActiveMatchMode == GrubsConfig.MatchMode.ArsenalRoulette && ActivePlayer.IsValid() )
+			ActivePlayer.Inventory?.RollRouletteLoadoutRpc( ActivePlayer.IsBot );
+
+		TimeUntilTurnOver = GetTurnDurationForCurrentTurn();
 		State = FreeForAllState.Playing;
 	}
 
@@ -261,10 +302,11 @@ public sealed class FreeForAll : BaseGameMode
 
 		player.IsPlaying = true;
 		
+		var grubMaxHealth = ActiveMatchMode == GrubsConfig.MatchMode.Knockback ? 350f : 0f;
 		for ( var i = 0; i < GrubsConfig.GrubCount; i++ )
 		{
 			var spawnLocation = GrubsTerrain.Instance.FindSpawnLocation( size: grubSize );
-			player.AddGrub( spawnLocation );
+			player.AddGrub( spawnLocation, grubMaxHealth );
 		}
 		
 		var inv = player.Components.Get<Inventory>();
@@ -366,7 +408,7 @@ public sealed class FreeForAll : BaseGameMode
 		}
 		
 		TurnIsChanging = false;
-		TimeUntilTurnOver = GrubsConfig.TurnDuration;
+		TimeUntilTurnOver = GetTurnDurationForCurrentTurn();
 
 		var playersToRemove = PlayerQueue.Where( player => !player.IsValid() || player.IsDisconnected ).ToList();
 		foreach ( var player in playersToRemove )
@@ -386,6 +428,9 @@ public sealed class FreeForAll : BaseGameMode
 				player.GameObject.Destroy();
 			}
 		}
+
+		if ( ActiveMatchMode == GrubsConfig.MatchMode.ArsenalRoulette && ActivePlayer.IsValid() )
+			ActivePlayer.Inventory?.RollRouletteLoadoutRpc( ActivePlayer.IsBot );
 		
 		// Send the ActivePlayer's ActiveGrub in case the synced ActiveGrub hasn't been processed yet.
 		ActivePlayer.OnTurnStart( ActivePlayer.ActiveGrub );
@@ -419,6 +464,61 @@ public sealed class FreeForAll : BaseGameMode
 		}
 	}
 
+	private void SpawnInitialHazards( int count )
+	{
+		if ( count <= 0 || !GrubsTerrain.Instance.IsValid() || !LandmineUtility.Instance.IsValid() )
+			return;
+
+		var allGrubs = Scene.GetAllComponents<Grub>().Where( g => g.IsValid() ).ToList();
+		var spawnedPositions = new List<Vector3>();
+
+		for ( var i = 0; i < count; i++ )
+		{
+			var pos = FindHazardSpawnLocation( allGrubs, spawnedPositions );
+			if ( !pos.HasValue )
+				continue;
+
+			var hazard = LandmineUtility.Instance.Spawn( pos.Value + Vector3.Up * 8f );
+			if ( !hazard.IsValid() )
+				continue;
+
+			spawnedPositions.Add( pos.Value );
+
+			if ( ActiveMatchMode == GrubsConfig.MatchMode.Minefield )
+			{
+				var prox = hazard.Components.Get<ProximityExplosive>( FindMode.EverythingInSelfAndChildren );
+				if ( prox.IsValid() )
+				{
+					prox.ArmTime = 1.5f;
+					prox.DetonateTime = 0.4f;
+				}
+			}
+		}
+	}
+
+	private Vector3? FindHazardSpawnLocation( List<Grub> grubs, List<Vector3> existingHazards )
+	{
+		const float minGrubDist = 90f;
+		const float minHazardDist = 56f;
+
+		for ( var attempt = 0; attempt < 10; attempt++ )
+		{
+			var candidate = GrubsTerrain.Instance.FindSpawnLocation( inAir: false, size: 22f, maxAngle: 42f );
+			if ( candidate == Vector3.Zero )
+				continue;
+
+			if ( grubs.Any( g => Vector3.DistanceBetween( g.WorldPosition, candidate ) < minGrubDist ) )
+				continue;
+
+			if ( existingHazards.Any( h => Vector3.DistanceBetween( h, candidate ) < minHazardDist ) )
+				continue;
+
+			return candidate;
+		}
+
+		return null;
+	}
+
 	private async Task ResolveCrates()
 	{
 		CratesSpawnStarted = true;
@@ -434,6 +534,40 @@ public sealed class FreeForAll : BaseGameMode
 		{
 			await RollCrateSpawn( DropType.Weapon, 0.55f, "A weapon crate has been spawned!", 1.5f );
 			await RollCrateSpawn( DropType.Tool, 0.35f, "A tool crate has been spawned!", 1.5f );
+			await RollCrateSpawn( DropType.Health, 0.20f, "A health crate has been spawned!", 1.5f );
+		}
+		else if ( ActiveMatchMode == GrubsConfig.MatchMode.Minefield )
+		{
+			await RollCrateSpawn( DropType.Weapon, 0.45f, "An explosive crate has been spawned!", 1.5f );
+			await RollCrateSpawn( DropType.Tool, 0.25f, "A tool crate has been spawned!", 1.5f );
+			await RollCrateSpawn( DropType.Health, 0.25f, "A health crate has been spawned!", 1.5f );
+
+			// 50% chance to drop a fresh mine or oil barrel every turn!
+			if ( Game.Random.Float( 1f ) < 0.50f && LandmineUtility.Instance.IsValid() )
+			{
+				var pos = FindHazardSpawnLocation(
+					Scene.GetAllComponents<Grub>().Where( g => g.IsValid() ).ToList(),
+					new List<Vector3>() );
+				if ( pos.HasValue )
+				{
+					var hazard = LandmineUtility.Instance.Spawn( pos.Value + Vector3.Up * 36f );
+					var prox = hazard.IsValid() ? hazard.Components.Get<ProximityExplosive>( FindMode.EverythingInSelfAndChildren ) : null;
+					if ( prox.IsValid() )
+					{
+						prox.ArmTime = 1.5f;
+						prox.DetonateTime = 0.4f;
+					}
+					ChatHelper.Instance?.SendInfoMessage( "A fresh hazard has dropped!" );
+				}
+			}
+		}
+		else if ( ActiveMatchMode == GrubsConfig.MatchMode.Knockback )
+		{
+			await RollCrateSpawn( DropType.Weapon, 0.40f, "A weapon crate has been spawned!", 1.5f );
+			await RollCrateSpawn( DropType.Tool, 0.35f, "A tool crate has been spawned!", 1.5f );
+		}
+		else if ( ActiveMatchMode == GrubsConfig.MatchMode.ArsenalRoulette )
+		{
 			await RollCrateSpawn( DropType.Health, 0.20f, "A health crate has been spawned!", 1.5f );
 		}
 		else

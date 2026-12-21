@@ -44,6 +44,15 @@ public sealed class Crate : Component, Component.ITriggerListener
 			var type = isTool ? EquipmentType.Tool : EquipmentType.Weapon;
 			equipmentResource = CrateDrops.RollFiltered( type, FreeForAll.IsAllowedInRopeAndMeleeCrate );
 		}
+		else if ( BaseGameMode.Current is FreeForAll ffa2 && ffa2.ActiveMatchMode == GrubsConfig.MatchMode.Knockback )
+		{
+			var type = isTool ? EquipmentType.Tool : EquipmentType.Weapon;
+			equipmentResource = CrateDrops.RollFiltered( type, FreeForAll.IsAllowedInKnockbackCrate );
+		}
+		else if ( BaseGameMode.Current is FreeForAll ffa3 && ffa3.ActiveMatchMode == GrubsConfig.MatchMode.Minefield && !isTool )
+		{
+			equipmentResource = CrateDrops.RollFiltered( EquipmentType.Weapon, FreeForAll.IsAllowedInMinefieldWeaponCrate );
+		}
 		else
 		{
 			equipmentResource = isTool ? CrateDrops.RollTool() : CrateDrops.RollWeapon();

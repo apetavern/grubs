@@ -33,18 +33,34 @@
         <div class="scrollable @(SelectedTab == "terrain" ? "terrain-tab" : "")">
             @if (SelectedTab == "rules")
             {
-                <div class="terrain-type-picker">
-                    <button class="terrain-type-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.FreeForAll ? "selected" : "")"
+                <div class="match-mode-picker">
+                    <button class="match-mode-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.FreeForAll ? "selected" : "")"
                             onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.FreeForAll))>
                         <i>groups</i>Free For All
                     </button>
-                    <button class="terrain-type-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.Scavenger ? "selected" : "")"
+                    <button class="match-mode-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.Scavenger ? "selected" : "")"
                             onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.Scavenger))>
                         <i>inventory_2</i>Scavenger
                     </button>
-                    <button class="terrain-type-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.RopeAndMelee ? "selected" : "")"
+                    <button class="match-mode-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.RopeAndMelee ? "selected" : "")"
                             onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.RopeAndMelee))>
                         <i>sports_mma</i>Rope &amp; Melee
+                    </button>
+                    <button class="match-mode-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.Minefield ? "selected" : "")"
+                            onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.Minefield))>
+                        <i>local_fire_department</i>Minefield
+                    </button>
+                    <button class="match-mode-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.BunkerSiege ? "selected" : "")"
+                            onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.BunkerSiege))>
+                        <i>fort</i>Bunker Siege
+                    </button>
+                    <button class="match-mode-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.Knockback ? "selected" : "")"
+                            onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.Knockback))>
+                        <i>waves</i>Knockback
+                    </button>
+                    <button class="match-mode-btn @(GrubsConfig.SelectedMatchMode == GrubsConfig.MatchMode.ArsenalRoulette ? "selected" : "")"
+                            onclick=@(() => MatchModeChanged(GrubsConfig.MatchMode.ArsenalRoulette))>
+                        <i>casino</i>Roulette
                     </button>
                 </div>
                 <div class="mode-description">@GetMatchModeDescription()</div>
@@ -226,9 +242,13 @@
 
     private static string GetMatchModeDescription() => GrubsConfig.SelectedMatchMode switch
     {
-        GrubsConfig.MatchMode.Scavenger => "Start with Ninja Rope, Baseball Bat, Blowtorch, and 1 Dynamite. Extra crates drop every turn (plus 4 at match start) — scramble for weapons!",
+        GrubsConfig.MatchMode.Scavenger => "Start with Ninja Rope, Baseball Bat, Blowtorch, and 1 Dynamite. Extra crates drop every turn (plus 6 at match start) — scramble for weapons!",
         GrubsConfig.MatchMode.RopeAndMelee => "Infinite Ninja Rope, Baseball Bat, and Brass Knuckles with close-quarters traps & weapons. Crates stay within the Rope & Melee pool.",
-        _ => "Classic Grubs: full starting arsenal and escalating crate drops over the match."
+        GrubsConfig.MatchMode.Minefield => "16 mines & oil drums spawn across the map with shorter fuses, bonus hazard drops every turn, and extra explosive crates!",
+        GrubsConfig.MatchMode.BunkerSiege => "Extended Round 1 setup timer with extra Girders, Blowtorches, Landmines, and Bunker Busters for fortress battles.",
+        GrubsConfig.MatchMode.Knockback => "350 HP grubs with Bat, Knuckles, Bazooka, Shotgun, and mobility tools — knock enemies into the water to win!",
+        GrubsConfig.MatchMode.ArsenalRoulette => "Every turn grants 1 random weapon and 1 random tool (including add-ons). Use it or lose it when the turn rotates!",
+        _ => "Classic Grubs: full starting arsenal, map hazards, and escalating crate drops over the match."
     };
 
     private void TerrainTypeChanged(int value)

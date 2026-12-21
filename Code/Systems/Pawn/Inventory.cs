@@ -1,7 +1,9 @@
 ﻿using Grubs.Addons;
+using Grubs.Bots.Addons;
 using Grubs.Common;
 using Grubs.Equipment;
 using Grubs.Equipment.Weapons;
+using Grubs.Helpers;
 using Grubs.Pawn;
 using Grubs.Systems.GameMode;
 using Grubs.Systems.Pawn.Grubs;
@@ -170,8 +172,88 @@ public sealed class Inventory : LocalComponent<Inventory>
 				"shotgun" => 1,
 				_ => 0
 			},
+			GrubsConfig.MatchMode.Minefield => name switch
+			{
+				"dynamite" => 3,
+				"landmine" => 3,
+				"cluster grenade" => 4,
+				"petrol bomb" => 6,
+				_ => data?.DefaultAmmo ?? 0
+			},
+			GrubsConfig.MatchMode.BunkerSiege => name switch
+			{
+				"girder" => 6,
+				"blowtorch" => 8,
+				"landmine" => 3,
+				"bunker buster" => 2,
+				_ => data?.DefaultAmmo ?? 0
+			},
+			GrubsConfig.MatchMode.Knockback => name switch
+			{
+				"smoke break" => -1,
+				"ninja rope" => -1,
+				"baseball bat" => -1,
+				"brass knuckles" => -1,
+				"bazooka" => -1,
+				"shotgun" => 3,
+				"dynamite" => 3,
+				"jetpack" => 2,
+				"girder" => 2,
+				"blowtorch" => 4,
+				"landmine" => 2,
+				"revolver" => 2,
+				_ => 0
+			},
+			GrubsConfig.MatchMode.ArsenalRoulette => name == "smoke break" ? -1 : 0,
 			_ => data?.DefaultAmmo ?? 0
 		};
+	}
+
+	[Rpc.Owner( NetFlags.HostOnly )]
+	public void RollRouletteLoadoutRpc( bool isBot )
+	{
+		if ( IsProxy || Equipment.Count == 0 )
+			return;
+
+		// Clear previous turn's mystery gear (always keep Smoke Break available).
+		foreach ( var eq in Equipment )
+		{
+			if ( !eq.IsValid() || !eq.Data.IsValid() )
+				continue;
+
+			var n = eq.Data.Name?.ToLowerInvariant() ?? "";
+			eq.Ammo = n == "smoke break" ? -1 : 0;
+		}
+
+		var weaponPool = Equipment
+			.Where( e => e.IsValid() && e.Data.IsValid() && e.Data.Type == EquipmentType.Weapon )
+			.Where( e => !isBot || !AddonCatalog.IsAddonEquipment( e.Data ) || HasBotBehaviour( e ) )
+			.ToList();
+
+		var toolPool = Equipment
+			.Where( e => e.IsValid() && e.Data.IsValid() && e.Data.Type == EquipmentType.Tool )
+			.Where( e => (e.Data.Name?.ToLowerInvariant() ?? "") != "smoke break" )
+			.Where( e => !isBot || !AddonCatalog.IsAddonEquipment( e.Data ) || HasBotBehaviour( e ) )
+			.ToList();
+
+		Equipment.Equipment rolledWeapon = weaponPool.Count > 0 ? Game.Random.FromList( weaponPool ) : null;
+		Equipment.Equipment rolledTool = toolPool.Count > 0 ? Game.Random.FromList( toolPool ) : null;
+
+		if ( rolledWeapon.IsValid() )
+			rolledWeapon.Ammo = 1;
+		if ( rolledTool.IsValid() )
+			rolledTool.Ammo = 1;
+
+		var wName = rolledWeapon?.Data?.Name ?? "Nothing";
+		var tName = rolledTool?.Data?.Name ?? "Nothing";
+		var displayName = Player.IsValid() ? Player.DisplayName : "Player";
+		ChatHelper.Instance?.SendInfoMessage( $"{displayName} rolled: {wName} + {tName}!" );
+	}
+
+	private static bool HasBotBehaviour( Equipment.Equipment eq )
+	{
+		return eq.Components.Get<BotEquipmentBehaviour>().IsValid()
+			|| eq.Components.GetAll<BotEquipmentBehaviour>( FindMode.EverythingInSelfAndChildren | FindMode.Enabled | FindMode.Disabled ).Any();
 	}
 
 	private void SortEquipment()

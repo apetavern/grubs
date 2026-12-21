@@ -140,7 +140,7 @@ public sealed class Player : LocalComponent<Player>
 		MousePosition = worldPos.WithY( 512f );
 	}
 
-	public void AddGrub( Vector3 spawnPosition )
+	public void AddGrub( Vector3 spawnPosition, float maxHealth = 0f )
 	{
 		Log.Info( $"Adding new grub for player {DisplayName} at {spawnPosition}." );
 		
@@ -152,6 +152,9 @@ public sealed class Player : LocalComponent<Player>
 		var grubName = PickNextGrubName();
 		var grub = grubObj.GetComponent<Grub>();
 		grub.SetOwner( this, grubName );
+
+		if ( maxHealth > 0f && grub.Health.IsValid() )
+			grub.Health.SetMaxHealthRpc( maxHealth );
 		
 		Grubs.Insert( 0, grub );
 
