@@ -64,7 +64,7 @@ public class GoatProjectile : Projectile
 
 		Model.Animation.Parameters.Set( "grounded", groundTrace.Hit && !ceilingTrace.Hit );
 
-		if(groundTrace.Hit && !ceilingTrace.Hit)
+		if ( groundTrace.Hit && !ceilingTrace.Hit )
 		{
 			if ( CollisionSound is not null && timeSinceLastBleat > 0.2f )
 			{
@@ -72,7 +72,8 @@ public class GoatProjectile : Projectile
 				timeSinceLastBleat = 0f;
 			}
 
-			PhysicsBody.Velocity = (Vector3.Up + WorldRotation.Forward) * ProjectileSpeed;
+			if ( !IsProxy )
+				PhysicsBody.Velocity = (Vector3.Up + WorldRotation.Forward) * ProjectileSpeed;
 		}
 	}
 }

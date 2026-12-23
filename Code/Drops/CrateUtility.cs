@@ -16,13 +16,20 @@ public sealed class CrateUtility : Component
 
 	public GameObject SpawnCrate( DropType dropType )
 	{
-		var go = dropType switch
+		var prefab = dropType switch
 		{
-			DropType.Weapon => WeaponsCratePrefab.Clone(),
-			DropType.Health => HealthCratePrefab.Clone(),
-			DropType.Tool => ToolsCratePrefab.Clone(),
-			_ => WeaponsCratePrefab.Clone()
+			DropType.Weapon => WeaponsCratePrefab,
+			DropType.Health => HealthCratePrefab,
+			DropType.Tool => ToolsCratePrefab,
+			_ => WeaponsCratePrefab
 		};
+
+		if ( !prefab.IsValid() )
+			return null;
+
+		var go = prefab.Clone();
+		if ( !go.IsValid() )
+			return null;
 
 		go.Network.SetOrphanedMode( NetworkOrphaned.Host );
 		go.NetworkSpawn();

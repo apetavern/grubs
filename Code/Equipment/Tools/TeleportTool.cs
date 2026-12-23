@@ -123,4 +123,11 @@ public class TeleportTool : Tool
 	{
 		Sound.Play( UseSound, position );
 	}
+
+	protected override void OnDestroy()
+	{
+		base.OnDestroy();
+		if ( CursorModel.IsValid() && CursorModel.GameObject.IsValid() )
+			CursorModel.GameObject.Destroy();
+	}
 }

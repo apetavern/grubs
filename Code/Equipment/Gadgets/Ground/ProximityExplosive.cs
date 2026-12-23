@@ -18,8 +18,8 @@ public partial class ProximityExplosive : Component, Component.ITriggerListener,
 	[Property] public bool DetonateOnDeath { get; set; } = false;
 	[Property, ResourceType( "sound" )] public string ExplosionSound { get; set; } = "";
 	[Property] public bool IsDud { get; set; }
-	public bool IsArmed { get; set; }
-	public bool IsDetonating { get; set; }
+	[Sync] public bool IsArmed { get; set; }
+	[Sync] public bool IsDetonating { get; set; }
 	private TimeSince _createdAt { get; set; }
 	private TimeSince _detonatedAt { get; set; }
 	private List<Grub> _grubs { get; set; } = new();
@@ -58,6 +58,8 @@ public partial class ProximityExplosive : Component, Component.ITriggerListener,
 		if ( !IsArmed || IsDetonating )
 			return;
 
+		_grubs.RemoveAll( g => !g.IsValid() || !g.CharacterController.IsValid() );
+
 		if ( !_grubs.Any( g => !g.CharacterController.Velocity.IsNearlyZero( .1f ) ) )
 			return;
 
@@ -83,7 +85,8 @@ public partial class ProximityExplosive : Component, Component.ITriggerListener,
 		if ( !other.GameObject.Components.TryGet<Grub>( out var grub, FindMode.EverythingInSelfAndParent ) )
 			return;
 
-		_grubs.Add( grub );
+		if ( !_grubs.Contains( grub ) )
+			_grubs.Add( grub );
 
 		if ( IsArmed )
 		{
@@ -132,8 +135,11 @@ public partial class ProximityExplosive : Component, Component.ITriggerListener,
 	public void ExplodeEffects()
 	{
 		var projectile = Components.Get<Projectile>();
-		ExplosionHelper.Instance.Explode( this, WorldPosition, Radius, Damage, projectile?.GrubGuid ?? Guid.Empty, projectile?.GrubName ?? string.Empty );
-		Sound.Play( ExplosionSound );
+		if ( ExplosionHelper.Instance.IsValid() )
+			ExplosionHelper.Instance.Explode( this, WorldPosition, Radius, Damage, projectile?.GrubGuid ?? Guid.Empty, projectile?.GrubName ?? string.Empty );
+
+		if ( !string.IsNullOrEmpty( ExplosionSound ) )
+			Sound.Play( ExplosionSound, WorldPosition );
 
 		ExplosionParticles.Spawn()
 			.SetWorldPosition( WorldPosition )

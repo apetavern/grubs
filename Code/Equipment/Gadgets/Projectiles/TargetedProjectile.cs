@@ -11,18 +11,28 @@ public class TargetedProjectile : Projectile
 
 	public virtual void ShareData()
 	{
-		if ( Source != null )
+		if ( ProjectileMovement.IsValid() )
 		{
-			ProjectileMovement.SourceId = SourceId;
-			ProjectileMovement.Charge = Charge;
-		}
-		else
-		{
-			SourceId = ProjectileMovement.SourceId;
-			Charge = ProjectileMovement.Charge;
+			if ( Source.IsValid() )
+			{
+				ProjectileMovement.SourceId = SourceId;
+				ProjectileMovement.Charge = Charge;
+			}
+			else
+			{
+				SourceId = ProjectileMovement.SourceId;
+				Charge = ProjectileMovement.Charge;
+			}
 		}
 
-		ProjectileTarget = Source.Components.Get<TargetingWeapon>().ProjectileTarget;
-		Direction = Source.Components.Get<TargetingWeapon>().Direction;
+		if ( !Source.IsValid() )
+			return;
+
+		var targeting = Source.Components.Get<TargetingWeapon>();
+		if ( !targeting.IsValid() )
+			return;
+
+		ProjectileTarget = targeting.ProjectileTarget;
+		Direction = targeting.Direction;
 	}
 }

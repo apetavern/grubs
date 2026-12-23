@@ -13,6 +13,7 @@ public sealed class TorchWeapon : Weapon
 	[Sync] private bool TorchFlameEnabled { get; set; }
 
 	private TimeSince _timeSinceLastTorchSound;
+	private TimeSince _timeSinceLastCarve;
 
 	protected override void OnUpdate()
 	{
@@ -37,6 +38,9 @@ public sealed class TorchWeapon : Weapon
 		base.HandleComplexFiringInput();
 
 		var pc = Equipment.Grub.PlayerController;
+		if ( !pc.IsValid() )
+			return;
+
 		var startPos = GetStartPosition();
 
 		var input = OwnerInput;
@@ -51,7 +55,8 @@ public sealed class TorchWeapon : Weapon
 
 			if ( TimesUsed >= MaxUses )
 			{
-				TorchFlame.Enabled = false;
+				if ( TorchFlame.IsValid() )
+					TorchFlame.Enabled = false;
 				FireFinished();
 				return;
 			}
@@ -64,13 +69,17 @@ public sealed class TorchWeapon : Weapon
 				_timeSinceLastTorchSound = 0f;
 			}
 
-			using ( Rpc.FilterInclude( c => c.IsHost ) )
+			if ( !IsProxy && _timeSinceLastCarve > 0.05f && GrubsTerrain.Instance.IsValid() )
 			{
-				GrubsTerrain.Instance.SubtractLine( new Vector2( startPos.x, startPos.z ),
-					new Vector2( endPos.x, endPos.z ), TorchSize, 1 );
-				GrubsTerrain.Instance.ScorchLine( new Vector2( startPos.x, startPos.z ),
-					new Vector2( endPos.x, endPos.z ),
-					TorchSize + 8f );
+				_timeSinceLastCarve = 0f;
+				using ( Rpc.FilterInclude( c => c.IsHost ) )
+				{
+					GrubsTerrain.Instance.SubtractLine( new Vector2( startPos.x, startPos.z ),
+						new Vector2( endPos.x, endPos.z ), TorchSize, 1 );
+					GrubsTerrain.Instance.ScorchLine( new Vector2( startPos.x, startPos.z ),
+						new Vector2( endPos.x, endPos.z ),
+						TorchSize + 8f );
+				}
 			}
 		}
 	}
@@ -82,6 +91,9 @@ public sealed class TorchWeapon : Weapon
 			return;
 
 		Sound.Play( UseSound, Equipment.Grub.WorldPosition );
+
+		if ( IsProxy )
+			return;
 
 		var tr = Scene.Trace.Ray( startPos, endPos )
 						.WithAnyTags( "solid", "player", "pickup" )

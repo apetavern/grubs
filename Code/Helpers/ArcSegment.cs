@@ -26,6 +26,9 @@ public class ArcTrace
 	public List<ArcSegment> RunTo( Scene scene, Vector3 endPos )
 	{
 		var segments = new List<ArcSegment>();
+		if ( !scene.IsValid() || !Grub.IsValid() )
+			return segments;
+
 		var from = StartPos;
 		var controlPoint = endPos.WithZ( from.z * 3 );
 
@@ -74,6 +77,8 @@ public class ArcTrace
 	{
 		const float epsilon = 0.001f;
 		var segments = new List<ArcSegment>();
+		if ( !scene.IsValid() || !Grub.IsValid() )
+			return segments;
 
 		var velocity = force * -direction;
 		var position = startPos;
@@ -121,21 +126,22 @@ public class ArcTrace
 
 		for ( var i = 0; i < 100; i++ )
 		{
+			if ( trace.Count == 0 )
+				break;
+
 			segments.AddRange( trace );
 
-			var traceEnd = trace.Last();
-			if ( Vector3.GetAngle( traceEnd.HitNormal, Vector3.Up ) < 45 )
+			if ( maxBounceQty > 0 && i >= maxBounceQty )
+				break;
+
+			var traceEnd = trace[^1];
+			if ( traceEnd.HitNormal == Vector3.Zero || Vector3.GetAngle( traceEnd.HitNormal, Vector3.Up ) < 45 )
 				break;
 
 			activeForce *= 0.66f;
 
-			var traceDirection = Vector3.GetAngle( traceEnd.HitNormal, Vector3.Up ) < 45
-				? traceEnd.EndPos.Normal + traceEnd.HitNormal
-				: traceEnd.HitNormal;
+			var traceDirection = traceEnd.HitNormal;
 			trace = RunTowards( scene, traceEnd.EndPos, traceDirection, activeForce, windForceX );
-
-			if ( maxBounceQty > 0 && i >= maxBounceQty )
-				break;
 		}
 
 		return segments;

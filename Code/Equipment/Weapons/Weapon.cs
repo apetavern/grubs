@@ -101,7 +101,9 @@ public partial class Weapon : Component
 				TimeSinceLastUsed = 0;
 				_weaponCharge = 0;
 
-				if ( !_fireFinishedThisShot )
+				var waitsForProjectile = Components.TryGet( out ProjectileLauncher launcher )
+					&& launcher.FinishedMode == ProjectileLauncher.FireFinishedMode.WhenProjectileResolved;
+				if ( !_fireFinishedThisShot && !waitsForProjectile )
 					FireFinished();
 			}
 		}
@@ -245,7 +247,7 @@ public partial class Weapon : Component
 			}
 			else
 			{
-				if ( grub.Owner.Inventory.IsValid() )
+				if ( grub.Owner.IsValid() && grub.Owner.Inventory.IsValid() )
 					grub.Owner.Inventory.HolsterActive();
 			}
 		}
@@ -276,7 +278,7 @@ public partial class Weapon : Component
 
 		ChargeGauge.WorldPosition = muzzle.Position;
 		ChargeGauge.WorldRotation = Rotation.LookAt( GetMuzzleForward() ) * Rotation.FromPitch( 90 );
-		ChargeGauge.Materials.GetOriginal( 0 ).Set( "g_flfadeamount", _weaponCharge / 100f );
+		ChargeGauge.SceneObject?.Attributes.Set( "g_flfadeamount", _weaponCharge / 100f );
 
 		_weaponCharge = (int)Math.Clamp( _startedCharging / 2f * 100f, 0f, 100f );
 
@@ -374,5 +376,13 @@ public partial class Weapon : Component
 	private void FireEffects( Vector3 position )
 	{
 		Sound.Play( UseSound, position );
+	}
+
+	protected override void OnDestroy()
+	{
+		base.OnDestroy();
+
+		if ( ChargeGauge.IsValid() && ChargeGauge.GameObject.IsValid() )
+			ChargeGauge.GameObject.Destroy();
 	}
 }

@@ -14,8 +14,13 @@ public sealed class Crate : Component, Component.ITriggerListener
 	[Property] public DropType DropType { get; set; } = DropType.Weapon;
 	[Property] public SoundEvent PickupSound { get; set; }
 
+	private bool _pickedUp;
+
 	public void OnTriggerEnter( Collider other )
 	{
+		if ( _pickedUp )
+			return;
+
 		if ( other.GameObject.Tags.Has( "player" ) )
 		{
 			switch ( DropType )
@@ -79,12 +84,16 @@ public sealed class Crate : Component, Component.ITriggerListener
 				return;
 			}
 
+			_pickedUp = true;
 			PickupEffects();
 			equipment.IncrementAmmo();
 
-			using ( Rpc.FilterInclude( grub.Network.Owner ) )
+			if ( WorldPopupHelper.Instance.IsValid() )
 			{
-				WorldPopupHelper.Instance.CreatePickupPopup( grub.GameObject.Id, equipmentResource.Icon );
+				using ( Rpc.FilterInclude( grub.Network.Owner ) )
+				{
+					WorldPopupHelper.Instance.CreatePickupPopup( grub.GameObject.Id, equipmentResource.Icon );
+				}
 			}
 
 			DestroyCrate();
@@ -99,12 +108,12 @@ public sealed class Crate : Component, Component.ITriggerListener
 		if ( Connection.Local != other.GameObject.Root.Network.Owner )
 			return;
 
-		PickupEffects();
-
 		var grub = other.GameObject.Root.Components.Get<Grub>( FindMode.EverythingInSelfAndAncestors | FindMode.EverythingInChildren );
 		if ( !grub.IsValid() || !grub.Health.IsValid() )
 			return;
 
+		_pickedUp = true;
+		PickupEffects();
 		grub.Health.Heal( 25f );
 
 		DestroyCrate();
@@ -116,6 +125,7 @@ public sealed class Crate : Component, Component.ITriggerListener
 	[Rpc.Broadcast]
 	private void PickupEffects()
 	{
-		Sound.Play( PickupSound, WorldPosition );
+		if ( PickupSound != null )
+			Sound.Play( PickupSound, WorldPosition );
 	}
 }

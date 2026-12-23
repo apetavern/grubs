@@ -28,7 +28,7 @@ public class ExplosiveProjectile : Component, IResolvable, Component.ICollisionL
 
 	public event OnExplode ProjectileExploded;
 
-	public virtual bool Resolved => TimeUntilExplosion;
+	public virtual bool Resolved => ExplodeAfter > 0f && TimeUntilExplosion;
 
 	protected override void OnStart()
 	{
@@ -100,7 +100,7 @@ public class ExplosiveProjectile : Component, IResolvable, Component.ICollisionL
 		if ( ExplosionHelper.Instance.IsValid() )
 			ExplosionHelper.Instance.Explode( this, position, ExplosionRadius, ExplosionDamage, attackerGuid, attackerName );
 		
-		if ( ExplosionSound is not null )
+		if ( !string.IsNullOrEmpty( ExplosionSound ) )
 			Sound.Play( ExplosionSound, position );
 
 		ExplosionParticles.Spawn()

@@ -36,28 +36,37 @@ public sealed class PoisonHelper : Component
 				PoisonObjects[last].Destroy();
 			PoisonObjects.RemoveAt( last );
 		}
-		while ( PoisonObjects.Count < PoisonParticles.Count )
+		while ( PoisonObjects.Count < PoisonParticles.Count && FireObjectPrefab.IsValid() )
 		{
 			PoisonObjects.Add( FireObjectPrefab.Clone() );
 		}
 
-		for ( var i = 0; i < PoisonObjects.Count; i++ )
+		for ( var i = 0; i < PoisonObjects.Count && i < PoisonParticles.Count; i++ )
 		{
-			if ( PoisonParticles.Count >= PoisonObjects.Count )
-				PoisonObjects[i].WorldPosition = Vector3.Lerp( PoisonObjects[i].WorldPosition,
-					PoisonParticles[i].Position,
-					Time.Delta *
-					Vector3.DistanceBetween( PoisonObjects[i].WorldPosition, PoisonParticles[i].Position ) );
+			if ( !PoisonObjects[i].IsValid() )
+				continue;
+
+			PoisonObjects[i].WorldPosition = Vector3.Lerp( PoisonObjects[i].WorldPosition,
+				PoisonParticles[i].Position,
+				Time.Delta *
+				Vector3.DistanceBetween( PoisonObjects[i].WorldPosition, PoisonParticles[i].Position ) );
 		}
 
-		for ( var i = 0; i < PoisonParticles.Count; i++ )
+		for ( var i = PoisonParticles.Count - 1; i >= 0; i-- )
 		{
 			if ( PoisonParticles[i].TimeSinceCreated > FireLifetime )
 			{
-				PoisonParticles.RemoveAt( i );
-				PoisonObjects[i].Destroy();
-				PoisonObjects.RemoveAt( i );
-				break;
+				if ( !IsProxy )
+				{
+					PoisonParticles.RemoveAt( i );
+					if ( i < PoisonObjects.Count )
+					{
+						if ( PoisonObjects[i].IsValid() )
+							PoisonObjects[i].Destroy();
+						PoisonObjects.RemoveAt( i );
+					}
+				}
+				continue;
 			}
 
 			ParticleTick( i );
@@ -66,6 +75,9 @@ public sealed class PoisonHelper : Component
 
 	public void ParticleTick( int particle )
 	{
+		if ( particle < 0 || particle >= PoisonParticles.Count )
+			return;
+
 		FireParticle fire = PoisonParticles[particle];
 
 		if ( !IsProxy )
@@ -73,49 +85,50 @@ public sealed class PoisonHelper : Component
 			fire.TimeSinceCreated += Time.Delta;
 			fire.TimeSinceLastDestruction += Time.Delta;
 
-			fire.Position += PoisonParticles[particle].Velocity * Time.Delta * 5f;
+			fire.Position += fire.Velocity * Time.Delta * 5f;
 
-			if ( fire.Velocity.Length > Instance.MinParticleSpeed )
+			if ( fire.Velocity.Length > MinParticleSpeed )
 				fire.Velocity *= 0.95f;
 
 			fire.Velocity += Vector3.Up * 0.05f;
 			PoisonParticles[particle] = fire;
 		}
 
-		var tr = Scene.Trace.Ray( PoisonParticles[particle].Position,
-			PoisonParticles[particle].Position + PoisonParticles[particle].Velocity.Normal * 5f )
+		var tr = Scene.Trace.Ray( fire.Position,
+			fire.Position + fire.Velocity.Normal * 5f )
 			.Run();
 
-		if ( !tr.Hit )
+		if ( !tr.Hit || IsProxy )
 			return;
 
-		if ( !IsProxy )
+		fire.Velocity = Vector3.Reflect( fire.Velocity, tr.Normal );
+		fire.Velocity *= 0.1f;
+
+		if ( fire.TimeSinceLastDestruction < 0.05f )
 		{
-			fire.Velocity = Vector3.Reflect( PoisonParticles[particle].Velocity, tr.Normal );
-			fire.Velocity *= 0.1f;
-			//fire.Velocity += new Vector3( Game.Random.Float( -10f, 10f ), 0, 0 );
-
 			PoisonParticles[particle] = fire;
+			return;
 		}
-
-		if ( fire.TimeSinceLastDestruction < 0.05f ) return;
 
 		fire.TimeSinceLastDestruction = 0f;
 		PoisonParticles[particle] = fire;
 
-		var gos = Scene.FindInPhysics( new Sphere( PoisonParticles[particle].Position, 35f ) );
+		var gos = Scene.FindInPhysics( new Sphere( fire.Position, 35f ) );
 		foreach ( var go in gos )
 		{
-			if ( go.Components.TryGet( out Grub grub, FindMode.EverythingInSelfAndAncestors ) )
-				HandleGrubPoisoning( grub, PoisonParticles[particle].Position );
-		}
+			if ( !go.IsValid() )
+				continue;
 
-		if ( IsProxy )
-			return;
+			if ( go.Components.TryGet( out Grub grub, FindMode.EverythingInSelfAndAncestors ) )
+				HandleGrubPoisoning( grub, fire.Position );
+		}
 	}
 
 	private void HandleGrubPoisoning( Grub grub, Vector3 position )
 	{
-		grub.SetPoisoned( true);
+		if ( !grub.IsValid() )
+			return;
+
+		grub.SetPoisoned( true );
 	}
 }

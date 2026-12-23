@@ -15,17 +15,27 @@ public class HomingProjectile : TargetedProjectile
 	public async void StartHoming()
 	{
 		await Task.DelaySeconds( TimeBeforeHoming );
-		if ( ProjectileMovement is not PhysicsProjectile pp )
+		if ( !this.IsValid() || !GameObject.IsValid() )
+			return;
+
+		if ( ProjectileMovement is not PhysicsProjectile pp || !pp.IsValid() || !pp.PhysicsBody.IsValid() )
 			return;
 
 		HomingEffects();
 
 		pp.PhysicsBody.Gravity = false;
 		pp.PhysicsBody.AngularDamping = 5f;
-		pp.Model.SetBodyGroup( "flame", 1 );
-		while ( Vector3.DistanceBetween( WorldPosition, ProjectileTarget ) > 10f )
+		if ( pp.Model.IsValid() )
+			pp.Model.SetBodyGroup( "flame", 1 );
+
+		const float maxHomingDuration = 10f;
+		TimeSince elapsed = 0f;
+		while ( this.IsValid() && GameObject.IsValid() && pp.IsValid() && pp.PhysicsBody.IsValid() && elapsed < maxHomingDuration && Vector3.DistanceBetween( WorldPosition, ProjectileTarget ) > 10f )
 		{
 			await Task.FixedUpdate();
+			if ( !this.IsValid() || !GameObject.IsValid() || !pp.IsValid() || !pp.PhysicsBody.IsValid() )
+				return;
+
 			pp.PhysicsBody.Velocity = WorldRotation.Forward * ProjectileSpeed;
 			WorldRotation = Rotation.Lerp( WorldRotation, Rotation.LookAt( ProjectileTarget - WorldPosition ), 4f * Time.Delta );
 		}

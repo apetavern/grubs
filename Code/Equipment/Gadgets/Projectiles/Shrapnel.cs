@@ -16,14 +16,27 @@ public sealed class Shrapnel : Component
 
 	protected override void OnStart()
 	{
-		Projectile.ProjectileExploded += SpawnShrapnel;
+		if ( Projectile.IsValid() )
+			Projectile.ProjectileExploded += SpawnShrapnel;
+	}
+
+	protected override void OnDestroy()
+	{
+		if ( Projectile.IsValid() )
+			Projectile.ProjectileExploded -= SpawnShrapnel;
 	}
 
 	void SpawnShrapnel()
 	{
+		if ( !ShrapnelPrefab.IsValid() )
+			return;
+
 		for ( var i = 0; i < ShrapnelCount; i++ )
 		{
 			var go = ShrapnelPrefab.Clone();
+			if ( !go.IsValid() )
+				continue;
+
 			go.WorldPosition = GameObject.WorldPosition + (Vector3.Random.WithY( 0 ) + Vector3.Up * 3f) * 2f;
 
 			if ( ShrapnelRandomizeRotation )
@@ -34,13 +47,13 @@ public sealed class Shrapnel : Component
 			go.NetworkSpawn();
 			if ( go.Components.TryGet( out Projectile pc ) && Components.TryGet( out Projectile pc2 ) )
 			{
-				if ( pc.Source.IsValid() && pc2.Source.IsValid() )
+				if ( pc2.SourceId != Guid.Empty || pc2.Source.IsValid() )
 					pc.SourceId = pc2.SourceId;
 			}
 
 			var rb = go.Components.Get<Rigidbody>();
 			if ( !rb.IsValid() )
-				return;
+				continue;
 
 			var startVelocity = (Vector3.Up * ShrapnelUpVelocity)
 				.WithX( Game.Random.Float( -ShrapnelSpreadVelocity, ShrapnelSpreadVelocity ) );

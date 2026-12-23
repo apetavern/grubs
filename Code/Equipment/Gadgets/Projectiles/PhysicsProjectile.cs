@@ -16,7 +16,9 @@ public class PhysicsProjectile : Projectile
 	/// </summary>
 	[Property] public bool RotateTowardsVelocity { get; set; } = false;
 
-	public override bool Resolved => PhysicsBody.Velocity.IsNearlyZero( 0.1f );
+	public override bool Resolved => !PhysicsBody.IsValid() || PhysicsBody.Velocity.IsNearlyZero( 0.1f );
+
+	private Vector3 _rotationVelocity;
 
 	protected override void OnStart()
 	{
@@ -68,9 +70,8 @@ public class PhysicsProjectile : Projectile
 		var targetRotation = Rotation.LookAt( velocity.Normal, Vector3.Up );
 		const float smoothTime = 0.5f;
 
-		var rotationVelocity = new Vector3();
 		var newRotation = Rotation.SmoothDamp(
-			PhysicsBody.WorldRotation, targetRotation, ref rotationVelocity, smoothTime, Time.Delta );
+			PhysicsBody.WorldRotation, targetRotation, ref _rotationVelocity, smoothTime, Time.Delta );
 		
 		PhysicsBody.GameObject.WorldRotation = newRotation;
 	}

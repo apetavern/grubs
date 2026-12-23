@@ -15,8 +15,11 @@ public sealed class RemoteDetonateWeapon : Weapon
 	{
 		base.HandleComplexFiringInput();
 
-		if ( _projectileExploded || IsFiring && !Projectile.IsValid() )
+		if ( _projectileExploded || (IsFiring && !Projectile.IsValid()) )
 		{
+			_projectileExploded = false;
+			Projectile = null;
+			ForceHideWeapon = false;
 			FireFinished();
 			return;
 		}
@@ -26,7 +29,7 @@ public sealed class RemoteDetonateWeapon : Weapon
 
 		var firePressed = OwnerInput?.FirePressed ?? Input.Pressed( "fire" );
 
-		if ( firePressed && IsFiring && Projectile != null )
+		if ( firePressed && IsFiring && Projectile.IsValid() )
 		{
 			FireFinished();
 
@@ -48,11 +51,14 @@ public sealed class RemoteDetonateWeapon : Weapon
 			else
 				FireImmediate();
 
-			Projectile.ProjectileExploded += () =>
+			if ( Projectile.IsValid() )
 			{
-				_projectileExploded = true;
-				WeaponInfoPanel?.GameObject?.Destroy();
-			};
+				Projectile.ProjectileExploded += () =>
+				{
+					_projectileExploded = true;
+					WeaponInfoPanel?.GameObject?.Destroy();
+				};
+			}
 		}
 	}
 

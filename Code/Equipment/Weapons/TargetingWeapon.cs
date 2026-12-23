@@ -144,16 +144,19 @@ public sealed class TargetingWeapon : Weapon
 	public void ResetParameters()
 	{
 		ProjectileTarget = Vector3.Zero;
-		CursorModel.GameObject.Enabled = false;
+		if ( CursorModel.IsValid() )
+			CursorModel.GameObject.Enabled = false;
 		FiringType = FiringType.Complex;
 	}
 
 	private bool CheckValidPlacement()
 	{
-		if ( !Equipment.IsValid() || !Equipment.Grub.IsValid() )
+		if ( !Equipment.IsValid() || !Equipment.Grub.IsValid() || !CursorModel.IsValid() )
 			return false;
 
 		var grub = Equipment.Grub;
+		if ( !grub.CharacterController.IsValid() )
+			return false;
 
 		var trLocation = Scene.Trace.Box( grub.CharacterController.BoundingBox, CursorModel.WorldPosition, CursorModel.WorldPosition )
 			.IgnoreGameObject( GameObject )
@@ -166,11 +169,20 @@ public sealed class TargetingWeapon : Weapon
 			.Run();
 
 		var terrain = Terrain.GrubsTerrain.Instance;
+		if ( !terrain.IsValid() )
+			return false;
 		var exceedsTerrainHeight = trLocation.EndPosition.z >= terrain.WorldTextureHeight + 64f;
 
 		if ( !CanTargetTerrain && trTerrain.Hit )
 			return false;
 
-		return (CanTargetTerrain && trLocation.Hit && trLocation.GameObject.Tags.Contains( "terrain" )) || (!trLocation.Hit && !exceedsTerrainHeight);
+		return (CanTargetTerrain && trLocation.Hit && trLocation.GameObject.IsValid() && trLocation.GameObject.Tags.Contains( "terrain" )) || (!trLocation.Hit && !exceedsTerrainHeight);
+	}
+
+	protected override void OnDestroy()
+	{
+		base.OnDestroy();
+		if ( CursorModel.IsValid() && CursorModel.GameObject.IsValid() )
+			CursorModel.GameObject.Destroy();
 	}
 }

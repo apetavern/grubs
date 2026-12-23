@@ -28,6 +28,9 @@ public sealed class AirstrikePlane : TargetedProjectile
 	public override void ShareData()
 	{
 		base.ShareData();
+
+		if ( !GrubsTerrain.Instance.IsValid() )
+			return;
 		
 		WorldPosition = ProjectileTarget
 			.WithX( -Direction.x * GrubsTerrain.Instance.WorldTextureLength * 1.05f )
@@ -46,7 +49,7 @@ public sealed class AirstrikePlane : TargetedProjectile
 			UpdateBombDropping();
 
 
-		if ( MathF.Abs( WorldPosition.x ) > GrubsTerrain.Instance.WorldTextureLength * 1.1f && !IsFadingOut )
+		if ( GrubsTerrain.Instance.IsValid() && MathF.Abs( WorldPosition.x ) > GrubsTerrain.Instance.WorldTextureLength * 1.1f && !IsFadingOut )
 		{
 			IsFadingOut = true;
 			_ = FadeOut();
@@ -83,7 +86,7 @@ public sealed class AirstrikePlane : TargetedProjectile
 
 	private async Task FadeOut()
 	{
-		while ( Model.Tint.a > 0 )
+		while ( this.IsValid() && GameObject.IsValid() && Model.IsValid() && Model.Tint.a > 0 )
 		{
 			Model.Tint = Model.Tint.WithAlpha( Model.Tint.a - Time.Delta );
 			if ( EngineSoundHandle.IsValid() && EngineSoundHandle.Volume > 0 )
@@ -92,12 +95,13 @@ public sealed class AirstrikePlane : TargetedProjectile
 		}
 
 		await Task.MainThread();
-		GameObject.Destroy();
+		if ( this.IsValid() && GameObject.IsValid() )
+			GameObject.Destroy();
 	}
 
 	private void DropBomb()
 	{
-		if ( !DropPrefab.IsValid() )
+		if ( !DropPrefab.IsValid() || !Model.IsValid() )
 			return;
 		
 		var bomb = DropPrefab.Clone();
@@ -159,7 +163,7 @@ public sealed class AirstrikePlane : TargetedProjectile
 			return;
 		}
 
-		if ( HasClosedHatch ) 
+		if ( BombsDropped < AmountToDrop || HasClosedHatch )
 			return;
 		
 		HasClosedHatch = true;

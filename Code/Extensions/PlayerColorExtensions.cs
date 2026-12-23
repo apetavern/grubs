@@ -16,7 +16,7 @@ public static class PlayerColorExtensions
 			PlayerColor.Coral => Parse( "#D88470" ),
 			PlayerColor.Teal => Parse( "#62928C" ),
 			PlayerColor.Mauve => Parse( "#9B8195" ),
-			_ => throw new ArgumentOutOfRangeException( nameof(color), color, null )
+			_ => global::Color.White
 		};
 	}
 
@@ -32,7 +32,7 @@ public static class PlayerColorExtensions
 			PlayerColor.Coral => Parse( "#8B4D4D" ),
 			PlayerColor.Teal => Parse( "#2D5753" ),
 			PlayerColor.Mauve => Parse( "#614A58" ),
-			_ => throw new ArgumentOutOfRangeException( nameof(color), color, null )
+			_ => global::Color.Gray
 		};
 	}
 

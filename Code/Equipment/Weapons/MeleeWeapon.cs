@@ -30,17 +30,19 @@ public class MeleeWeapon : Weapon
 	async void DelayFireFinished()
 	{
 		await Task.DelaySeconds( 0.1f );
+		if ( !this.IsValid() )
+			return;
 		FireFinished();
 	}
 
 	[Rpc.Broadcast]
 	public void HitEffects( Ray ray )
 	{
-		if ( !Equipment.Grub.IsValid() )
+		if ( !Equipment.IsValid() || !Equipment.Grub.IsValid() )
 			return;
 
 		var grub = Equipment.Grub;
-		grub.Animator.Fire();
+		grub.Animator?.Fire();
 
 		Sound.Play( UseSound, GetStartPosition() );
 
@@ -63,31 +65,33 @@ public class MeleeWeapon : Weapon
 				if ( !hitGrub.IsValid() || !hitGrub.CharacterController.IsValid() )
 					continue;
 
-				// Let's roll our own direction; tr.Direction will return Vector3.Zero if we're too close to hitGrub.
-				var direction = (grub.WorldPosition - hitGrub.WorldPosition).ClampLength( 1f ) * -1f;
-				hitGrub.WorldPosition += direction * 3f; // Prevent being stuck in Equipment.Grub
-				hitGrub.CharacterController.Punch( (direction + Vector3.Up) * HitForce );
-				hitGrub.CharacterController.ReleaseFromGround();
+				if ( !hitGrub.IsProxy )
+				{
+					// Let's roll our own direction; tr.Direction will return Vector3.Zero if we're too close to hitGrub.
+					var direction = (grub.WorldPosition - hitGrub.WorldPosition).ClampLength( 1f ) * -1f;
+					hitGrub.WorldPosition += direction * 3f; // Prevent being stuck in Equipment.Grub
+					hitGrub.CharacterController.Punch( (direction + Vector3.Up) * HitForce );
+					hitGrub.CharacterController.ReleaseFromGround();
+				}
 
 				GrubFollowCamera.Local?.QueueTarget( hitGrub.GameObject, 2 );
 			}
 
 			if ( tr.GameObject.Components.TryGet( out Rigidbody body, FindMode.EverythingInSelfAndAncestors ) )
 			{
-				if ( !body.IsValid() )
-					continue;
-				body.ApplyImpulseAt( tr.HitPosition, tr.Direction * HitForce * body.PhysicsBody.Mass );
+				if ( body.IsValid() && !body.IsProxy && body.PhysicsBody.IsValid() )
+					body.ApplyImpulseAt( tr.HitPosition, tr.Direction * HitForce * body.PhysicsBody.Mass );
 			}
 
-			if ( tr.GameObject.Components.TryGet( out Health health, FindMode.EverythingInAncestors ) )
+			if ( !IsProxy && tr.GameObject.Components.TryGet( out Health health, FindMode.EverythingInSelfAndAncestors ) )
 			{
-				if ( !health.IsValid() )
-					continue;
-				health.TakeDamage( GrubsDamageInfo.FromMelee( Damage, grub.Id, grub.Name, tr.HitPosition ) );
+				if ( health.IsValid() )
+					health.TakeDamage( GrubsDamageInfo.FromMelee( Damage, grub.Id, grub.Name, tr.HitPosition ) );
 			}
 		}
 
-		TimeSinceLastUsed = 0f;
+		if ( !IsProxy )
+			TimeSinceLastUsed = 0f;
 	}
 
 	protected override void DrawGizmos()

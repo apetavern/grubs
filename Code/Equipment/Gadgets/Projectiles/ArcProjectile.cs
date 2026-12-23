@@ -15,6 +15,7 @@ public class ArcProjectile : Projectile
 
 	private List<ArcSegment> Segments = new();
 	private float _alpha;
+	private bool _trajectoryCalculated;
 
 	protected override void OnStart()
 	{
@@ -30,6 +31,8 @@ public class ArcProjectile : Projectile
 		Segments = CalculateTrajectory( dir, Charge );
 		if ( Segments.Count == 0 )
 			return;
+
+		_trajectoryCalculated = true;
 		WorldPosition = Segments[0].StartPos.WithY( 512f );
 		Transform.ClearInterpolation();
 	}
@@ -38,16 +41,23 @@ public class ArcProjectile : Projectile
 
 	protected override void OnFixedUpdate()
 	{
+		if ( IsProxy || !_trajectoryCalculated )
+			return;
+
 		// We are seeing the model for the projectile very quickly moving from its spawn location
 		// to the proper start position unless we wait until the second physics tick to render it.
-		if ( secondUpdate && !Model.Enabled )
+		if ( secondUpdate && Model.IsValid() && !Model.Enabled )
 			ViewReady();
 
 		secondUpdate = true;
 
+		var step = Time.Delta * ProjectileSpeed;
+		if ( step <= 0f )
+			return;
+
 		// We want to evenly increase our alpha based on how many updates we have.
 		// (if Time.Delta * ProjectileSpeed = 0.7, we want an even two 0.5 lerps, not 0.7 -> 0.3
-		var wholeIterations = MathF.Floor( 1f / (Time.Delta * ProjectileSpeed) ) + 1;
+		var wholeIterations = MathF.Floor( 1f / step ) + 1;
 		_alpha += 1 / wholeIterations;
 
 		if ( Segments.Any() )

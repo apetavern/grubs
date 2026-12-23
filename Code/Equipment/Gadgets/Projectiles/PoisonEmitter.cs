@@ -22,16 +22,27 @@ internal class PoisonEmitter : Component
 
 	protected override void OnStart()
 	{
-		if ( Projectile != null )
+		if ( Projectile.IsValid() )
 			Projectile.ProjectileExploded += SpawnPoison;
 
-		if ( Weapon != null )
+		if ( Weapon.IsValid() )
 			Weapon.OnFire += SpawnPoison;
 	}
 
+	protected override void OnDestroy()
+	{
+		if ( Projectile.IsValid() )
+			Projectile.ProjectileExploded -= SpawnPoison;
+
+		if ( Weapon.IsValid() )
+			Weapon.OnFire -= SpawnPoison;
+	}
 
 	public void SpawnPoison()
 	{
+		if ( !Projectile.IsValid() || !PoisonHelper.Instance.IsValid() )
+			return;
+
 		List<Vector3> direction = new List<Vector3>() { Vector3.Up, Vector3.Forward, Vector3.Backward, Vector3.Down };
 		var closestSurfaceNormal = Vector3.Up;
 		var dist = float.MaxValue;
@@ -46,6 +57,8 @@ internal class PoisonEmitter : Component
 			}
 		}
 
+		var upVector = MathF.Abs( Vector3.Dot( closestSurfaceNormal, Vector3.Up ) ) > 0.99f ? Vector3.Forward : Vector3.Up;
+		var surfaceRotation = Rotation.LookAt( closestSurfaceNormal, upVector );
 		var addedPhysicsVelocity = Components.TryGet( out Rigidbody rb ) ? rb.Velocity * Time.Delta : Vector3.Zero;
 
 		for ( int i = 0; i < FireParticleCount; i++ )
@@ -56,7 +69,7 @@ internal class PoisonEmitter : Component
 				Velocity = !SphericalEmission ? (new Vector3( Game.Random.Float( -LeftRightVelocityRandom, LeftRightVelocityRandom ), 0,
 								InitialUpVelocity +
 								(Game.Random.Float( -InitialUpVelocity, InitialUpVelocity ) / 3f) ) *
-							Rotation.LookAt( closestSurfaceNormal, Vector3.Up )) + addedPhysicsVelocity :
+							surfaceRotation) + addedPhysicsVelocity :
 							new Vector3( Game.Random.Float( -LeftRightVelocityRandom, LeftRightVelocityRandom ), 0,
 								InitialUpVelocity +
 								(Game.Random.Float( -LeftRightVelocityRandom, LeftRightVelocityRandom ) / 3f) ) + addedPhysicsVelocity,
@@ -66,16 +79,26 @@ internal class PoisonEmitter : Component
 			PoisonHelper.Instance.CreatePoison( particle );
 		}
 
-		var gos = Scene.FindInPhysics( new Sphere( WorldPosition, 50f ) );
-		foreach ( var go in gos )
+		if ( !IsProxy )
 		{
-			if ( go.Components.TryGet( out Grub grub, FindMode.EverythingInSelfAndAncestors ) )
-				grub.SetPoisoned( true );
+			var gos = Scene.FindInPhysics( new Sphere( WorldPosition, 50f ) );
+			foreach ( var go in gos )
+			{
+				if ( go.IsValid() && go.Components.TryGet( out Grub grub, FindMode.EverythingInSelfAndAncestors ) && grub.IsValid() )
+					grub.SetPoisoned( true );
+			}
 		}
 	}
 
 	public void SpawnPoison( int charge )
 	{
+		if ( !PoisonHelper.Instance.IsValid() || !Weapon.IsValid() )
+			return;
+
+		var pc = Weapon.Equipment?.Grub?.PlayerController;
+		if ( !pc.IsValid() )
+			return;
+
 		for ( int i = 0; i < FireParticleCount; i++ )
 		{
 			FireParticle particle = new FireParticle()
@@ -83,8 +106,8 @@ internal class PoisonEmitter : Component
 				Position = Weapon.GetStartPosition(),
 				Velocity =
 					new Vector3( Game.Random.Float( -LeftRightVelocityRandom, LeftRightVelocityRandom ), 0,
-						InitialUpVelocity ) * Weapon.Equipment.Grub.PlayerController.LookAngles.ToRotation() *
-					Rotation.FromPitch( 90 * Weapon.Equipment.Grub.PlayerController.Facing ),
+						InitialUpVelocity ) * pc.LookAngles.ToRotation() *
+					Rotation.FromPitch( 90 * pc.Facing ),
 				TimeSinceCreated = 0f,
 				TimeSinceLastDestruction = 0f
 			};

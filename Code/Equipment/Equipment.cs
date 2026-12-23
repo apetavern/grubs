@@ -162,13 +162,13 @@ public class Equipment : Component
 		Model.Enabled = false;
 		Deployed = false;
 		
-		if ( GrubFollowCamera.Local.IsValid() )
+		if ( !IsProxy && GrubFollowCamera.Local.IsValid() )
 			GrubFollowCamera.Local.AllowZooming = true;
 	}
 
 	public void UseAmmo()
 	{
-		if ( Ammo == -1 )
+		if ( Ammo <= 0 )
 			return;
 		Ammo -= 1;
 	}

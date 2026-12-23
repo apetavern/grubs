@@ -90,7 +90,8 @@ public class MultiHitMeleeWeapon : Weapon
 		anim.Punch( _currentStrikeCount - 1 );
 		anim.Fire();
 
-		_timeSinceLastHit = 0f;
+		if ( !IsProxy )
+			_timeSinceLastHit = 0f;
 
 		var trs = GetHitObjects();
 		var damage = BaseHitDamage;
@@ -122,8 +123,11 @@ public class MultiHitMeleeWeapon : Weapon
 					HandleBodyHit( body, damage, tr.HitPosition, (direction + Vector3.Up) * FinalHitForce );
 			}
 
-			_currentStrikeCount = 1;
-			TimeSinceLastUsed = 0f;
+			if ( !IsProxy )
+			{
+				_currentStrikeCount = 1;
+				TimeSinceLastUsed = 0f;
+			}
 		}
 		else
 		{
@@ -140,17 +144,21 @@ public class MultiHitMeleeWeapon : Weapon
 					HandleGrubHit( hitGrub, damage, (tr.Direction + Vector3.Up) * BaseHitForce );
 
 				if ( tr.GameObject.Components.TryGet( out Rigidbody body, FindMode.EverythingInSelfAndAncestors ) )
-					HandleBodyHit( body, damage, tr.HitPosition, (tr.Direction + Vector3.Up) * BaseHitDamage );
+					HandleBodyHit( body, damage, tr.HitPosition, (tr.Direction + Vector3.Up) * BaseHitForce );
 			}
 
-			_currentStrikeCount += 1;
+			if ( !IsProxy )
+				_currentStrikeCount += 1;
 		}
 
-		// Delay for last attack so we don't stomp animation.
-		if ( TimesUsed == MaxUses - 1 )
-			_finishAfterCooldown = true;
-		else
-			FireFinished();
+		if ( !IsProxy )
+		{
+			// Delay for last attack so we don't stomp animation.
+			if ( TimesUsed == MaxUses - 1 )
+				_finishAfterCooldown = true;
+			else
+				FireFinished();
+		}
 	}
 
 	private IEnumerable<SceneTraceResult> GetHitObjects()
@@ -182,23 +190,36 @@ public class MultiHitMeleeWeapon : Weapon
 
 	private void HandleGrubHit( Grub grub, float damage, Vector3 force, bool releaseFromGround = false )
 	{
+		if ( !grub.IsValid() )
+			return;
+
 		if ( releaseFromGround )
 		{
-			grub.WorldPosition += force.ClampLength( 1f ) * 5f;
-			grub.CharacterController.ReleaseFromGround();
+			if ( !grub.IsProxy )
+			{
+				grub.WorldPosition += force.ClampLength( 1f ) * 5f;
+				grub.CharacterController?.ReleaseFromGround();
+			}
 
-			GrubFollowCamera.Local.QueueTarget( grub.GameObject, 1 );
+			GrubFollowCamera.Local?.QueueTarget( grub.GameObject, 1 );
 		}
 
-		grub.CharacterController.Punch( force );
-		grub.Health.TakeDamage( GrubsDamageInfo.FromMelee( damage, Equipment.Grub.Id, Equipment.Grub.Name ) );
+		if ( !grub.IsProxy )
+			grub.CharacterController?.Punch( force );
+
+		if ( !IsProxy )
+			grub.Health?.TakeDamage( GrubsDamageInfo.FromMelee( damage, Equipment.Grub.Id, Equipment.Grub.Name ) );
 	}
 
 	private void HandleBodyHit( Rigidbody body, float damage, Vector3 position, Vector3 force )
 	{
-		if ( body.Components.TryGet( out Health health, FindMode.EverythingInSelfAndAncestors ) )
+		if ( !body.IsValid() )
+			return;
+
+		if ( !IsProxy && body.Components.TryGet( out Health health, FindMode.EverythingInSelfAndAncestors ) )
 			health.TakeDamage( GrubsDamageInfo.FromMelee( damage, Equipment.Grub.Id, Equipment.Grub.Name, position ) );
 
-		body.ApplyImpulseAt( position, force * body.PhysicsBody.Mass );
+		if ( !body.IsProxy && body.PhysicsBody.IsValid() )
+			body.ApplyImpulseAt( position, force * body.PhysicsBody.Mass );
 	}
 }

@@ -16,6 +16,8 @@ public sealed class ChatHelper : Component
 		public TimeSince Lifetime { get; init; }
 	}
 
+	private const int MaxMessages = 100;
+
 	public static ChatHelper Instance { get; private set; }
 
 	public List<ChatMessage> Messages { get; } = new List<ChatMessage>();
@@ -31,27 +33,26 @@ public sealed class ChatHelper : Component
 	[Rpc.Broadcast]
 	public void SendMessage( string messageText )
 	{
-		if ( messageText.Contains( '\n' ) || messageText.Contains( '\r' ) )
+		if ( string.IsNullOrEmpty( messageText ) || messageText.Contains( '\n' ) || messageText.Contains( '\r' ) )
 			return;
 
 		var player = Scene.GetAllComponents<Player>().FirstOrDefault( x => x.Network.Owner == Rpc.Caller );
 		var message = new ChatMessage
 		{
-			AuthorName = Rpc.Caller.DisplayName,
-			AuthorSteamId = Rpc.Caller.SteamId,
+			AuthorName = Rpc.Caller?.DisplayName ?? string.Empty,
+			AuthorSteamId = Rpc.Caller?.SteamId ?? 0,
 			Message = messageText,
 			Color = player?.PlayerColor.Color().Hex ?? Color.White.Hex,
 			Lifetime = 0f
 		};
 
-		Messages.Add( message );
-		OnMessageReceived?.Invoke( message );
+		AddMessage( message );
 	}
 
 	[Rpc.Broadcast]
 	public void SendInfoMessage( string messageText )
 	{
-		if ( messageText.Contains( '\n' ) || messageText.Contains( '\r' ) )
+		if ( string.IsNullOrEmpty( messageText ) || messageText.Contains( '\n' ) || messageText.Contains( '\r' ) )
 			return;
 
 		var message = new ChatMessage()
@@ -63,7 +64,15 @@ public sealed class ChatHelper : Component
 			Lifetime = 0f
 		};
 
+		AddMessage( message );
+	}
+
+	private void AddMessage( ChatMessage message )
+	{
 		Messages.Add( message );
+		while ( Messages.Count > MaxMessages )
+			Messages.RemoveAt( 0 );
+
 		OnMessageReceived?.Invoke( message );
 	}
 }

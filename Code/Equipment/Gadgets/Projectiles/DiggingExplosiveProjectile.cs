@@ -21,12 +21,18 @@ public sealed class DiggingExplosiveProjectile : TargetedProjectile
 	public override void ShareData()
 	{
 		base.ShareData();
+		if ( !GrubsTerrain.Instance.IsValid() )
+			return;
+
 		WorldPosition = ProjectileTarget.WithZ( GrubsTerrain.Instance.WorldTextureHeight + 256f );
 	}
 
 	protected override void OnFixedUpdate()
 	{
 		base.OnFixedUpdate();
+
+		if ( IsProxy || !Physics.IsValid() || !Physics.PhysicsBody.IsValid() || !Movement.IsValid() || !Explosive.IsValid() )
+			return;
 
 		var startPos = WorldPosition;
 		var endPos = startPos + Vector3.Down * DigLength;
@@ -37,11 +43,13 @@ public sealed class DiggingExplosiveProjectile : TargetedProjectile
 			.IgnoreGameObjectHierarchy( GameObject.Root )
 			.Run();
 
-		if ( tr.Hit )
+		var hitTerrain = false;
+		if ( tr.Hit && tr.GameObject.IsValid() )
 		{
 			var hit = tr.GameObject;
 			if ( hit.Tags.Has( "terrain" ) )
 			{
+				hitTerrain = true;
 				if ( !_isArmed )
 				{
 					_timeSinceArmed = 0f;
@@ -71,13 +79,16 @@ public sealed class DiggingExplosiveProjectile : TargetedProjectile
 			return;
 		}
 
-		using ( Rpc.FilterInclude( c => c.IsHost ) )
+		if ( hitTerrain && GrubsTerrain.Instance.IsValid() )
 		{
-			GrubsTerrain.Instance.SubtractLine( new Vector2( startPos.x, startPos.z ),
-				new Vector2( endPos.x, endPos.z ), DigWidth, 1 );
-			GrubsTerrain.Instance.ScorchLine( new Vector2( startPos.x, startPos.z ),
-				new Vector2( endPos.x, endPos.z ),
-				DigWidth + 8f );
+			using ( Rpc.FilterInclude( c => c.IsHost ) )
+			{
+				GrubsTerrain.Instance.SubtractLine( new Vector2( startPos.x, startPos.z ),
+					new Vector2( endPos.x, endPos.z ), DigWidth, 1 );
+				GrubsTerrain.Instance.ScorchLine( new Vector2( startPos.x, startPos.z ),
+					new Vector2( endPos.x, endPos.z ),
+					DigWidth + 8f );
+			}
 		}
 	}
 }

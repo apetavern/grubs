@@ -31,11 +31,19 @@ public sealed class GirderTool : Tool
 	{
 		base.OnUpdate();
 
-		if ( IsProxy || !Equipment.IsValid() || !Equipment.Grub.IsValid() )
+		if ( IsProxy || !Equipment.IsValid() )
 			return;
 
 		if ( !CursorVisual.IsValid() || !CursorCollider.IsValid() )
 			return;
+
+		if ( !Equipment.Grub.IsValid() )
+		{
+			CursorVisual.GameObject.Enabled = false;
+			CursorVisual.Enabled = false;
+			CursorCollider.Enabled = false;
+			return;
+		}
 
 		if ( !IsBotOwner )
 			Cursor.Enabled( "clicktool", Equipment.Deployed );
@@ -59,9 +67,6 @@ public sealed class GirderTool : Tool
 
 		if ( !IsBotOwner && Input.UsingController )
 			GrubFollowCamera.Local?.PanCamera();
-
-		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
-			GrubFollowCamera.Local.Distance = 1024f;
 		
 		var isValidPlacement = CheckValidPlacement();
 		CursorVisual.Tint = (isValidPlacement ? Color.Green : Color.Red).WithAlpha( 0.75f );
@@ -72,7 +77,10 @@ public sealed class GirderTool : Tool
 		base.OnDeploy();
 
 		if ( !IsBotOwner && GrubFollowCamera.Local.IsValid() )
+		{
 			GrubFollowCamera.Local.AutomaticRefocus = false;
+			GrubFollowCamera.Local.Distance = 1024f;
+		}
 
 		if ( IsBotOwner && CursorVisual.IsValid() )
 			CursorVisual.WorldRotation = Rotation.Identity;
@@ -124,14 +132,22 @@ public sealed class GirderTool : Tool
 		if ( !valid )
 			return;
 
-		SpawnGirderRpc( CursorVisual.WorldPosition, CursorVisual.WorldRotation );
+		var placePosition = CursorVisual.WorldPosition;
+		SpawnGirderRpc( placePosition, CursorVisual.WorldRotation );
 
 		Equipment.Deployed = false;
 		IsFiring = false;
 
-		Sound.Play( UseSound );
+		PlayPlaceSoundRpc( placePosition );
 
 		FireFinished();
+	}
+
+	[Rpc.Broadcast]
+	private void PlayPlaceSoundRpc( Vector3 position )
+	{
+		if ( UseSound is not null )
+			Sound.Play( UseSound, position );
 	}
 
 	[Rpc.Host( NetFlags.OwnerOnly )]
@@ -143,5 +159,12 @@ public sealed class GirderTool : Tool
 		var girder = GirderPrefab.Clone( new Transform( position, rotation ) );
 		girder.Network.SetOrphanedMode( NetworkOrphaned.Host );
 		girder.NetworkSpawn( Connection.Host );
+	}
+
+	protected override void OnDestroy()
+	{
+		base.OnDestroy();
+		if ( CursorVisual.IsValid() && CursorVisual.GameObject.IsValid() )
+			CursorVisual.GameObject.Destroy();
 	}
 }

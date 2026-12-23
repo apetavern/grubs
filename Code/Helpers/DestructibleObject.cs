@@ -19,19 +19,25 @@ public sealed class DestructibleObject : Component
 
 	protected override void OnStart()
 	{
+		if ( !Health.IsValid() )
+			return;
+
 		Health.ObjectDied += GameObject.Destroy;
 		Health.ObjectDamaged += OnDamaged;
 	}
 
 	protected override void OnDestroy()
 	{
+		if ( !Health.IsValid() )
+			return;
+
 		Health.ObjectDied -= GameObject.Destroy;
 		Health.ObjectDamaged -= OnDamaged;
 	}
 
 	public void OnDamaged( GrubsDamageInfo damageInfo )
 	{
-		if ( !HasDamageMeshes )
+		if ( !HasDamageMeshes || !Health.IsValid() )
 			return;
 
 		var damageDirection = (WorldPosition - damageInfo.WorldPosition).Normal;
@@ -40,7 +46,12 @@ public sealed class DestructibleObject : Component
 		var isLeftSide = dotForward < 0;
 
 		var side = isLeftSide ? LeftSide : RightSide;
+		if ( !side.IsValid() )
+			return;
+
 		var renderer = side.Components.Get<SkinnedModelRenderer>();
+		if ( !renderer.IsValid() )
+			return;
 
 		if ( damageInfo.Damage < 20f && Health.CurrentHealth > Health.MaxHealth / 3f )
 		{
@@ -49,7 +60,9 @@ public sealed class DestructibleObject : Component
 		else
 		{
 			renderer.SetBodyGroup( isLeftSide ? "Left" : "Right", 3 );
-			side.Components.Get<ModelCollider>( true ).Enabled = false;
+			var collider = side.Components.Get<ModelCollider>( true );
+			if ( collider.IsValid() )
+				collider.Enabled = false;
 		}
 	}
 }

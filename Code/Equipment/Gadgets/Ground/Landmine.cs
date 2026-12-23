@@ -14,21 +14,23 @@ public class Landmine : ProximityExplosive
 	{
 		base.OnArm();
 
-		Model.MaterialGroup = _lightOnSkin;
+		if ( Model.IsValid() )
+			Model.MaterialGroup = _lightOnSkin;
 	}
 
 	public override void OnTrigger()
 	{
 		base.OnTrigger();
 
-		Sound.Play( BeepSound );
+		if ( !string.IsNullOrEmpty( BeepSound ) )
+			Sound.Play( BeepSound, WorldPosition );
 	}
 
 	protected override void OnUpdate()
 	{
 		base.OnUpdate();
 
-		if ( IsDetonating && IsArmed )
+		if ( IsDetonating && IsArmed && Model.IsValid() )
 		{
 			if ( _skinToggle >= 0.1f )
 			{

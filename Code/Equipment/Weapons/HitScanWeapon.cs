@@ -31,6 +31,9 @@ public class HitScanWeapon : Weapon
 	{
 		base.OnUpdate();
 
+		if ( IsProxy )
+			return;
+
 		if ( IsFiring && _tracesFired < TraceCount )
 			FireImmediate();
 	}
@@ -75,7 +78,7 @@ public class HitScanWeapon : Weapon
 		var grub = Equipment.Grub;
 		grub.Animator?.Fire();
 
-		if ( TraceDelay > 0 || TraceDelay == 0 && traceCount == 1 )
+		if ( TraceDelay > 0 && traceCount > 1 )
 			Sound.Play( UseSound, startPos );
 
 		var transform = new Transform( startPos, grub.PlayerController.EyeRotation );
@@ -104,6 +107,9 @@ public class HitScanWeapon : Weapon
 			_tracerParticles = TracerParticles.Spawn( TracerEffect ).SetWorldPosition( startPos ).SetEndPoint( endPos );
 		}
 
+		if ( IsProxy )
+			return;
+
 		if ( PenetrateWorld )
 		{
 			using ( Rpc.FilterInclude( c => c.IsHost ) )
@@ -114,18 +120,21 @@ public class HitScanWeapon : Weapon
 				// 	traceParticles?.SetControlPoint( 1, new Transform( endPos ) );
 				// }
 
-				GrubsTerrain.Instance?.SubtractLine( new Vector2( startPos.x, startPos.z ),
-					new Vector2( endPos.x, endPos.z ), ExplosionRadius, 1 );
-				GrubsTerrain.Instance?.ScorchLine( new Vector2( startPos.x, startPos.z ),
-					new Vector2( endPos.x, endPos.z ),
-					ExplosionRadius + 8f );
+				if ( GrubsTerrain.Instance.IsValid() )
+				{
+					GrubsTerrain.Instance.SubtractLine( new Vector2( startPos.x, startPos.z ),
+						new Vector2( endPos.x, endPos.z ), ExplosionRadius, 1 );
+					GrubsTerrain.Instance.ScorchLine( new Vector2( startPos.x, startPos.z ),
+						new Vector2( endPos.x, endPos.z ),
+						ExplosionRadius + 8f );
+				}
 			}
 		}
 
 		if ( PenetrateTargets )
 		{
 			foreach ( var result in tr.RunAll() )
-				if ( HandleTraceHit( result ) )
+				if ( HandleTraceHit( result ) && !PenetrateWorld )
 					return;
 		}
 		else

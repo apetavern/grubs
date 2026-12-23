@@ -19,7 +19,7 @@ public sealed class DropTable
 {
 	public EquipmentType Type { get; init; }
 	public List<DropTableEntry> Entries { get; } = new();
-	public float TotalWeight { get; init; }
+	public float TotalWeight { get; set; }
 
 	public bool IsEmpty => Entries.Count == 0;
 
@@ -111,6 +111,7 @@ public static class CrateDrops
 		if ( totalWeight <= 0f || float.IsNaN( totalWeight ) || float.IsInfinity( totalWeight ) )
 			return table;
 
+		table.TotalWeight = totalWeight;
 		var cumulative = 0f;
 
 		foreach ( var item in working )
@@ -163,7 +164,7 @@ public static class CrateDrops
 
 		var filtered = table.Entries.Where( e => e.Resource is not null && predicate( e.Resource ) ).ToList();
 		if ( filtered.Count == 0 )
-			return table.Roll();
+			return null;
 
 		var totalWeight = filtered.Sum( e => e.EffectiveWeight );
 		if ( totalWeight <= 0f || float.IsNaN( totalWeight ) || float.IsInfinity( totalWeight ) )
