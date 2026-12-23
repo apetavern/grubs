@@ -239,9 +239,7 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 			return;
 
 		PruneDisconnectedConnections();
-
-		foreach ( var conn in Connection.All.Where( c => c != Connection.Host && c.IsActive ) )
-			SendModifications( conn );
+		SendPendingModifications();
 	}
 
 	public void UpdateTransform()
@@ -326,9 +324,16 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 			Assert.AreEqual( 0, Modifications.Count );
 		}
 
-		if ( prevCount != Modifications.Count )
+		if ( prevCount > Modifications.Count )
 		{
 			return false;
+		}
+
+		var skipCount = Modifications.Count - prevCount;
+		if ( skipCount >= msgCount )
+		{
+			// Already applied all modifications in this message.
+			return true;
 		}
 
 		ISdf<TSdf>.EnsureTypesRegistered();
@@ -341,12 +346,12 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 			NetRead_TypeReaders[index++] = reader;
 		}
 
-		ReadRange( ref msg, msgCount, NetRead_TypeReaders );
+		ReadRange( ref msg, msgCount, skipCount, NetRead_TypeReaders );
 
 		return true;
 	}
 
-	private void ReadRange( ref ByteStream reader, int count, IReadOnlyDictionary<int, SdfReader<TSdf>> sdfTypes )
+	private void ReadRange( ref ByteStream reader, int count, int skipCount, IReadOnlyDictionary<int, SdfReader<TSdf>> sdfTypes )
 	{
 		for ( var i = 0; i < count; ++i )
 		{
@@ -355,6 +360,9 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 			var res = ResourceLibrary.Get<TResource>( resId );
 
 			var sdf = ISdf<TSdf>.Read( ref reader, sdfTypes );
+
+			if ( i < skipCount )
+				continue;
 
 			if ( res is null )
 			{
@@ -603,6 +611,9 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 	public Task SubtractAsync<T>( in T sdf, TResource resource )
 		where T : TSdf
 	{
+		if ( !IsProxy && !_receivingModifications && (resource is null || !Layers.ContainsKey( resource )) )
+			return System.Threading.Tasks.Task.CompletedTask;
+
 		EnsureLayerExists( resource );
 
 		Modifications.Add( new Modification<TResource, TSdf>( sdf, resource, Operator.Subtract ) );
@@ -739,18 +750,17 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 
 		lock ( this )
 		{
-			_lastModificationTask = task = ModifyChunksAsyncImpl( sdf, resource, createChunks, func );
+			var prevTask = _lastModificationTask;
+			_lastModificationTask = task = ModifyChunksAsyncImpl( prevTask, sdf, resource, createChunks, func );
 		}
 
 		await task;
 	}
 
-	private async Task ModifyChunksAsyncImpl<T>( T sdf, TResource resource, bool createChunks,
+	private async Task ModifyChunksAsyncImpl<T>( Task prevTask, T sdf, TResource resource, bool createChunks,
 		Func<TChunk, T, Task<bool>> func )
 		where T : TSdf
 	{
-		var prevTask = _lastModificationTask;
-
 		await GameTask.WorkerThread();
 
 		if ( !prevTask.IsCompleted )
@@ -763,14 +773,27 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 
 		if ( createChunks )
 		{
-			await GameTask.MainThread();
-
+			var hasMissingChunk = false;
 			foreach ( var key in affectedChunks )
 			{
-				GetOrCreateChunk( resource, key );
+				if ( GetChunk( resource, key ) is null )
+				{
+					hasMissingChunk = true;
+					break;
+				}
 			}
 
-			await GameTask.WorkerThread();
+			if ( hasMissingChunk )
+			{
+				await GameTask.MainThread();
+
+				foreach ( var key in affectedChunks )
+				{
+					GetOrCreateChunk( resource, key );
+				}
+
+				await GameTask.WorkerThread();
+			}
 		}
 
 		try

@@ -9,6 +9,7 @@ public partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TArray, TSdf
 	private record struct ConnectionState( int clearCount, int modificationCount, TimeSince lastMessage );
 
 	private const float HeartbeatPeriod = 2f;
+	private const float MinSendInterval = 0.05f;
 
 	private void PruneDisconnectedConnections()
 	{
@@ -32,29 +33,64 @@ public partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TArray, TSdf
 		}
 	}
 
-	private void SendModifications( Connection conn )
+	private void SendPendingModifications()
 	{
-		if ( !ConnectionStates.TryGetValue( conn, out var state ) )
-			state = new ConnectionState( 0, 0, 0f );
+		Dictionary<int, List<Connection>> batches = null;
 
-		if ( state.clearCount != ClearCount )
-			state = state with { clearCount = ClearCount, modificationCount = 0 };
-		else if ( state.modificationCount >= ModificationCount && state.lastMessage < HeartbeatPeriod )
-			return;
-
-		state = state with { lastMessage = 0f };
-
-		var byteStream = ByteStream.Create( 512 );
-		var count = Write( ref byteStream, state.modificationCount );
-
-		ConnectionStates[conn] = state with { modificationCount = state.modificationCount + count };
-
-		using ( Rpc.FilterInclude( conn ) )
+		foreach ( var conn in Connection.All )
 		{
-			Rpc_SendModifications( byteStream.ToArray() );
+			if ( conn == Connection.Host || !conn.IsActive )
+				continue;
+
+			if ( !ConnectionStates.TryGetValue( conn, out var state ) )
+				state = new ConnectionState( 0, 0, MinSendInterval );
+
+			if ( state.clearCount != ClearCount )
+			{
+				state = state with { clearCount = ClearCount, modificationCount = 0 };
+				ConnectionStates[conn] = state;
+			}
+			else if ( state.modificationCount >= ModificationCount )
+			{
+				if ( state.lastMessage < HeartbeatPeriod )
+					continue;
+			}
+			else if ( state.lastMessage < MinSendInterval )
+			{
+				continue;
+			}
+
+			batches ??= new Dictionary<int, List<Connection>>();
+			if ( !batches.TryGetValue( state.modificationCount, out var group ) )
+			{
+				group = new List<Connection>();
+				batches[state.modificationCount] = group;
+			}
+
+			group.Add( conn );
 		}
 
-		byteStream.Dispose();
+		if ( batches is null )
+			return;
+
+		foreach ( var (prevModCount, group) in batches )
+		{
+			var byteStream = ByteStream.Create( 512 );
+			var count = Write( ref byteStream, prevModCount );
+			var payload = byteStream.ToArray();
+			byteStream.Dispose();
+
+			var newModCount = prevModCount + count;
+			foreach ( var conn in group )
+			{
+				ConnectionStates[conn] = new ConnectionState( ClearCount, newModCount, 0f );
+			}
+
+			using ( Rpc.FilterInclude( group ) )
+			{
+				Rpc_SendModifications( payload );
+			}
+		}
 	}
 
 	[Rpc.Broadcast]
@@ -68,10 +104,10 @@ public partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TArray, TSdf
 			return;
 		}
 
-		if (state.clearCount != clearCount || state.modificationCount <= modificationCount)
+		if ( state.clearCount != clearCount || state.modificationCount <= modificationCount )
 			return;
 		
-		ConnectionStates[conn] = state with { modificationCount = modificationCount };
+		ConnectionStates[conn] = new ConnectionState( clearCount, modificationCount, MinSendInterval );
 	}
 
 	private TimeSince _notifiedMissingModifications = float.PositiveInfinity;
@@ -93,7 +129,7 @@ public partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TArray, TSdf
 			byteStream.Dispose();
 		}
 
-		if ( _notifiedMissingModifications >= 0.5f )
+		if ( _notifiedMissingModifications >= 0.25f )
 		{
 			_notifiedMissingModifications = 0f;
 
