@@ -1,12 +1,13 @@
 ﻿@namespace Grubs.UI
 
 @using Grubs.Systems.GameMode
+@using Grubs.Systems.Pawn
 @using Grubs.UI.Components
 @using Grubs.UI.GameHud
 
 @inherits PanelComponent
 
-@if ( IsProxy || !GameMode.IsValid() )
+@if ( IsProxy || IsBot || !GameMode.IsValid() )
 {
     return;
 }
@@ -23,12 +24,14 @@
 @code
 {
     private FreeForAll GameMode => BaseGameMode.Current as FreeForAll;
+    private Player OwnerPlayer => GameObject.IsValid() ? GameObject.Components.Get<Player>() : null;
+    private bool IsBot => OwnerPlayer.IsValid() && OwnerPlayer.IsBot;
 
     protected override int BuildHash()
     {
-        if (!GameMode.IsValid())
+        if ( !GameMode.IsValid() )
             return 0;
         
-        return HashCode.Combine( GameMode, GameMode.State );
+        return HashCode.Combine( GameMode, GameMode.State, IsBot );
     }
 }
