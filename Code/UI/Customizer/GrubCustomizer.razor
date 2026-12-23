@@ -478,6 +478,7 @@
 			return;
 
 		_applyCts?.Cancel();
+		_applyCts?.Dispose();
 		_applyCts = new CancellationTokenSource();
 		var token = _applyCts.Token;
 
@@ -504,6 +505,7 @@
 	private void DestroyStageScene()
 	{
 		_applyCts?.Cancel();
+		_applyCts?.Dispose();
 		_applyCts = null;
 
 		if ( _scenePanel != null )

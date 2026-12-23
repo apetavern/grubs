@@ -91,9 +91,9 @@
                 </button>
             }
         </div>
+        <Chatbox />
     }
     <AddonManagerView @ref="AddonManagerPanel" LobbyMode=@true ShowCloseButton=@true />
-    <Chatbox />
 </root>
 
 @code
@@ -154,6 +154,15 @@
     {
         Instance = this;
         Cursor.Enabled("menu", true);
+    }
+
+    protected override void OnDestroy()
+    {
+        if ( ReferenceEquals( Instance, this ) )
+            Instance = null;
+
+        Cursor.Enabled("menu", false);
+        base.OnDestroy();
     }
 
     private void OpenGameRules()
@@ -232,6 +241,7 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(IsHidden, BaseGameMode.Current?.Name, Connection.All?.Count, Player.All.Count(), GrubsConfig.TerrainLength, GrubsConfig.WorldTerrainType);
+        var terrainOpts = HashCode.Combine(GrubsConfig.TerrainLength, GrubsConfig.WorldTerrainType, GrubsConfig.WorldTerrainTexture, GrubsConfig.WorldMapId ?? "", MapCatalog.Revision);
+        return HashCode.Combine(IsHidden, BaseGameMode.Current?.Name, Connection.All?.Count, Player.All.Count(), terrainOpts);
     }
 }

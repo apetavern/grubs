@@ -14,5 +14,5 @@
     public float Width { get; set; } = 1f;
 
     private string InputOriginString => Input.GetButtonOrigin( InputAction );
-    private string InputDisplayString => ForceUpperCase ? InputOriginString.ToUpper() : InputOriginString;
+    private string InputDisplayString => ForceUpperCase ? InputOriginString?.ToUpper() ?? "" : InputOriginString ?? "";
 }

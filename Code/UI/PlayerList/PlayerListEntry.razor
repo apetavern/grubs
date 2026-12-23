@@ -5,15 +5,20 @@
 
 @inherits Panel
 
+@if ( !Player.IsValid() )
+{
+    return;
+}
+
 <root>
-    <div class="avatar-container bg-@Color-med" style="transform: rotate(@(Game.Random.Int(-2, 2))deg);)">
+    <div class="avatar-container bg-@Color-med" style="transform: rotate(@(RotationDeg)deg);">
         @if (Player.IsBot)
         {
             <div class="avatar bot-avatar bg-@Color-dark">
                 <i class="text-@Color-light">smart_toy</i>
             </div>
         }
-        else
+        else if (Player.Network.Owner != null)
         {
             <img class="avatar" src="avatar:@Player.Network.Owner.SteamId" />
         }
@@ -29,7 +34,8 @@
 
 @code {
     public Player Player { get; set; }
-    private string Color => Player.PlayerColor.ToString();
+    private string Color => Player.IsValid() ? Player.PlayerColor.ToString() : "sage";
+    private int RotationDeg => Player.IsValid() ? ((Math.Abs( Player.Id.GetHashCode() ) % 5) - 2) : 0;
 
     // private PlayerVoice _voice => Player.Voice;
     // private string _selectedColor => Player.SelectedColor != String.Empty ? Player.SelectedColor : Color.White.Hex;
@@ -55,7 +61,10 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine( Player.GetHealthPercentage );
+        if ( !Player.IsValid() )
+            return 0;
+
+        return HashCode.Combine( Player, Player.DisplayName, Player.PlayerColor, Player.IsBot, Player.GetHealthPercentage );
         // return HashCode.Combine(Player.GetHealthPercentage, Player.IsActive, _selectedColor, _voice.Amplitude, IsTalking());
     }
 }

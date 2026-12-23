@@ -45,7 +45,7 @@
     private Player ActivePlayer => GameMode.ActivePlayer;
     private string Color => ActivePlayer.PlayerColor.ToString();
     private string TurnTimer => GameMode?.TimeUntilTurnOver.Relative.CeilToInt().Clamp(0, int.MaxValue).ToString("0");
-    private bool WindEnabled => GrubsConfig.WindEnabled;
+    private bool WindEnabled => WindSystem.Instance.IsValid() ? WindSystem.Instance.WindEnabled : GrubsConfig.WindEnabled;
 
     public override void Tick()
     {
@@ -56,7 +56,7 @@
 
         if (Input.Pressed("exit_sandbox"))
         {
-            if (BaseGameMode.Current.IsValid() && BaseGameMode.Current is FreeForAll ffa)
+            if (BaseGameMode.Current.IsValid() && BaseGameMode.Current is FreeForAll ffa && ffa.IsSandboxMode)
             {
                 ffa.ResetGameMode();
             }
@@ -68,6 +68,13 @@
         if ( !GameMode.IsValid() || !GameMode.ActivePlayer.IsValid() )
             return 0;
         
-        return HashCode.Combine(GameMode.ActivePlayer, GameMode.ActiveMatchMode, TurnTimer, GrubsConfig.WindEnabled);
+        return HashCode.Combine(
+            GameMode.ActivePlayer,
+            GameMode.ActivePlayer?.DisplayName,
+            GameMode.ActivePlayer?.PlayerColor,
+            GameMode.ActiveMatchMode,
+            GameMode.IsSandboxMode,
+            TurnTimer,
+            WindEnabled);
     }
 }

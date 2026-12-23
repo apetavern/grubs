@@ -26,6 +26,7 @@
     private bool IsShowing()
     {
         if (!Grub.IsActive() 
+            || !Grub.PlayerController.IsValid()
             || !Grub.PlayerController.ShouldShowWeapon() 
             || !Grub.ActiveEquipment.IsValid() 
             || !Grub.ActiveEquipment.ShouldShowAimReticle)
@@ -54,6 +55,6 @@
         pos += weapon.GetMuzzleForward() * 48f;
 
         WorldPosition = pos.WithY( 500f );
-        WorldRotation = WorldRotation.RotateAroundAxis(Vector3.Forward, 0.25f);
+        WorldRotation = WorldRotation.RotateAroundAxis(Vector3.Forward, 15f * Time.Delta);
     }
 }

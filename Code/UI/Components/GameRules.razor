@@ -206,7 +206,10 @@
                         }
                     </div>
                     <div class="terrain-preview-column">
-                        <TerrainPreview class="settings-terrain-preview" RenderCamera=@GameLanding.Instance.PreviewCamera />
+                        @if ( GameLanding.Instance.IsValid() )
+                        {
+                            <TerrainPreview class="settings-terrain-preview" RenderCamera=@GameLanding.Instance.PreviewCamera />
+                        }
                     </div>
                 </div>
             }
@@ -253,6 +256,9 @@
 
     private void TerrainTypeChanged(int value)
     {
+        if (Networking.IsActive && !Networking.IsHost)
+            return;
+
         GrubsConfig.WorldTerrainType = (GrubsConfig.TerrainType)value;
     }
 
@@ -313,8 +319,9 @@
     {
         var crateOdds = GrubsConfig.WeaponCrateChancePerTurn + GrubsConfig.ToolCrateChancePerTurn + GrubsConfig.HealthCrateChancePerTurn;
         var terrainGen = GrubsConfig.TerrainLength + GrubsConfig.TerrainHeight + GrubsConfig.TerrainAmplitude + GrubsConfig.TerrainFrequency + GrubsConfig.TerrainNoiseZoom;
-        var terrainOpts = HashCode.Combine((int)GrubsConfig.WorldTerrainType, (int)GrubsConfig.WorldTerrainTexture, GrubsConfig.WorldMapId ?? "");
-        var suddenDeath = GrubsConfig.SuddenDeathDelay;
+        var terrainCavern = HashCode.Combine(GrubsConfig.TerrainCavernPockets, GrubsConfig.TerrainCavernPocketMinSize, GrubsConfig.TerrainCavernPocketMaxSize);
+        var terrainOpts = HashCode.Combine((int)GrubsConfig.WorldTerrainType, (int)GrubsConfig.WorldTerrainTexture, GrubsConfig.WorldMapId ?? "", MapCatalog.Revision, terrainCavern);
+        var suddenDeath = HashCode.Combine(GrubsConfig.SuddenDeathEnabled, GrubsConfig.SuddenDeathDelay);
         return HashCode.Combine(SelectedTab, GrubsConfig.SelectedMatchMode, GrubsConfig.GrubCount, GrubsConfig.TurnDuration, crateOdds, terrainGen, terrainOpts, HashCode.Combine(suddenDeath, GrubsConfig.WindEnabled));
     }
 }

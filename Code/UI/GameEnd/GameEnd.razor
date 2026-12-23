@@ -48,6 +48,15 @@
         Instance = this;
     }
 
+    protected override void OnDestroy()
+    {
+        if ( ReferenceEquals( Instance, this ) )
+            Instance = null;
+
+        Cursor.Enabled("gameend", false);
+        base.OnDestroy();
+    }
+
     string Show()
     {
         return ShouldShow ? "show" : "";
@@ -55,6 +64,6 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(ShouldShow);
+        return HashCode.Combine(ShouldShow, Winner);
     }
 }

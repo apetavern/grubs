@@ -218,7 +218,7 @@
         ? "Locked during match."
         : "Host only.";
 
-    private string SummaryText => BuildSummary(LobbyMode);
+    private string SummaryText => BuildSummary(Rows);
 
     private List<AddonRow> Rows
     {
@@ -283,9 +283,8 @@
         StateHasChanged();
     }
 
-    private static string BuildSummary(bool sessionScope)
+    private static string BuildSummary(List<AddonRow> rows)
     {
-        var rows = AddonManager.BuildRows(sessionScope);
         var active = rows.Count(r => r.IsLoaded && r.Included && r.View is { IsValid: true });
         var items = rows.Where(r => r.IsLoaded && r.Included).Sum(r => r.Equipment.Count(e => e.IsValid));
         var maps = rows.Where(r => r.IsLoaded && r.Included).Sum(r => r.Maps.Count(m => m.IsValid));
@@ -374,11 +373,20 @@
 
     private async void OnRefresh()
     {
-        EquipmentCatalog.Invalidate();
-        await AddonManager.RefreshSubscriptionsAsync(force: true);
-        await MapCatalog.ValidateAllAsync(force: true);
-        AddonManager.NotifyChanged();
-        StateHasChanged();
+        try
+        {
+            EquipmentCatalog.Invalidate();
+            await AddonManager.RefreshSubscriptionsAsync(force: true);
+            await MapCatalog.ValidateAllAsync(force: true);
+            AddonManager.NotifyChanged();
+        }
+        catch (Exception e)
+        {
+            Log.Warning(e, "Failed to refresh add-ons.");
+        }
+
+        if (IsValid)
+            StateHasChanged();
     }
 
     protected override int BuildHash()

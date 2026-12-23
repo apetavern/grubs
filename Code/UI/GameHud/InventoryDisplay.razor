@@ -121,6 +121,12 @@
         return string.IsNullOrWhiteSpace(addon.Title) ? addon.Key : addon.Title;
     }
 
+    public override void OnDeleted()
+    {
+        Cursor.Enabled( "inventory", false );
+        base.OnDeleted();
+    }
+
     public override void Tick()
     {
         var showInventory = Inventory?.InventoryOpen ?? false;

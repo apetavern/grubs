@@ -10,45 +10,54 @@
 
 @code
 {
-    private static Cursor _instance;
+    private static readonly List<Cursor> _instances = new();
 
     // There could be different UI elements and classes requesting the cursor stay active.
     // Keep track of all references and show the cursor as long as it has references.
-    private HashSet<string> _references = new();
+    private static readonly HashSet<string> _references = new();
 
     public Cursor()
     {
-        _instance = this;
+        _instances.Add(this);
+        SetClass("hide", !_references.Any());
+    }
+
+    public override void OnDeleted()
+    {
+        _instances.Remove(this);
+        base.OnDeleted();
     }
 
     public static void Enabled(string key, bool enabled)
     {
-        if (_instance is null)
-            return;
-
         if (enabled)
         {
-            if (!_instance._references.Contains(key))
-                _instance._references.Add(key);
+            _references.Add(key);
         }
         else
         {
-            if (_instance._references.Contains(key))
-                _instance._references.Remove(key);
+            _references.Remove(key);
         }
 
-        var isEnabled = _instance._references.Any();
+        var isEnabled = _references.Any();
 
-        // Root panel handles all pointer events for us.
-        _instance.SetClass("hide", !isEnabled);
+        for (var i = _instances.Count - 1; i >= 0; i--)
+        {
+            var instance = _instances[i];
+            if (!instance.IsValid())
+            {
+                _instances.RemoveAt(i);
+                continue;
+            }
+
+            // Root panel handles all pointer events for us.
+            instance.SetClass("hide", !isEnabled);
+        }
     }
 
     public static bool IsEnabled()
     {
-        if (_instance is null)
-            return false;
-
-        return _instance._references.Any();
+        return _references.Any();
     }
 
     public override void Tick()

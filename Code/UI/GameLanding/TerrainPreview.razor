@@ -35,6 +35,7 @@
 		var textureSize = Box.Rect.Size == 0 ? new Vector2(500, 300) : Box.Rect.Size;
 		if ( SharedTexture == null || LastTextureSize != textureSize )
 		{
+			SharedTexture?.Dispose();
 			LastTextureSize = textureSize;
 			SharedTexture = Texture.CreateRenderTarget( "terrain-preview", ImageFormat.RGBA8888, textureSize );
 			RenderCamera.RenderTarget = SharedTexture;
@@ -73,8 +74,19 @@
         GrubsTerrain.Instance?.Init();
     }
 
+    public override void OnDeleted()
+    {
+        if ( RenderCamera.IsValid() && RenderCamera.RenderTarget == SharedTexture )
+        {
+            RenderCamera.RenderTarget = null;
+        }
+
+        base.OnDeleted();
+    }
+
     protected override int BuildHash()
     {
-        return HashCode.Combine(Time.Now);
+        var isVisible = !BaseGameMode.Current?.GameStarted ?? false;
+        return HashCode.Combine( isVisible, LastTextureSize, SharedTexture != null, Networking.IsHost );
     }
 }

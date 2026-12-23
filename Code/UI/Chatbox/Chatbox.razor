@@ -24,16 +24,30 @@
     private TextEntry Input { get; set; }
 
     private Queue<ChatHelper.ChatMessage> _entries = new Queue<ChatHelper.ChatMessage>();
+    private int _messageVersion;
 
     protected override void OnAfterTreeRender(bool firstTime)
     {
         base.OnAfterTreeRender(firstTime);
-        if(firstTime)
+        if (firstTime && ChatHelper.Instance.IsValid())
             ChatHelper.Instance.OnMessageReceived += OnMessageReceived;
 
-        Canvas.PreferScrollToBottom = true;
-        Input.AcceptsFocus = true;
-        Input.AllowEmojiReplace = true;
+        if (Canvas is not null)
+            Canvas.PreferScrollToBottom = true;
+
+        if (Input is not null)
+        {
+            Input.AcceptsFocus = true;
+            Input.AllowEmojiReplace = true;
+        }
+    }
+
+    public override void OnDeleted()
+    {
+        if (ChatHelper.Instance.IsValid())
+            ChatHelper.Instance.OnMessageReceived -= OnMessageReceived;
+
+        base.OnDeleted();
     }
 
     public override void Tick()
@@ -48,17 +62,19 @@
         if (_entries.Count > MaxItems)
             _entries.Dequeue();
 
+        _messageVersion++;
         Canvas?.TryScrollToBottom();
     }
 
     private void Submit()
     {
-        var message = Input.Text.Trim();
-        Input.Text = string.Empty;
+        var message = Input?.Text?.Trim();
+        if (Input is not null)
+            Input.Text = string.Empty;
 
         Close();
 
-        if (string.IsNullOrWhiteSpace(message))
+        if (string.IsNullOrWhiteSpace(message) || !ChatHelper.Instance.IsValid())
             return;
 
         ChatHelper.Instance.SendMessage(message);
@@ -80,6 +96,6 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(_entries.Count);
+        return HashCode.Combine(_messageVersion);
     }
 }

@@ -20,7 +20,11 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine( Players.Count );
-        // return HashCode.Combine(Connection.All.Count, _players.HashCombine(p => p.GetHealthPercentage));
+        var hash = new HashCode();
+        foreach ( var player in Players )
+        {
+            hash.Add( player.IsValid() ? player.Id : Guid.Empty );
+        }
+        return hash.ToHashCode();
     }
 }

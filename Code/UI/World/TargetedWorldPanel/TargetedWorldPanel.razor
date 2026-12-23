@@ -6,6 +6,7 @@
 
 @code {
 	public GameObject Target { get; set; }
+	public bool DestroyTargetOnDestroy { get; set; }
 
 	[Property] protected Vector3 Offset { get; set; }
 	[Property] protected float RiseSpeed { get; set; } = 0f;
@@ -33,7 +34,7 @@
 		UpdateRotation();
 	}
 
-	protected void UpdatePosition() => WorldPosition = (Target?.WorldPosition ?? Vector3.Zero) + Offset;
+	protected void UpdatePosition() => WorldPosition = (Target.IsValid() ? Target.WorldPosition : Vector3.Zero) + Offset;
 
 	protected void UpdateRotation()
 	{
@@ -48,6 +49,9 @@
 		int ms = (int)(DestroyDelay * 1000);
 		await GameTask.Delay(ms);
 
-		GameObject?.Destroy();
+		if ( DestroyTargetOnDestroy && Target.IsValid() )
+			Target.Destroy();
+		else if ( GameObject.IsValid() )
+			GameObject.Destroy();
 	}
 }

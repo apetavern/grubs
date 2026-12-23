@@ -12,7 +12,7 @@
     public float ExplodeAfter { get; set; }
 
     private TimeUntil _timeUntilExplosion;
-    private int _seconds => TimeSpan.FromSeconds(_timeUntilExplosion).Seconds;
+    private int _seconds => Math.Max( 0, (int)Math.Ceiling( (float)_timeUntilExplosion ) );
 
     private float _percentage => (_timeUntilExplosion / ExplodeAfter * 100).Clamp(0f, 100f);
     private string _gradient => $"conic-gradient(rgba(#CCDAF7, 80%) 0%, rgba(#CCDAF7, 80%) {_percentage}%, rgba(0,0,0,0) {_percentage}%, rgba(0,0,0,0) 100%)";

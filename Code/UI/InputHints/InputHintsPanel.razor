@@ -134,7 +134,7 @@
 
 @code 
 {
-    private bool IsPlaying() => BaseGameMode.Current.GameStarted;
+    private bool IsPlaying() => BaseGameMode.Current.IsValid() && BaseGameMode.Current.GameStarted;
     private bool ShouldHide { get; set; } = true;
 
     public override void Tick()

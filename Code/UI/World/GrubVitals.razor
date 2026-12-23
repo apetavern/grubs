@@ -6,7 +6,7 @@
 @using Grubs.Systems.Pawn.Grubs
 @inherits PanelComponent
 
-@if (!Grub.IsValid())
+@if (!Grub.IsValid() || !Grub.Health.IsValid())
 {
     return;
 }
@@ -46,7 +46,7 @@
 
     private string GetHealthPercentageString()
     {
-        if (!Grub.IsValid()) 
+        if (!Grub.IsValid() || !Grub.Health.IsValid()) 
             return "0";
         return $"{(Grub.HealthPercentage * 100).Clamp(0, Grub.Health.MaxHealth).CeilToInt()}%";
     }
@@ -61,7 +61,7 @@
 
     protected override void OnUpdate()
     {
-        if ( !GrubFollowCamera.Local.IsValid() )
+        if ( !GrubFollowCamera.Local.IsValid() || !Grub.IsValid() || !Grub.PlayerController.IsValid() || !Grub.PlayerController.Head.IsValid() )
             return;
 
         WorldPosition = Grub.PlayerController.Head.WorldPosition + Vector3.Up * 24f;
@@ -87,6 +87,7 @@
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(Grub, Grub?.IsActive(), Grub?.Owner?.PlayerColor, GetHealthPercentageString());
+        var currentHealth = Grub.IsValid() && Grub.Health.IsValid() ? Math.Ceiling( Grub.Health.CurrentHealth ) : 0;
+        return HashCode.Combine(Grub, Grub?.IsActive(), Grub?.Owner?.PlayerColor, Grub?.DisplayName, currentHealth, GetHealthPercentageString());
     }
 }

@@ -68,6 +68,6 @@
 
 	protected override int BuildHash()
 	{
-		return HashCode.Combine( Inputs.GetHashCode(), Weapon.TimesUsed, Input.UsingController );
+		return HashCode.Combine( Inputs?.GetHashCode() ?? 0, Weapon?.TimesUsed ?? 0f, Input.UsingController );
 	}
 }
