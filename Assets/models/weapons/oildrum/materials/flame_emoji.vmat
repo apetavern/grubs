@@ -24,4 +24,5 @@
 	"g_flAlphaTestReference"		"0.500000"
 	"g_flAntiAliasedEdgeStrength"		"1.000000"
 	"TextureTranslucency"		"models/weapons/oildrum/materials/flame_emoji_trans.png"
+	"F_TRANSLUCENT"		"0"
 }
