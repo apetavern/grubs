@@ -24,7 +24,7 @@
 @code
 {
     private FreeForAll GameMode => BaseGameMode.Current as FreeForAll;
-    private Player OwnerPlayer => GameObject.IsValid() ? GameObject.Components.Get<Player>() : null;
+    private Player OwnerPlayer => GameObject.IsValid() ? GameObject.Components.Get<Player>( FindMode.EverythingInSelfAndAncestors ) : null;
     private bool IsBot => OwnerPlayer.IsValid() && OwnerPlayer.IsBot;
 
     protected override int BuildHash()
