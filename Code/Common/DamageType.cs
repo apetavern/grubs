@@ -40,5 +40,9 @@ public enum DamageType
 	/// <summary>
 	/// The player disconnected.
 	/// </summary>
-	Disconnect
+	Disconnect,
+	/// <summary>
+	/// Damage over time from poison.
+	/// </summary>
+	Poison
 }

@@ -14,7 +14,7 @@ public sealed class GrubFollowCamera : LocalComponent<GrubFollowCamera>
 	public bool AutomaticRefocus { get; set; } = true;
 
 	private Queue<CameraTarget> TargetQueue { get; } = new();
-	private CameraTarget Target { get; set; }
+	private CameraTarget Target { get; set; } = new();
 
 	private bool _isFocusingTarget;
 	private Vector3 _center;
@@ -76,9 +76,12 @@ public sealed class GrubFollowCamera : LocalComponent<GrubFollowCamera>
 
 	public void QueueTarget( GameObject targetObject, float duration = 1f )
 	{
-		if ( TargetQueue.Select( target => target.Object ).Contains( targetObject ) )
+		if ( !targetObject.IsValid() )
+			return;
+
+		var existingTarget = TargetQueue.FirstOrDefault( target => target.Object == targetObject );
+		if ( existingTarget is not null )
 		{
-			var existingTarget = TargetQueue.First( target => target.Object == targetObject );
 			existingTarget.Duration = duration;
 			return;
 		}

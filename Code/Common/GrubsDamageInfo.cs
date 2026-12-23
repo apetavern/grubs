@@ -54,6 +54,11 @@ public readonly struct GrubsDamageInfo
 		return new GrubsDamageInfo( damage, attackerGuid, attackerName, worldPosition ).WithTag( "fire" );
 	}
 
+	public static GrubsDamageInfo FromPoison( float damage, Guid attackerGuid, string attackerName = "", Vector3 worldPosition = new() )
+	{
+		return new GrubsDamageInfo( damage, attackerGuid, attackerName, worldPosition ).WithTag( "poison" );
+	}
+
 	public static GrubsDamageInfo FromFall( float damage, Guid attackerGuid, string attackerName )
 	{
 		return new GrubsDamageInfo( damage, attackerGuid, attackerName ).WithTag( "fall" );

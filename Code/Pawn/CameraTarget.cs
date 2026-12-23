@@ -1,6 +1,6 @@
 ﻿namespace Grubs.Pawn;
 
-public struct CameraTarget
+public sealed class CameraTarget
 {
 	public GameObject Object { get; set; }
 	public float Duration { get; set; }

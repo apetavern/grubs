@@ -110,7 +110,11 @@ public sealed class GrubsNetworkManager : Component, Component.INetworkListener
 		Log.Info( $"Assigning connection {connection.Id} to Client component." );
 		var player = playerObj.GetComponent<Player>();
 		
-		BaseGameMode.Current.HandlePlayerJoined( player );
+		if ( !BaseGameMode.Current.IsValid() || !BaseGameMode.Current.HandlePlayerJoined( player ) )
+		{
+			Log.Warning( $"Failed to add player {connection.DisplayName} to game mode, destroying spawned prefab." );
+			playerObj.Destroy();
+		}
 	}
 
 	public void OnDisconnected( Connection connection )
@@ -133,8 +137,11 @@ public sealed class GrubsNetworkManager : Component, Component.INetworkListener
 
 		if ( !gameMode.IsValid() || !gameMode.GameStarted )
 		{
-			player.Cleanup();
-			player.GameObject.Destroy();
+			if ( player.IsValid() )
+			{
+				player.Cleanup();
+				player.GameObject.Destroy();
+			}
 		}
 	}
 
@@ -257,8 +264,11 @@ public sealed class GrubsNetworkManager : Component, Component.INetworkListener
 			return;
 
 		BaseGameMode.Current.HandlePlayerLeft( bot );
-		bot.Cleanup();
-		bot.GameObject.Destroy();
+		if ( bot.IsValid() )
+		{
+			bot.Cleanup();
+			bot.GameObject.Destroy();
+		}
 		Log.Info( $"Removed bot {bot.DisplayName}." );
 	}
 

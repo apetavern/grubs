@@ -81,7 +81,23 @@ public sealed class Player : LocalComponent<Player>
 			return g.Health.CurrentHealth.Clamp( 1, float.MaxValue );
 		return 0;
 	} ).Clamp( 0, float.MaxValue );
-	public int GetHealthPercentage => (GetTotalGrubHealth / (1.5f * BaseGameMode.Current.GrubCount)).CeilToInt();
+	protected override bool CanBeLocal => !IsBot;
+
+	public int GetHealthPercentage
+	{
+		get
+		{
+			if ( !BaseGameMode.Current.IsValid() || BaseGameMode.Current.GrubCount <= 0 )
+				return 0;
+
+			var perGrubMax = Grubs.FirstOrDefault( g => g.IsValid() && g.Health.IsValid() && g.Health.MaxHealth > 0f )?.Health.MaxHealth ?? 150f;
+			var totalMaxHealth = perGrubMax * BaseGameMode.Current.GrubCount;
+			if ( totalMaxHealth <= 0f )
+				return 0;
+
+			return ((GetTotalGrubHealth / totalMaxHealth) * 100f).CeilToInt();
+		}
+	}
 
 	public Vector3 MousePosition { get; private set; }
 	private static readonly Plane Plane = 

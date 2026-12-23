@@ -18,8 +18,15 @@ public class KillZone : Component, Component.ITriggerListener
 		// kidd 7/2/24: Added Transform.ClearInterpolation to ArcProjectile.OnStart() because this same bug started popping.
 		// It fixed it, but removing this code caused it to start happening on other clients again...
 		var otherOwner = other.GameObject.Root.Network.Owner;
-		if ( otherOwner != null && otherOwner != Connection.Local )
+		if ( otherOwner == null )
+		{
+			if ( !Networking.IsHost )
+				return;
+		}
+		else if ( otherOwner != Connection.Local )
+		{
 			return;
+		}
 
 		if ( other.WorldPosition == 0f )
 			return;
@@ -66,7 +73,7 @@ public class KillZone : Component, Component.ITriggerListener
 	public void CollisionEffects( Transform transform )
 	{
 		if ( KillSound is not null )
-			Sound.Play( KillSound, WorldPosition );
+			Sound.Play( KillSound, transform.Position );
 
 		var go = GameObject.Clone( WaterSplashParticlesPath );
 		go.WorldPosition = transform.Position;

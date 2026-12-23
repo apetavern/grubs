@@ -94,6 +94,9 @@ public readonly struct DeathReason
 					// Died from a Melee weapon.
 					case DamageType.Melee:
 						return $"{GrubName} took a blunt object to the face from {SecondInfo.AttackerName}.";
+					// Died from poison.
+					case DamageType.Poison:
+						return $"{GrubName} succumbed to poison.";
 				}
 
 				break;
@@ -128,6 +131,8 @@ public readonly struct DeathReason
 					// Killed from a Melee weapon after an explosion (this shouldn't happen).
 					case DamageType.Melee:
 						return $"{GrubName} shouldn't have skipped gym class.";
+					case DamageType.Poison:
+						return $"{GrubName} couldn't survive the blast and the toxins.";
 				}
 
 				break;
@@ -158,6 +163,8 @@ public readonly struct DeathReason
 					// Killed from a Melee weapon after fire (this shouldn't happen).
 					case DamageType.Melee:
 						return $"{GrubName} was knocked into the sun.";
+					case DamageType.Poison:
+						return $"{GrubName} burned and melted from the inside out.";
 				}
 
 				break;
@@ -184,6 +191,8 @@ public readonly struct DeathReason
 					// Fell into a Melee weapon hit (this shouldn't happen).
 					case DamageType.Melee:
 						return $"{GrubName} got kicked in the stomach.";
+					case DamageType.Poison:
+						return $"{GrubName} fell and succumbed to poison.";
 				}
 
 				break;
@@ -205,6 +214,8 @@ public readonly struct DeathReason
 						return $"{GrubName} was made into swiss cheese by {FirstInfo.AttackerName}.";
 					case DamageType.Melee:
 						return $"{GrubName} was pulverized.";
+					case DamageType.Poison:
+						return $"{GrubName} was finished off by poison after being shot by {FirstInfo.AttackerName}.";
 				}
 
 				break;
@@ -226,6 +237,33 @@ public readonly struct DeathReason
 						return $"{GrubName} is definitely dead.";
 					case DamageType.Melee:
 						return $"{GrubName} got fisted by {FirstInfo.AttackerName}.";
+					case DamageType.Poison:
+						return $"{GrubName} was knocked out by poison after a beating from {FirstInfo.AttackerName}.";
+				}
+
+				break;
+			// Assisted by poison.
+			case DamageType.Poison:
+				switch ( SecondReason )
+				{
+					case DamageType.Admin:
+						return $"{GrubName} was RDMed by an admin!";
+					case DamageType.Disconnect:
+						return $"{GrubName} had no reason left to live...";
+					case DamageType.Explosion:
+						return $"{GrubName} was already sick, then blew up.";
+					case DamageType.Fire:
+						return $"{GrubName} was poisoned and burned to a crisp.";
+					case DamageType.Fall:
+						return $"{GrubName} was too dizzy from poison and fell.";
+					case DamageType.KillZone:
+						return $"{GrubName} wandered into the void in a toxic haze.";
+					case DamageType.HitScan:
+						return $"{GrubName} was put out of their misery by {SecondInfo.AttackerName}.";
+					case DamageType.Melee:
+						return $"{GrubName} was finished off by {SecondInfo.AttackerName} while poisoned.";
+					case DamageType.Poison:
+						return $"{GrubName} succumbed to poison.";
 				}
 
 				break;
@@ -280,6 +318,12 @@ public readonly struct DeathReason
 						lastReason = reason;
 						reasonInfo = damageInfo;
 						reason = DamageType.Fire;
+						break;
+					case "poison":
+						lastReasonInfo = reasonInfo;
+						lastReason = reason;
+						reasonInfo = damageInfo;
+						reason = DamageType.Poison;
 						break;
 					// Fell from a great height. Only move the reasons around if we weren't already falling.
 					case "fall":

@@ -55,7 +55,7 @@ public sealed class GrubAnimator : Component
 		var lookAtWeight = animation.TryGetFloat( "lookatweight", out var currentLookAtWeight ) ? currentLookAtWeight : 0f;
 		animation.Set( "lookatweight",
 			MathX.Lerp( lookAtWeight, shouldLookAt ? 1f : 0f,
-				0.2f ) );
+				Time.Delta * 12f ) );
 
 		LookTarget = Vector3.Lerp( LookTarget, new Vector3( 3f, 4f * -Controller.Facing, 0f ), Time.Delta * 5f );
 
@@ -69,7 +69,7 @@ public sealed class GrubAnimator : Component
 				Controller.WorldPosition + Controller.WorldRotation.Down * 128 )
 			.IgnoreGameObjectHierarchy( GameObject )
 			.Run();
-		Incline = MathX.Lerp( Incline, Controller.WorldRotation.Forward.Angle( tr.Normal ) - 90f, 0.2f );
+		Incline = MathX.Lerp( Incline, Controller.WorldRotation.Forward.Angle( tr.Normal ) - 90f, Time.Delta * 12f );
 		animation.Set( "incline", Incline );
 		animation.Set( "backflip_charge", Controller.BackflipCharge );
 		animation.Set( "hardfall", Controller.IsHardFalling );

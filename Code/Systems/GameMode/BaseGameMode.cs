@@ -61,20 +61,21 @@ public abstract class BaseGameMode : Component
 	
 	protected virtual void OnModeUpdate() { }
 
-	public void HandlePlayerJoined( Player player )
+	public bool HandlePlayerJoined( Player player )
 	{
 		if ( !Networking.IsHost )
-			return;
+			return false;
 
 		if ( Players.Count >= MaxPlayers )
 		{
 			Log.Warning( "Max players exceeded!" );
-			return;
+			return false;
 		}
 
 		AssignPlayerColor( player );
 		Players.Add( player );
 		OnPlayerJoined( player );
+		return true;
 	}
 
 	public void HandlePlayerLeft( Player player )

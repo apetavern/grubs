@@ -9,15 +9,17 @@ public abstract class LocalComponent<T> : Component, IHotloadManaged where T : L
 {
 	private static T _local;
 	
+	protected virtual bool CanBeLocal => true;
+
 	public static T Local
 	{
 		get
 		{
-			if ( _local is null )
+			if ( _local is null || !_local.IsValid() )
 			{
-				return Game.ActiveScene.GetAllComponents<T>().FirstOrDefault( c => c.Network.IsOwner || !c.IsProxy );
+				return Game.ActiveScene?.GetAllComponents<T>().FirstOrDefault( c => (c.Network.IsOwner || !c.IsProxy) && c.CanBeLocal );
 			}
-			return _local.IsValid() ? _local : null;
+			return _local;
 		}
 		protected set
 		{
@@ -42,6 +44,7 @@ public abstract class LocalComponent<T> : Component, IHotloadManaged where T : L
 	{
 		base.OnDestroy();
 
-		Local = null;
+		if ( _local == this )
+			Local = null;
 	}
 }

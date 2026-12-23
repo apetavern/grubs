@@ -74,7 +74,7 @@ public sealed class Grub : Component, IResolvable
 			var isBot = Owner.IsValid() && Owner.IsBot;
 			var avatarData = Owner.IsValid() && !string.IsNullOrWhiteSpace( Owner.CustomAvatarJson )
 				? Owner.CustomAvatarJson
-				: (isBot ? "" : Network.Owner.GetUserData( "avatar" ));
+				: (isBot ? "" : Network.Owner?.GetUserData( "avatar" ) ?? "");
 			var skinColor = Owner.IsValid() ? Owner.CustomSkinColor : Color.White;
 			DressGrub( avatarData, skinColor, isBot );
 		}
@@ -171,7 +171,7 @@ public sealed class Grub : Component, IResolvable
 	{
 		if ( IsPoisoned )
 		{
-			var dmg = new GrubsDamageInfo( 10, new Guid(), "poison", WorldPosition );
+			var dmg = GrubsDamageInfo.FromPoison( 10, Guid.Empty, "poison", WorldPosition );
 			Health.TakeDamage( dmg );
 			Health.ApplyDamage();
 		}
@@ -213,6 +213,14 @@ public sealed class Grub : Component, IResolvable
 		}
 	}
 
+	protected override void OnDestroy()
+	{
+		base.OnDestroy();
+
+		if ( PoisonEffects.IsValid() )
+			PoisonEffects.Destroy();
+	}
+
 	public override string ToString()
 	{
 		return $"Grub {Name} on {GameObject?.Name ?? "null"}";
@@ -221,7 +229,13 @@ public sealed class Grub : Component, IResolvable
 	[ConCmd( "gr_set_active_grub_health" )]
 	public static void SetActiveGrubHealth( float health )
 	{
-		if ( BaseGameMode.Current is FreeForAll freeForAll )
+		if ( !Networking.IsHost )
+			return;
+
+		if ( BaseGameMode.Current is FreeForAll freeForAll
+			&& freeForAll.ActivePlayer.IsValid()
+			&& freeForAll.ActivePlayer.ActiveGrub.IsValid()
+			&& freeForAll.ActivePlayer.ActiveGrub.Health.IsValid() )
 		{
 			freeForAll.ActivePlayer.ActiveGrub.Health.CurrentHealth = health;
 		}

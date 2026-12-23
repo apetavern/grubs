@@ -33,7 +33,9 @@ public sealed class TracerParticles : Component
 
 	public TracerParticles SetEndPoint( Vector3 position )
 	{
-		GameObject.Children.First().WorldPosition = position;
+		var endPoint = GameObject.Children.FirstOrDefault();
+		if ( endPoint.IsValid() )
+			endPoint.WorldPosition = position;
 		return this;
 	}
 }

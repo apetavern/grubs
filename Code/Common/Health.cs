@@ -53,9 +53,6 @@ public partial class Health : Component
 			if ( !grub.IsValid() )
 				return;
 			
-			if ( BaseGameMode.Current.IsValid() && BaseGameMode.Current.IsGrubActive( grub ) )
-				BaseGameMode.Current.GrubDamaged( grub );
-			
 			if ( !immediate )
 			{
 				QueueDamage( damageInfo, grub );
@@ -69,6 +66,8 @@ public partial class Health : Component
 
 		if ( CurrentHealth <= 0 && !DeathInvoked )
 		{
+			DeathInvoked = true;
+
 			var isKillZoneDeath = damageInfo.Tags.Has( "killzone" );
 			if ( isKillZoneDeath )
 			{
@@ -81,7 +80,7 @@ public partial class Health : Component
 				_deathReason = DeathReason.FindReason( grub, damageInfos );
 				
 				if ( grub.IsValid() )
-					WorldPopupHelper.Instance.CreateKillZoneDeathIndicator( damageInfo.WorldPosition );
+					WorldPopupHelper.Instance?.CreateKillZoneDeathIndicator( damageInfo.WorldPosition );
 			}
 
 			if ( grub.IsValid() )
@@ -96,23 +95,58 @@ public partial class Health : Component
 
 	private void QueueDamage( GrubsDamageInfo damageInfo, Grub grub )
 	{
-		if ( Networking.IsHost && BaseGameMode.Current.IsValid() )
-			BaseGameMode.Current?.GrubDamaged( grub );
+		if ( !IsProxy )
+		{
+			HasBeenDamaged = true;
+			DamageQueue.Enqueue( damageInfo );
+		}
+		else
+		{
+			QueueDamageRpc(
+				damageInfo.Damage,
+				damageInfo.AttackerGuid,
+				damageInfo.AttackerName ?? "",
+				damageInfo.WorldPosition,
+				string.Join( ',', damageInfo.Tags ) );
+		}
+
+		if ( Networking.IsHost )
+		{
+			if ( BaseGameMode.Current.IsValid() )
+				BaseGameMode.Current.GrubDamaged( grub );
+		}
+		else
+		{
+			GrubDamagedRpc( grub );
+		}
+	}
+
+	[Rpc.Owner]
+	private void QueueDamageRpc( float damage, Guid attackerGuid, string attackerName, Vector3 worldPosition, string tagsCsv )
+	{
+		var info = new GrubsDamageInfo( damage, attackerGuid, attackerName, worldPosition );
+		if ( !string.IsNullOrEmpty( tagsCsv ) )
+		{
+			foreach ( var tag in tagsCsv.Split( ',', StringSplitOptions.RemoveEmptyEntries ) )
+				info = info.WithTag( tag );
+		}
 
 		HasBeenDamaged = true;
-		DamageQueue.Enqueue( damageInfo );
+		DamageQueue.Enqueue( info );
 	}
 
 	[Rpc.Host]
 	private void GrubDamagedRpc( Grub grub )
 	{
-		BaseGameMode.Current.GrubDamaged( grub );
+		if ( grub.IsValid() && BaseGameMode.Current.IsValid() )
+			BaseGameMode.Current.GrubDamaged( grub );
 	}
 
 	[Rpc.Host]
 	private void GrubDiedRpc( Grub grub )
 	{
-		BaseGameMode.Current.GrubDied( grub );
+		if ( grub.IsValid() && BaseGameMode.Current.IsValid() )
+			BaseGameMode.Current.GrubDied( grub );
 	}
 
 	/// <summary>
@@ -195,7 +229,7 @@ public partial class Health : Component
 				grave.WorldPosition = position.WithY( 536f ).WithZ( position.z + 24 );
 			}
 
-			ChatHelper.Instance.SendInfoMessage( _deathReason.ToString() );
+			ChatHelper.Instance?.SendInfoMessage( _deathReason.ToString() );
 
 			var attackerGuid = _deathReason.SecondInfo.AttackerGuid;
 			if ( _deathReason.FromKillTrigger ) // If we've died to a kill trigger, check if we have additional damage to credit, otherwise we've attacked ourselves.

@@ -26,6 +26,8 @@ public sealed class Inventory : LocalComponent<Inventory>
 	public bool InventoryOpen { get; set; }
 	public bool IsClosing { get; set; }
 	
+	protected override bool CanBeLocal => !Player.IsValid() || !Player.IsBot;
+
 	protected override void OnStart()
 	{
 		if ( IsProxy || (Player.IsValid() && Player.IsBot) )
@@ -344,10 +346,10 @@ public sealed class Inventory : LocalComponent<Inventory>
 		Holster( ActiveSlot );
 	}
 	
-	[Rpc.Broadcast]
+	[Rpc.Broadcast( NetFlags.OwnerOnly )]
 	public void Equip( int slot )
 	{
-		if ( !Player.IsActive )
+		if ( !Player.IsValid() || !Player.IsActive )
 			return;
 	
 		var equipment = GetHolsteredEquipment( slot );
@@ -357,11 +359,12 @@ public sealed class Inventory : LocalComponent<Inventory>
 			return;
 		}
 	
-		EquipmentActive = true;
+		if ( !IsProxy )
+			EquipmentActive = true;
 		equipment.Deploy( Player.ActiveGrub );
 	}
 
-	[Rpc.Broadcast]
+	[Rpc.Broadcast( NetFlags.OwnerOnly )]
 	public void Holster( int slot )
 	{
 		if ( !Player.IsValid() )
@@ -372,7 +375,8 @@ public sealed class Inventory : LocalComponent<Inventory>
 		if ( equipment is null || !equipment.IsValid() )
 			return;
 
-		EquipmentActive = false;
+		if ( !IsProxy )
+			EquipmentActive = false;
 		equipment.Grub?.ActiveMountable?.Dismount();
 		equipment.Holster();
 	}
@@ -384,6 +388,8 @@ public sealed class Inventory : LocalComponent<Inventory>
 
 	public int GetNextSlot()
 	{
+		if ( Equipment.Count == 0 )
+			return 0;
 		if ( ActiveSlot >= Equipment.Count - 1 )
 			return 0;
 		return ActiveSlot + 1;
@@ -391,6 +397,8 @@ public sealed class Inventory : LocalComponent<Inventory>
 
 	public int GetPrevSlot()
 	{
+		if ( Equipment.Count == 0 )
+			return 0;
 		if ( ActiveSlot == 0 )
 			return Equipment.Count - 1;
 		return ActiveSlot - 1;
@@ -415,6 +423,9 @@ public sealed class Inventory : LocalComponent<Inventory>
 
 	private void CycleSlot( bool forwards = true )
 	{
+		if ( Player.IsValid() && Player.HasFiredThisTurn )
+			return;
+
 		var active = GetActiveEquipment();
 		if ( active?.Components.TryGet<Weapon>( out var weapon ) ?? false )
 		{
@@ -430,6 +441,6 @@ public sealed class Inventory : LocalComponent<Inventory>
 
 	public override int GetHashCode()
 	{
-		return HashCode.Combine( Equipment.Sum( e => e.Ammo ), InventoryOpen );
+		return HashCode.Combine( Equipment.Where( e => e.IsValid() ).Sum( e => e.Ammo ), InventoryOpen );
 	}
 }

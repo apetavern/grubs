@@ -82,7 +82,7 @@ public sealed class FreeForAll : BaseGameMode
 		State = FreeForAllState.Lobby;
 		ActiveMatchMode = GrubsConfig.SelectedMatchMode;
 
-		GrubsTerrain.Instance.Init();
+		GrubsTerrain.Instance?.Init();
 	}
 
 	public void SetMatchMode( GrubsConfig.MatchMode mode )
@@ -230,8 +230,9 @@ public sealed class FreeForAll : BaseGameMode
 			grub.Health.TakeDamage( GrubsDamageInfo.FromDisconnect() );
 		}
 
-		if ( State is not FreeForAllState.Playing )
+		if ( State is not FreeForAllState.Playing && player.IsValid() )
 		{
+			player.Cleanup();
 			player.GameObject.Destroy();
 		}
 	}
@@ -400,7 +401,7 @@ public sealed class FreeForAll : BaseGameMode
 			var winner = livingPlayers.FirstOrDefault();
 			if ( winner != null )
 			{
-				ChatHelper.Instance.SendInfoMessage( $"{winner.DisplayName} won the match!" );
+				ChatHelper.Instance?.SendInfoMessage( $"{winner.DisplayName} won the match!" );
 			}
 			
 			ResetGameMode();
@@ -418,13 +419,14 @@ public sealed class FreeForAll : BaseGameMode
 		
 		RotateActivePlayer();
 		
-		while ( ActivePlayer.IsDead && _rotateCount < Player.All.Count() )
+		while ( ActivePlayer.IsValid() && ActivePlayer.IsDead && _rotateCount < Player.All.Count() )
 			RotateActivePlayer();
 
-		foreach ( var player in Player.All )
+		foreach ( var player in Player.All.ToList() )
 		{
-			if ( player.IsDead && player.IsDisconnected )
+			if ( player.IsValid() && player.IsDead && player.IsDisconnected )
 			{
+				Players.Remove( player );
 				player.GameObject.Destroy();
 			}
 		}
@@ -433,7 +435,8 @@ public sealed class FreeForAll : BaseGameMode
 			ActivePlayer.Inventory?.RollRouletteLoadoutRpc( ActivePlayer.IsBot );
 		
 		// Send the ActivePlayer's ActiveGrub in case the synced ActiveGrub hasn't been processed yet.
-		ActivePlayer.OnTurnStart( ActivePlayer.ActiveGrub );
+		if ( ActivePlayer.IsValid() )
+			ActivePlayer.OnTurnStart( ActivePlayer.ActiveGrub );
 
 		if ( WindSystem.Instance.IsValid() && GrubsConfig.WindEnabled )
 			WindSystem.Instance.Randomize();
@@ -454,13 +457,15 @@ public sealed class FreeForAll : BaseGameMode
 		for ( var i = 0; i < 4; i++ )
 		{
 			var crate = CrateUtility.Instance.SpawnCrate( DropType.Weapon );
-			crate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
+			if ( crate.IsValid() )
+				crate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
 		}
 
 		for ( var i = 0; i < 2; i++ )
 		{
 			var toolCrate = CrateUtility.Instance.SpawnCrate( DropType.Tool );
-			toolCrate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
+			if ( toolCrate.IsValid() )
+				toolCrate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
 		}
 	}
 
@@ -523,67 +528,72 @@ public sealed class FreeForAll : BaseGameMode
 	{
 		CratesSpawnStarted = true;
 
-		if ( ActiveMatchMode == GrubsConfig.MatchMode.Scavenger )
+		try
 		{
-			await RollCrateSpawn( DropType.Weapon, 1f, "A weapon crate has been spawned!", 1f );
-			await RollCrateSpawn( DropType.Weapon, 0.65f, "A bonus weapon crate has been spawned!", 1f );
-			await RollCrateSpawn( DropType.Tool, 0.45f, "A tool crate has been spawned!", 1f );
-			await RollCrateSpawn( DropType.Health, 0.25f, "A health crate has been spawned!", 1f );
-		}
-		else if ( ActiveMatchMode == GrubsConfig.MatchMode.RopeAndMelee )
-		{
-			await RollCrateSpawn( DropType.Weapon, 0.55f, "A weapon crate has been spawned!", 1.5f );
-			await RollCrateSpawn( DropType.Tool, 0.35f, "A tool crate has been spawned!", 1.5f );
-			await RollCrateSpawn( DropType.Health, 0.20f, "A health crate has been spawned!", 1.5f );
-		}
-		else if ( ActiveMatchMode == GrubsConfig.MatchMode.Minefield )
-		{
-			await RollCrateSpawn( DropType.Weapon, 0.45f, "An explosive crate has been spawned!", 1.5f );
-			await RollCrateSpawn( DropType.Tool, 0.25f, "A tool crate has been spawned!", 1.5f );
-			await RollCrateSpawn( DropType.Health, 0.25f, "A health crate has been spawned!", 1.5f );
-
-			// 50% chance to drop a fresh mine or oil barrel every turn!
-			if ( Game.Random.Float( 1f ) < 0.50f && LandmineUtility.Instance.IsValid() )
+			if ( ActiveMatchMode == GrubsConfig.MatchMode.Scavenger )
 			{
-				var pos = FindHazardSpawnLocation(
-					Scene.GetAllComponents<Grub>().Where( g => g.IsValid() ).ToList(),
-					new List<Vector3>() );
-				if ( pos.HasValue )
+				await RollCrateSpawn( DropType.Weapon, 1f, "A weapon crate has been spawned!", 1f );
+				await RollCrateSpawn( DropType.Weapon, 0.65f, "A bonus weapon crate has been spawned!", 1f );
+				await RollCrateSpawn( DropType.Tool, 0.45f, "A tool crate has been spawned!", 1f );
+				await RollCrateSpawn( DropType.Health, 0.25f, "A health crate has been spawned!", 1f );
+			}
+			else if ( ActiveMatchMode == GrubsConfig.MatchMode.RopeAndMelee )
+			{
+				await RollCrateSpawn( DropType.Weapon, 0.55f, "A weapon crate has been spawned!", 1.5f );
+				await RollCrateSpawn( DropType.Tool, 0.35f, "A tool crate has been spawned!", 1.5f );
+				await RollCrateSpawn( DropType.Health, 0.20f, "A health crate has been spawned!", 1.5f );
+			}
+			else if ( ActiveMatchMode == GrubsConfig.MatchMode.Minefield )
+			{
+				await RollCrateSpawn( DropType.Weapon, 0.45f, "An explosive crate has been spawned!", 1.5f );
+				await RollCrateSpawn( DropType.Tool, 0.25f, "A tool crate has been spawned!", 1.5f );
+				await RollCrateSpawn( DropType.Health, 0.25f, "A health crate has been spawned!", 1.5f );
+
+				// 50% chance to drop a fresh mine or oil barrel every turn!
+				if ( Game.Random.Float( 1f ) < 0.50f && LandmineUtility.Instance.IsValid() && GrubsTerrain.Instance.IsValid() )
 				{
-					var hazard = LandmineUtility.Instance.Spawn( pos.Value + Vector3.Up * 36f );
-					var prox = hazard.IsValid() ? hazard.Components.Get<ProximityExplosive>( FindMode.EverythingInSelfAndChildren ) : null;
-					if ( prox.IsValid() )
+					var pos = FindHazardSpawnLocation(
+						Scene.GetAllComponents<Grub>().Where( g => g.IsValid() ).ToList(),
+						new List<Vector3>() );
+					if ( pos.HasValue )
 					{
-						prox.ArmTime = 1.5f;
-						prox.DetonateTime = 0.4f;
+						var hazard = LandmineUtility.Instance.Spawn( pos.Value + Vector3.Up * 36f );
+						var prox = hazard.IsValid() ? hazard.Components.Get<ProximityExplosive>( FindMode.EverythingInSelfAndChildren ) : null;
+						if ( prox.IsValid() )
+						{
+							prox.ArmTime = 1.5f;
+							prox.DetonateTime = 0.4f;
+						}
+						ChatHelper.Instance?.SendInfoMessage( "A fresh hazard has dropped!" );
 					}
-					ChatHelper.Instance?.SendInfoMessage( "A fresh hazard has dropped!" );
 				}
 			}
+			else if ( ActiveMatchMode == GrubsConfig.MatchMode.Knockback )
+			{
+				await RollCrateSpawn( DropType.Weapon, 0.40f, "A weapon crate has been spawned!", 1.5f );
+				await RollCrateSpawn( DropType.Tool, 0.35f, "A tool crate has been spawned!", 1.5f );
+			}
+			else if ( ActiveMatchMode == GrubsConfig.MatchMode.ArsenalRoulette )
+			{
+				await RollCrateSpawn( DropType.Health, 0.20f, "A health crate has been spawned!", 1.5f );
+			}
+			else
+			{
+				await RollCrateSpawn( DropType.Weapon,
+					GetEscalatedCrateChance( GrubsConfig.WeaponCrateChancePerTurn, 0.02f, 0.50f ),
+					"A weapon crate has been spawned!" );
+				await RollCrateSpawn( DropType.Health,
+					GetEscalatedCrateChance( GrubsConfig.HealthCrateChancePerTurn, 0.01f, 0.25f ),
+					"A health crate has been spawned!" );
+				await RollCrateSpawn( DropType.Tool,
+					GetEscalatedCrateChance( GrubsConfig.ToolCrateChancePerTurn, 0.015f, 0.35f ),
+					"A tool crate has been spawned!" );
+			}
 		}
-		else if ( ActiveMatchMode == GrubsConfig.MatchMode.Knockback )
+		finally
 		{
-			await RollCrateSpawn( DropType.Weapon, 0.40f, "A weapon crate has been spawned!", 1.5f );
-			await RollCrateSpawn( DropType.Tool, 0.35f, "A tool crate has been spawned!", 1.5f );
+			CratesResolved = true;
 		}
-		else if ( ActiveMatchMode == GrubsConfig.MatchMode.ArsenalRoulette )
-		{
-			await RollCrateSpawn( DropType.Health, 0.20f, "A health crate has been spawned!", 1.5f );
-		}
-		else
-		{
-			await RollCrateSpawn( DropType.Weapon,
-				GetEscalatedCrateChance( GrubsConfig.WeaponCrateChancePerTurn, 0.02f, 0.50f ),
-				"A weapon crate has been spawned!" );
-			await RollCrateSpawn( DropType.Health,
-				GetEscalatedCrateChance( GrubsConfig.HealthCrateChancePerTurn, 0.01f, 0.25f ),
-				"A health crate has been spawned!" );
-			await RollCrateSpawn( DropType.Tool,
-				GetEscalatedCrateChance( GrubsConfig.ToolCrateChancePerTurn, 0.015f, 0.35f ),
-				"A tool crate has been spawned!" );
-		}
-
-		CratesResolved = true;
 	}
 
 	private float GetEscalatedCrateChance( float baseChance, float perTurnBonus, float maxChance )
@@ -602,14 +612,19 @@ public sealed class FreeForAll : BaseGameMode
 
 		await Task.MainThread();
 
+		if ( !GrubsTerrain.Instance.IsValid() || !CrateUtility.Instance.IsValid() )
+			return;
+
 		var spawnPos = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
 		var crate = CrateUtility.Instance.SpawnCrate( dropType );
+		if ( !crate.IsValid() )
+			return;
+
 		crate.WorldPosition = spawnPos;
 		
-		ChatHelper.Instance.SendInfoMessage( message );
+		ChatHelper.Instance?.SendInfoMessage( message );
 		
-		if ( GrubFollowCamera.Local.IsValid() )
-			GrubFollowCamera.Local.QueueTarget( crate, crateSpawnDelay );
+		QueueCameraTarget( crate, crateSpawnDelay );
 
 		await Task.DelaySeconds( crateSpawnDelay );
 	}
@@ -618,13 +633,19 @@ public sealed class FreeForAll : BaseGameMode
 	{
 		SuddenDeathEffectStarted = true;
 		
-		const float suddenDeathDelay = 1f;
+		try
+		{
+			const float suddenDeathDelay = 1f;
 
-		await GrubsTerrain.Instance.LowerTerrain( (float)GrubsConfig.SuddenDeathAggression );
-		
-		await Task.DelaySeconds( suddenDeathDelay );
-		
-		SuddenDeathEffectEnded = true;
+			if ( GrubsTerrain.Instance.IsValid() )
+				await GrubsTerrain.Instance.LowerTerrain( (float)GrubsConfig.SuddenDeathAggression );
+			
+			await Task.DelaySeconds( suddenDeathDelay );
+		}
+		finally
+		{
+			SuddenDeathEffectEnded = true;
+		}
 	}
 
 	private void ProcessDeathQueue()
@@ -685,6 +706,13 @@ public sealed class FreeForAll : BaseGameMode
 			foreach ( var player in Player.AllLiving )
 				PlayerQueue.Add( player );
 		}
+
+		if ( PlayerQueue.Count == 0 )
+		{
+			ActivePlayer = null;
+			_rotateCount++;
+			return;
+		}
 		
 		var nextPlayer = PlayerQueue.First();
 		PlayerQueue.Remove( nextPlayer );
@@ -713,7 +741,13 @@ public sealed class FreeForAll : BaseGameMode
 		SuddenDeathEnabled = false;
 		
 		DamageQueue.Clear();
+		DeathQueue.Clear();
 		ActiveDamagedGrub = null;
+
+		CratesSpawnStarted = false;
+		CratesResolved = false;
+		SuddenDeathEffectStarted = false;
+		SuddenDeathEffectEnded = false;
 
 		foreach ( var player in Player.All.ToList() )
 		{
@@ -737,7 +771,7 @@ public sealed class FreeForAll : BaseGameMode
 		_rotateCount = 0;
 		TurnsPlayed = 0;
 		
-		GrubsTerrain.Instance.Init();
+		GrubsTerrain.Instance?.Init();
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
@@ -752,6 +786,9 @@ public sealed class FreeForAll : BaseGameMode
 	[ConCmd( "gr_ffa_next_state" )]
 	public static void NextStateCmd()
 	{
+		if ( !Networking.IsHost )
+			return;
+
 		if ( Current is not FreeForAll ffa )
 			return;
 
@@ -762,6 +799,7 @@ public sealed class FreeForAll : BaseGameMode
 				break;
 			case FreeForAllState.Playing:
 				ffa.State = FreeForAllState.GameOver;
+				ffa.TimeSinceGameOverStateStarted = 0f;
 				break;
 			case FreeForAllState.GameOver:
 				ffa.State = FreeForAllState.Lobby;

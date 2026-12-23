@@ -139,7 +139,7 @@ public sealed partial class GrubPlayerController : Component
 
 		var nextFacing = WorldRotation.z <= 0 ? -1 : 1;
 
-		var look = (LookAngles + LookInput * nextFacing).Normal;
+		var look = (LookAngles + LookInput * nextFacing * Time.Delta * 60f).Normal;
 		LookAngles = look.WithPitch( look.pitch.Clamp( -80f, 75f ) )
 			.WithRoll( 0f )
 			.WithYaw( 0f );

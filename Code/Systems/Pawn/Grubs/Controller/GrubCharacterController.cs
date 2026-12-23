@@ -181,9 +181,9 @@ public class GrubCharacterController : Component
 		var pm = BuildTrace( vBumpOrigin, point ).Run();
 
 		var trForward = Scene.Trace.Ray( WorldPosition, WorldPosition + WorldRotation.Forward * 10f )
-			.IgnoreGameObjectHierarchy( GameObject ).Run();
+			.WithoutTags( IgnoreLayers ).IgnoreGameObjectHierarchy( GameObject ).Run();
 		var trBackward = Scene.Trace.Ray( WorldPosition, WorldPosition + WorldRotation.Backward * 10f )
-			.IgnoreGameObjectHierarchy( GameObject ).Run();
+			.WithoutTags( IgnoreLayers ).IgnoreGameObjectHierarchy( GameObject ).Run();
 
 		var squished = trForward.Hit && trBackward.Hit;
 		var shouldGround = Vector3.GetAngle( Vector3.Up, pm.Normal ) <= GroundAngle || squished;
@@ -221,13 +221,15 @@ public class GrubCharacterController : Component
 
 	protected void OnLanded()
 	{
+		var fallVelocity = Controller.FallVelocity;
+
 		if ( !Controller.SuppressFallDamage )
 		{
 			Controller.CheckFallDamage();
 			Velocity /= 1.8f;
 		}
 
-		OnLandedEffects( WorldPosition );
+		OnLandedEffects( WorldPosition, fallVelocity );
 
 		if ( !Controller.SuppressFallDamage && Controller.IsHardFalling )
 			Controller.Grub.OnHardFall();
@@ -236,23 +238,25 @@ public class GrubCharacterController : Component
 	private const string LandingParticlesPath = "particles/landimpact/landing_impact.prefab";
 
 	[Rpc.Broadcast]
-	private void OnLandedEffects( Vector3 position )
+	private void OnLandedEffects( Vector3 position, float fallVelocity )
 	{
-		var fallVelocity =
-			Math.Clamp( Controller.FallVelocity, 0,
+		var clampedFallVelocity =
+			Math.Clamp( fallVelocity, 0,
 				1200 ); // Player won't reasonably be falling faster than 1200 so make this the upper limit
 
-		var t = fallVelocity / 1200f;
+		var t = clampedFallVelocity / 1200f;
 		var radius = MathX.Lerp( 0.1f, 2f, t );
 		
 		var landingParticles = GameObject.Clone( LandingParticlesPath );
 		landingParticles.WorldPosition = position;
 
 		var emitter = landingParticles.GetComponent<ParticleRingEmitter>();
-		emitter.Radius = radius / 10f;
+		if ( emitter.IsValid() )
+			emitter.Radius = radius / 10f;
 		
 		var particleRenderer = landingParticles.GetComponent<ParticleModelRenderer>();
-		particleRenderer.Scale = (radius * 0.35f).Clamp( 0.25f, 0.35f );
+		if ( particleRenderer.IsValid() )
+			particleRenderer.Scale = (radius * 0.35f).Clamp( 0.25f, 0.35f );
 	}
 
 	/// <summary>
@@ -263,7 +267,8 @@ public class GrubCharacterController : Component
 		ReleaseFromGround();
 
 		Velocity += amount;
-		if ( Input.UsingController ) Input.TriggerHaptics( amount.Length / 1000f, amount.Length / 1000f );
+		if ( !IsProxy && Controller.Grub.IsValid() && (!Controller.Grub.Owner.IsValid() || !Controller.Grub.Owner.IsBot) && Input.UsingController )
+			Input.TriggerHaptics( amount.Length / 1000f, amount.Length / 1000f );
 	}
 
 	/// <summary>
@@ -347,11 +352,18 @@ public class GrubCharacterController : Component
 	{
 		// Check for being stuck inside a non-terrain object (like a player)
 		var result = BuildTrace( WorldPosition, WorldPosition ).Run();
-		var terrainCheck = Scene.Trace.Ray( WorldPosition, WorldPosition + Vector3.Right * 64f )
+		var terrainCheckForward = Scene.Trace.Ray( WorldPosition, WorldPosition + Vector3.Forward * 64f )
 			.Size( BoundingBox )
 			.WithTag( "solid" )
 			.IgnoreGameObjectHierarchy( GameObject )
 			.Run();
+		var terrainCheckBackward = Scene.Trace.Ray( WorldPosition, WorldPosition + Vector3.Backward * 64f )
+			.Size( BoundingBox )
+			.WithTag( "solid" )
+			.IgnoreGameObjectHierarchy( GameObject )
+			.Run();
+		var terrainStuck = (terrainCheckForward.StartedSolid && terrainCheckForward.GameObject.IsValid() && terrainCheckForward.GameObject.Tags.Contains( "terrain" ))
+			|| (terrainCheckBackward.StartedSolid && terrainCheckBackward.GameObject.IsValid() && terrainCheckBackward.GameObject.Tags.Contains( "terrain" ));
 		
 		// Stuck inside of something
 		if ( result.StartedSolid && result.GameObject.IsValid() )
@@ -367,8 +379,8 @@ public class GrubCharacterController : Component
 				}
 			}
 		} 
-		// TODO: Work this into the trace if it ever starts working
-		else if ( !terrainCheck.Hit || !terrainCheck.GameObject.Tags.Contains( "terrain" ) )
+		// Only enter unstuck when actually stuck inside solid geometry/terrain
+		else if ( !terrainStuck )
 		{
 			_stuckTries = 0;
 			return false;
@@ -390,7 +402,7 @@ public class GrubCharacterController : Component
 			result = BuildTrace( pos, pos ).Run();
 			
 			// Don't let them spawn inside the terrain
-			if ( GrubsTerrain.Instance.PointInside( pos ) )
+			if ( GrubsTerrain.Instance.IsValid() && GrubsTerrain.Instance.PointInside( pos ) )
 				continue;
 
 			if ( !result.StartedSolid )
