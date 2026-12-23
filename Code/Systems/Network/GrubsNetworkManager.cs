@@ -1,4 +1,5 @@
-﻿using Grubs.Bots;
+﻿using Grubs.Addons;
+using Grubs.Bots;
 using Grubs.Helpers;
 using Grubs.Systems.GameMode;
 using Grubs.Systems.Pawn;
@@ -157,6 +158,23 @@ public sealed class GrubsNetworkManager : Component, Component.INetworkListener
 		player.GameObject.Name = $"Bot ({player.BotName})";
 
 		TransferPlayerOwnership( player, Connection.Host );
+
+		player.PlayerInput.ResetBotInputs();
+
+		if ( player.Inventory.IsValid() )
+		{
+			for ( var i = player.Inventory.Equipment.Count - 1; i >= 0; i-- )
+			{
+				if ( !player.Inventory.Equipment[i].IsValid() )
+					player.Inventory.Equipment.RemoveAt( i );
+			}
+
+			if ( player.Inventory.Equipment.Count == 0 && BaseGameMode.Current is FreeForAll ffa )
+			{
+				var infiniteAmmo = ffa.IsSandboxMode || GrubsConfig.InfiniteAmmo;
+				player.Inventory.InitializeWeapons( AddonManager.Current?.SessionConfigJson ?? "", (int)ffa.ActiveMatchMode, infiniteAmmo );
+			}
+		}
 
 		var brain = player.GameObject.Components.GetOrCreate<BotBrain>();
 		brain.BotPlayer = player;

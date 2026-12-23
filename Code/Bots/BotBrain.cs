@@ -1481,12 +1481,12 @@ public sealed class BotBrain : Component
 
 	private void EndTurnSafely( Grub grub, FreeForAll ffa )
 	{
-		if ( _plan?.Equipment.IsValid() == true && !BotPlayer.HasFiredThisTurn )
+		if ( !BotPlayer.HasFiredThisTurn )
 		{
 			BotPlayer.OnFired();
 
 			if ( BaseGameMode.Current.IsValid() )
-				BaseGameMode.Current.EquipmentUsed( _plan.Equipment );
+				BaseGameMode.Current.EquipmentUsed( _plan?.Equipment );
 		}
 
 		FinishFiring( grub, ffa );

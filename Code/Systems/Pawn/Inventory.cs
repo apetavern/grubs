@@ -121,6 +121,8 @@ public sealed class Inventory : LocalComponent<Inventory>
 
 	private bool TryAddSpawnedEquipment( GameObject go, bool infiniteAmmo, GrubsConfig.MatchMode matchMode )
 	{
+		go.Network.SetOwnerTransfer( OwnerTransfer.Fixed );
+		go.Network.SetOrphanedMode( NetworkOrphaned.Host );
 		go.NetworkSpawn();
 
 		var equipment = go.Components.Get<Equipment.Equipment>();
