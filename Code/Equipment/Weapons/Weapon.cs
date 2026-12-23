@@ -101,9 +101,7 @@ public partial class Weapon : Component
 				TimeSinceLastUsed = 0;
 				_weaponCharge = 0;
 
-				var waitsForProjectile = Components.TryGet( out ProjectileLauncher launcher )
-					&& launcher.FinishedMode == ProjectileLauncher.FireFinishedMode.WhenProjectileResolved;
-				if ( !_fireFinishedThisShot && !waitsForProjectile )
+				if ( !_fireFinishedThisShot )
 					FireFinished();
 			}
 		}

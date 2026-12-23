@@ -28,7 +28,7 @@ public class ExplosiveProjectile : Component, IResolvable, Component.ICollisionL
 
 	public event OnExplode ProjectileExploded;
 
-	public virtual bool Resolved => ExplodeAfter > 0f && TimeUntilExplosion;
+	public virtual bool Resolved => ExplodeAfter > 0f ? TimeUntilExplosion : !ExplodeOnCollision;
 
 	protected override void OnStart()
 	{
