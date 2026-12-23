@@ -7,6 +7,7 @@ public partial class GrubsTerrain
 {
 	async Task SetupWorldFromMapAsync()
 	{
+		var version = _generationVersion;
 		var entry = MapCatalog.ResolveSelected( GrubsConfig.WorldTerrainType, GrubsConfig.WorldMapId, GrubsConfig.WorldTerrainTexture );
 
 		if ( entry is null )
@@ -20,7 +21,10 @@ public partial class GrubsTerrain
 
 		if ( entry.RenderMode == MapRenderMode.LegacyLayers )
 		{
-			var ok = await SetupLegacyTextureWorldAsync( entry );
+			var ok = await SetupLegacyTextureWorldAsync( entry, version );
+
+			if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+				return;
 
 			if ( !ok )
 			{
@@ -34,14 +38,20 @@ public partial class GrubsTerrain
 			return;
 		}
 
-		var mapOk = await SetupMapImageWorldAsync( entry );
+		var mapOk = await SetupMapImageWorldAsync( entry, version );
+
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return;
 
 		if ( mapOk )
 			return;
 
 		Log.Error( $"Failed to load add-on map '{entry.Id}'; falling back to built-in map '{GrubsConfig.WorldTerrainTexture}'." );
 		var fallback = MapCatalog.GetBuiltin( GrubsConfig.WorldTerrainTexture );
-		var fallbackOk = await SetupLegacyTextureWorldAsync( fallback );
+		var fallbackOk = await SetupLegacyTextureWorldAsync( fallback, version );
+
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return;
 
 		if ( !fallbackOk )
 		{
@@ -53,11 +63,14 @@ public partial class GrubsTerrain
 		}
 	}
 
-	async Task<bool> SetupLegacyTextureWorldAsync( MapEntry entry )
+	async Task<bool> SetupLegacyTextureWorldAsync( MapEntry entry, int version )
 	{
 		ResetMapImageState();
 
 		var mapSdfTexture = await Texture.LoadAsync( entry.ForegroundPath );
+
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return false;
 
 		if ( mapSdfTexture is null || mapSdfTexture.IsError || mapSdfTexture.Width <= 0 || mapSdfTexture.Height <= 0 )
 		{
@@ -82,7 +95,13 @@ public partial class GrubsTerrain
 
 		await SdfWorld.AddAsync( transformedSdf, materials.ElementAt( 0 ).Key );
 
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return false;
+
 		var backTexture = await Texture.LoadAsync( entry.BackgroundPath );
+
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return false;
 
 		if ( backTexture is null || backTexture.IsError || backTexture.Width <= 0 || backTexture.Height <= 0 )
 		{
@@ -97,7 +116,7 @@ public partial class GrubsTerrain
 		return true;
 	}
 
-	async Task<bool> SetupMapImageWorldAsync( MapEntry entry )
+	async Task<bool> SetupMapImageWorldAsync( MapEntry entry, int version )
 	{
 		if ( string.IsNullOrWhiteSpace( entry.ImagePath ) )
 		{
@@ -121,6 +140,9 @@ public partial class GrubsTerrain
 		{
 			Log.Warning( $"Failed to load map image '{entry.ImagePath}': {e.Message}" );
 		}
+
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return false;
 
 		if ( mapTexture is null || mapTexture.IsError || mapTexture.Width <= 0 || mapTexture.Height <= 0 )
 		{
@@ -174,7 +196,7 @@ public partial class GrubsTerrain
 	[ConCmd( "gr_reload_texture_terrain" )]
 	public static void RegenerateTextureTerrain()
 	{
-		if ( !Game.IsEditor && !Networking.IsHost )
+		if ( (!Game.IsEditor && !Networking.IsHost) || !Instance.IsValid() )
 			return;
 
 		Instance.ResetTextureTerrain();
@@ -185,7 +207,14 @@ public partial class GrubsTerrain
 		if ( SdfWorld is null || !SdfWorld.IsValid() )
 			return;
 
+		var version = ++_generationVersion;
+
+		ResetTerrainPositionToInitial();
 		await SdfWorld.ClearAsync();
+
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return;
+
 		WorldTextureLength = 0;
 		WorldTextureHeight = 0;
 		ResetMapImageState();

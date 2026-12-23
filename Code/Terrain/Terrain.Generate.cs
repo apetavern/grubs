@@ -11,12 +11,25 @@ public partial class GrubsTerrain
 
 	[Property] public Curve TerrainCurve { get; set; }
 
-	public void ResetTerrain()
+	public async void ResetTerrain()
 	{
+		if ( !SdfWorld.IsValid() )
+			return;
+
+		var version = ++_generationVersion;
+
+		ResetTerrainPositionToInitial();
+		await SdfWorld.ClearAsync();
+
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+			return;
+
 		WorldTextureLength = 0;
 		WorldTextureHeight = 0;
+		SelectedMapId = "";
+		_appliedSelectedMapId = "";
+		ResetMapImageState();
 
-		SdfWorld?.ClearAsync();
 		SetupGeneratedWorld();
 	}
 
@@ -217,7 +230,7 @@ public partial class GrubsTerrain
 	[ConCmd( "gr_regen_terrain" )]
 	public static void RegenerateTerrain()
 	{
-		if ( !Game.IsEditor && !Networking.IsHost )
+		if ( (!Game.IsEditor && !Networking.IsHost) || !Instance.IsValid() )
 			return;
 
 		Instance.ResetTerrain();

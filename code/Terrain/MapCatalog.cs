@@ -70,6 +70,7 @@ public static class MapCatalog
 	public static void Invalidate()
 	{
 		_addonEntries = null;
+		TextureCache.Clear();
 		_revision++;
 	}
 

@@ -76,7 +76,8 @@ public static class SdfMemoryDiagnostics
             if ( chunk?.Resource is null ) continue;
 
             const int margin = 1;
-            var arraySize = chunk.Resource.ChunkResolution + margin * 2 + 1;
+            var quality = chunk.Resource.Quality;
+            var arraySize = quality.ChunkResolution + margin * 2 + 1;
             var sampleCount = arraySize * arraySize;
 
             var chunkCpuBytes = (long)sampleCount * 2; // back + front buffer
@@ -110,13 +111,13 @@ public static class SdfMemoryDiagnostics
         if ( allChunks.Count > 0 && allChunks[0]?.Resource is not null )
         {
             const int margin = 1;
-            var r = allChunks[0].Resource;
-            var arraySize = r.ChunkResolution + margin * 2 + 1;
+            var q = allChunks[0].Resource.Quality;
+            var arraySize = q.ChunkResolution + margin * 2 + 1;
             var sampleCount = arraySize * arraySize;
             Log.Info( $"│  Per-chunk ArraySize   : {arraySize}  →  {sampleCount} samples" );
             Log.Info( $"│  Per-chunk CPU bytes   : {sampleCount * 2} B  ({sampleCount * 2 / 1024.0:F1} KB)" );
             Log.Info( $"│  Per-chunk tex bytes   : {arraySize * arraySize} B  ({arraySize * arraySize / 1024.0:F1} KB)" );
-            Log.Info( $"│  Quality (res/size/max): {r.ChunkResolution} / {r.ChunkSize} / {r.MaxDistance}" );
+            Log.Info( $"│  Quality (res/size/max): {q.ChunkResolution} / {q.ChunkSize} / {q.MaxDistance}" );
         }
 
         if ( verbose && layerBuckets.Count > 0 )

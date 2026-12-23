@@ -10,6 +10,28 @@ public partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TArray, TSdf
 
 	private const float HeartbeatPeriod = 2f;
 
+	private void PruneDisconnectedConnections()
+	{
+		if ( ConnectionStates.Count == 0 )
+			return;
+
+		List<Connection> toRemove = null;
+		foreach ( var conn in ConnectionStates.Keys )
+		{
+			if ( conn is null || !conn.IsActive )
+			{
+				toRemove ??= new List<Connection>();
+				toRemove.Add( conn );
+			}
+		}
+
+		if ( toRemove is not null )
+		{
+			foreach ( var conn in toRemove )
+				ConnectionStates.Remove( conn );
+		}
+	}
+
 	private void SendModifications( Connection conn )
 	{
 		if ( !ConnectionStates.TryGetValue( conn, out var state ) )
@@ -58,10 +80,17 @@ public partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TArray, TSdf
 	private void Rpc_SendModifications( byte[] bytes )
 	{
 		var byteStream = ByteStream.CreateReader( bytes );
-		if ( Read( ref byteStream ) )
+		try
 		{
-			_notifiedMissingModifications = float.PositiveInfinity;
-			return;
+			if ( Read( ref byteStream ) )
+			{
+				_notifiedMissingModifications = float.PositiveInfinity;
+				return;
+			}
+		}
+		finally
+		{
+			byteStream.Dispose();
 		}
 
 		if ( _notifiedMissingModifications >= 0.5f )

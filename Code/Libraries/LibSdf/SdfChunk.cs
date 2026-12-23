@@ -427,7 +427,7 @@ public abstract partial class SdfChunk<TWorld, TChunk, TResource, TChunkKey, TAr
 
 	protected override void OnDestroy()
 	{
-		Data.Dispose();
+		Data?.Dispose();
 
 		Renderer?.Delete();
 		Renderer = null;

@@ -82,14 +82,24 @@ public partial class GrubsTerrain
 			{
 				attempts++;
 
-				var x = random.Next( 
-					(int)(-worldLength / 2f + edgeMargin), 
-					(int)(worldLength / 2f - edgeMargin) 
-				);
-				var y = random.Next( 
-					(int)(edgeMargin), 
-					(int)(worldHeight - edgeMargin) 
-				);
+				var minX = (int)(-worldLength / 2f + edgeMargin);
+				var maxX = (int)(worldLength / 2f - edgeMargin);
+				if ( minX >= maxX )
+				{
+					minX = (int)(-worldLength / 2f);
+					maxX = Math.Max( minX + 1, (int)(worldLength / 2f) );
+				}
+
+				var minY = (int)edgeMargin;
+				var maxY = (int)(worldHeight - edgeMargin);
+				if ( minY >= maxY )
+				{
+					minY = 0;
+					maxY = Math.Max( minY + 1, worldHeight );
+				}
+
+				var x = random.Next( minX, maxX );
+				var y = random.Next( minY, maxY );
 				var radius = (float)random.NextDouble() * (maxRadius - minRadius) + minRadius;
 
 				var position = new Vector2( x, y );
@@ -300,7 +310,7 @@ public partial class GrubsTerrain
 			
 			// Apply squeeze in the middle
 			var squeezeAmount = MathF.Sin( t * MathF.PI ); // Peak at t=0.5
-			var squeezeFactor = - squeezeAmount * 0.5f; // Squeeze to 50%
+			var squeezeFactor = 1f - squeezeAmount * 0.5f; // Squeeze to 50%
 			
 			var currentRadius = baseRadius * squeezeFactor;
 			

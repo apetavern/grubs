@@ -426,8 +426,8 @@ public record struct HeightmapSdf2D : ISdf2D
 
 		Heightmap = new float[Bounds.Width.CeilToInt()];
 		
-		Game.SetRandomSeed( seed );
-		var random = Game.Random.Int( 99999 );
+		var rng = new Random( seed );
+		var random = rng.Next( 99999 );
 		
 		for ( var x = 0; x < Heightmap.Length; x++ )
 		{

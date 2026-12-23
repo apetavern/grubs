@@ -13,6 +13,8 @@ public partial class GrubsTerrain
 		var worldHeight = GrubsConfig.TerrainHeight;
 
 		var random = Game.Random.Int( RandomMax );
+		if ( SeedOverride != null )
+			random = SeedOverride.Value;
 
 		var freq = GrubsConfig.TerrainFrequency;
 

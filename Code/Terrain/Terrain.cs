@@ -16,13 +16,15 @@ public partial class GrubsTerrain : Component
 
 	private Vector3 _initialSdfWorldPosition;
 	private bool _hasInitialSdfWorldPosition;
+	private int _generationVersion;
 
 	[Sync( SyncFlags.FromHost )] public string SelectedMapId { get; set; } = "";
 
 	public int? SeedOverride { get; set; }
 
-	public GrubsTerrain()
+	protected override void OnAwake()
 	{
+		base.OnAwake();
 		Instance = this;
 	}
 
@@ -36,6 +38,8 @@ public partial class GrubsTerrain : Component
 	protected override void OnDestroy()
 	{
 		DetachRendererHook();
+		if ( Instance == this )
+			Instance = null;
 		base.OnDestroy();
 	}
 
@@ -48,6 +52,8 @@ public partial class GrubsTerrain : Component
 
 	public async void Init()
 	{
+		var version = ++_generationVersion;
+
 		Game.SetRandomSeed( (int)(DateTime.Now - DateTime.UnixEpoch).TotalSeconds );
 
 		if ( !SdfWorld.IsValid() )
@@ -63,7 +69,7 @@ public partial class GrubsTerrain : Component
 
 		await Task.MainThread();
 
-		if ( !IsValid || !SdfWorld.IsValid() )
+		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
 			return;
 
 		if ( SdfWorld.Transform is null )
@@ -220,11 +226,11 @@ public partial class GrubsTerrain : Component
 		foreach ( var zOffset in new[] { 20f, 48f } )
 		{
 			var origin = footPos + Vector3.Up * zOffset;
-			var leftTr = Scene.Trace.Ray( origin, origin + Vector3.Left * sideDist ).WithAnyTags( "solid" ).Run();
+			var leftTr = Scene.Trace.Ray( origin, origin + Vector3.Backward * sideDist ).WithAnyTags( "solid" ).Run();
 			if ( leftTr.Hit || leftTr.StartedSolid )
 				return false;
 
-			var rightTr = Scene.Trace.Ray( origin, origin + Vector3.Right * sideDist ).WithAnyTags( "solid" ).Run();
+			var rightTr = Scene.Trace.Ray( origin, origin + Vector3.Forward * sideDist ).WithAnyTags( "solid" ).Run();
 			if ( rightTr.Hit || rightTr.StartedSolid )
 				return false;
 		}
@@ -269,11 +275,14 @@ public partial class GrubsTerrain : Component
 
 	public async Task LowerTerrain( float amount )
 	{
+		if ( !IsValid || !SdfWorld.IsValid() )
+			return;
+
 		LowerTerrainEffects();
 		
 		var targetPosition = SdfWorld.WorldPosition - Vector3.Up * amount;
 
-		while ( Vector3.DistanceBetween( SdfWorld.WorldPosition, targetPosition ) > Time.Delta * 5f )
+		while ( IsValid && SdfWorld.IsValid() && Vector3.DistanceBetween( SdfWorld.WorldPosition, targetPosition ) > Time.Delta * 5f )
 		{
 			var currentPosition = SdfWorld.WorldPosition;
 			SdfWorld.WorldPosition = Vector3.Lerp( SdfWorld.WorldPosition, targetPosition, Time.Delta * 3f );
@@ -305,7 +314,13 @@ public partial class GrubsTerrain : Component
 			}
 			
 			await Task.DelaySeconds( Time.Delta / 2f );
+
+			if ( !IsValid || !SdfWorld.IsValid() )
+				return;
 		}
+
+		if ( IsValid && SdfWorld.IsValid() )
+			SdfWorld.WorldPosition = targetPosition;
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
@@ -322,7 +337,7 @@ public partial class GrubsTerrain : Component
 	{
 		await Task.MainThread();
 			
-		if ( !Scene.Camera.IsValid() )
+		if ( !IsValid || !Scene.Camera.IsValid() )
 			return;
 
 		var progress = 0f;
@@ -331,6 +346,9 @@ public partial class GrubsTerrain : Component
 			progress += Time.Delta / 2f;
 			Scene.Camera.WorldPosition += Vector3.Random * 6f;
 			await Task.DelaySeconds( Time.Delta / 2f );
+
+			if ( !IsValid || !Scene.Camera.IsValid() )
+				return;
 		}
 	}
 
@@ -358,6 +376,9 @@ public partial class GrubsTerrain : Component
 	[ConCmd( "gr_set_seed" )]
 	public static void SetSeedOverride( int seed )
 	{
+		if ( !Networking.IsHost || !Instance.IsValid() )
+			return;
+
 		Instance.SeedOverride = seed;
 		Instance.Init();
 	}

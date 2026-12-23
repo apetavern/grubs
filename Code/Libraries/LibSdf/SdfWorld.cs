@@ -176,6 +176,9 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 	{
 		IsDestroying = true;
 
+		PhysicsBody?.Remove();
+		PhysicsBody = null;
+
 		base.OnDestroy();
 	}
 
@@ -234,6 +237,8 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 
 		if ( IsProxy || !Network.Active )
 			return;
+
+		PruneDisconnectedConnections();
 
 		foreach ( var conn in Connection.All.Where( c => c != Connection.Host && c.IsActive ) )
 			SendModifications( conn );
@@ -315,6 +320,7 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 		if ( clearCount > ClearCount )
 		{
 			ClearCount = clearCount;
+			Modifications.Clear();
 			_ = ClearAsync();
 
 			Assert.AreEqual( 0, Modifications.Count );
@@ -349,6 +355,12 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 			var res = ResourceLibrary.Get<TResource>( resId );
 
 			var sdf = ISdf<TSdf>.Read( ref reader, sdfTypes );
+
+			if ( res is null )
+			{
+				Log.Warning( $"[LibSdf] Received modification for missing resource id {resId}; skipping." );
+				continue;
+			}
 
 			var modification = new Modification<TResource, TSdf>( sdf, res, op );
 
@@ -388,7 +400,10 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 			AssertCanModify();
 		}
 
-		await GameTask.MainThread();
+		if ( !ThreadSafe.IsMainThread )
+		{
+			await GameTask.MainThread();
+		}
 
 		Modifications.Clear();
 
@@ -401,30 +416,37 @@ public abstract partial class SdfWorld<TWorld, TChunk, TResource, TChunkKey, TAr
 
 		lock ( this )
 		{
-			task = _lastModificationTask = ClearImpl();
+			var prevTask = _lastModificationTask;
+			task = _lastModificationTask = ClearImpl( prevTask );
 		}
 
 		await task;
 	}
 
-	private async Task ClearImpl()
+	private async Task ClearImpl( Task prevTask )
 	{
 		ThreadSafe.AssertIsMainThread();
 
-		var lastTask = _lastModificationTask;
-
-		if ( !lastTask.IsCompleted )
+		if ( !prevTask.IsCompleted )
 		{
-			await lastTask;
+			await prevTask;
 		}
 
-		await GameTask.WhenAll( Layers.Values.Select( x => x.UpdateMeshTask ) );
+		await GameTask.WhenAll( Layers.Values.Select( x => x.UpdateMeshTask ).ToArray() );
 		await GameTask.MainThread();
-		await GameTask.WhenAll( Layers.Values.SelectMany( x => x.Chunks.Values ).Select( async x =>
+
+		while ( UpdatedChunkQueue.TryDequeue( out _ ) ) { }
+
+		foreach ( var chunk in AllChunks )
 		{
-			await x.ClearAsync( false );
-			UpdatedChunkQueue.Enqueue( x );
-		} ) );
+			if ( chunk.IsValid() )
+			{
+				chunk.Destroy();
+			}
+		}
+
+		AllChunks.Clear();
+		Layers.Clear();
 	}
 
 	[Obsolete( $"Please use {nameof(ClearAsync)}" )]

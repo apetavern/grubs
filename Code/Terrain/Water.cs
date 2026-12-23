@@ -14,24 +14,26 @@ public sealed class Water : Component
 		var vertices = new List<SimpleVertex>();
 		var indices = new List<int>();
 
-		for ( var y = 0; y < Resolution; y++ )
+		var res = Math.Max( 2, Resolution );
+
+		for ( var y = 0; y < res; y++ )
 		{
-			for ( var x = 0; x < Resolution; x++ )
+			for ( var x = 0; x < res; x++ )
 			{
-				var i = x + y * Resolution;
-				var p = new Vector2( x, y ) / (Resolution - 1);
+				var i = x + y * res;
+				var p = new Vector2( x, y ) / (res - 1);
 				var point = Vector3.Up + (p.x - 0.5f) * EdgeLength * Vector3.Forward +
 				            (p.y - 0.5f) * EdgeLength * Vector3.Left;
 				vertices.Add( new SimpleVertex( point, Vector3.Up, Vector3.Forward, new Vector2( 0f ) ) );
 
-				if ( x != Resolution - 1 && y != Resolution - 1 )
+				if ( x != res - 1 && y != res - 1 )
 				{
 					indices.Add( i );
-					indices.Add( i + Resolution + 1 );
-					indices.Add( i + Resolution );
+					indices.Add( i + res + 1 );
+					indices.Add( i + res );
 					indices.Add( i );
 					indices.Add( i + 1 );
-					indices.Add( i + Resolution + 1 );
+					indices.Add( i + res + 1 );
 				}
 			}
 		}
@@ -52,7 +54,14 @@ public sealed class Water : Component
 
 	protected override void OnPreRender()
 	{
-		var sceneObject = GameObject.Components.Get<ModelRenderer>().SceneObject;
+		var mr = GameObject.Components.Get<ModelRenderer>();
+		if ( !mr.IsValid() )
+			return;
+
+		var sceneObject = mr.SceneObject;
+		if ( !sceneObject.IsValid() )
+			return;
+
 		sceneObject.Flags.IsTranslucent = true;
 		sceneObject.Flags.IsOpaque = false;
 	}

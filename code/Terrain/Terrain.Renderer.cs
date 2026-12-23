@@ -152,6 +152,9 @@ public partial class GrubsTerrain
 			Log.Warning( $"Failed to load map image '{entry.ImagePath}': {e.Message}" );
 		}
 
+		if ( !IsValid || !SdfWorld.IsValid() )
+			return;
+
 		if ( !string.Equals( SelectedMapId, mapId, StringComparison.Ordinal ) )
 			return;
 
