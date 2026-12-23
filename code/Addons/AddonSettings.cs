@@ -17,7 +17,7 @@ public sealed class AddonPreference
 public sealed class AddonSettingsData
 {
 	public int Version { get; set; } = 1;
-	public Dictionary<string, AddonPreference> Addons { get; set; } = new();
+	public Dictionary<string, AddonPreference> Addons { get; set; } = new( StringComparer.OrdinalIgnoreCase );
 }
 
 /// <summary>
@@ -39,7 +39,7 @@ public sealed class AddonSessionConfig
 	public const float MaxMultiplier = 5f;
 
 	public int Version { get; set; } = 1;
-	public Dictionary<string, AddonSessionEntry> Addons { get; set; } = new();
+	public Dictionary<string, AddonSessionEntry> Addons { get; set; } = new( StringComparer.OrdinalIgnoreCase );
 
 	public bool IsIncluded( string addonId, bool defaultValue = true )
 	{
@@ -87,7 +87,19 @@ public sealed class AddonSessionConfig
 
 	public void Sanitize()
 	{
-		Addons ??= new();
+		if ( Addons is null )
+		{
+			Addons = new( StringComparer.OrdinalIgnoreCase );
+			return;
+		}
+
+		if ( Addons.Comparer != StringComparer.OrdinalIgnoreCase )
+		{
+			var normalized = new Dictionary<string, AddonSessionEntry>( StringComparer.OrdinalIgnoreCase );
+			foreach ( var (key, value) in Addons )
+				normalized[key] = value;
+			Addons = normalized;
+		}
 
 		foreach ( var key in Addons.Keys.ToList() )
 		{
@@ -133,7 +145,7 @@ public sealed class AddonSessionConfig
 		try
 		{
 			var config = JsonSerializer.Deserialize<AddonSessionConfig>( json ) ?? new AddonSessionConfig();
-			config.Addons ??= new();
+			config.Addons ??= new( StringComparer.OrdinalIgnoreCase );
 			config.Sanitize();
 			return config;
 		}
@@ -200,7 +212,19 @@ public static class AddonSettings
 		if ( data is null )
 			return;
 
-		data.Addons ??= new();
+		if ( data.Addons is null )
+		{
+			data.Addons = new( StringComparer.OrdinalIgnoreCase );
+			return;
+		}
+
+		if ( data.Addons.Comparer != StringComparer.OrdinalIgnoreCase )
+		{
+			var normalized = new Dictionary<string, AddonPreference>( StringComparer.OrdinalIgnoreCase );
+			foreach ( var (key, value) in data.Addons )
+				normalized[key] = value;
+			data.Addons = normalized;
+		}
 
 		foreach ( var key in data.Addons.Keys.ToList() )
 		{

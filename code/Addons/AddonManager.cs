@@ -27,7 +27,7 @@ public sealed class AddonRow
 	public List<MapEntry> Maps { get; init; } = new();
 	public List<AddonDiagnostic> Diagnostics { get; init; } = new();
 
-	public bool IsLoaded => View is not null;
+	public bool IsLoaded => View?.IsLoaded == true;
 	public List<AddonEquipmentInfo> Equipment => View?.Equipment ?? EmptyEquipment;
 	public bool HasContent => Equipment.Count > 0 || Maps.Count > 0;
 	public bool HasDroppableEquipment => Equipment.Exists( e => e.IsValid && e.AuthorWeight > 0f );
@@ -98,12 +98,13 @@ public sealed class AddonManager : Component
 		if ( Networking.IsHost )
 		{
 			SeedHostConfigFromPrefs();
-			_ = RefreshSubscriptionsAsync();
 		}
 		else
 		{
 			ApplySessionJson( SessionConfigJson, force: true );
 		}
+
+		_ = RefreshSubscriptionsAsync();
 
 		_wasHost = Networking.IsHost;
 

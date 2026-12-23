@@ -898,11 +898,14 @@ public static class BotTactics
 			if ( Vector3.DistanceBetween( candidate, shooter.WorldPosition ) < 100f )
 				continue;
 
-			var box = scene.Trace.Box( shooter.CharacterController.BoundingBox, candidate, candidate )
-				.WithAnyTags( "solid", "terrain" )
-				.Run();
-			if ( box.Hit )
-				continue;
+			if ( shooter.CharacterController.IsValid() )
+			{
+				var box = scene.Trace.Box( shooter.CharacterController.BoundingBox, candidate, candidate )
+					.WithAnyTags( "solid", "terrain" )
+					.Run();
+				if ( box.Hit )
+					continue;
+			}
 
 			var score = candidate.z * 0.2f + (320f - MathF.Abs( dx )) * 0.1f;
 			if ( score > bestScore )

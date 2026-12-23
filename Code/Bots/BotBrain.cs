@@ -462,6 +462,12 @@ public sealed class BotBrain : Component
 			return;
 		}
 
+		if ( !BotPlayer.Inventory.IsValid() )
+		{
+			FinishMobilityTool( grub, grabbedCrate: false );
+			return;
+		}
+
 		if ( BotPlayer.Inventory.ActiveEquipment != _plan.Equipment )
 		{
 			BotPlayer.Inventory.EquipItem( _plan.Equipment );
@@ -1020,13 +1026,19 @@ public sealed class BotBrain : Component
 
 		if ( _plan == null || !_plan.Equipment.IsValid() )
 		{
-			SetState( BotState.Retreating );
+			EndTurnSafely( grub, ffa );
 			return;
 		}
 
 		// Wait until grub settles on ground so weapon deploys cleanly.
 		if ( !grub.PlayerController.IsGrounded && _timeInState < 1.5f )
 			return;
+
+		if ( !BotPlayer.Inventory.IsValid() )
+		{
+			EndTurnSafely( grub, ffa );
+			return;
+		}
 
 		if ( BotPlayer.Inventory.ActiveEquipment != _plan.Equipment )
 		{
@@ -1047,7 +1059,7 @@ public sealed class BotBrain : Component
 	{
 		if ( _plan == null || !_plan.Equipment.IsValid() )
 		{
-			SetState( BotState.Retreating );
+			EndTurnSafely( grub, ffa );
 			return;
 		}
 
@@ -1060,7 +1072,7 @@ public sealed class BotBrain : Component
 		var weapon = _plan.Equipment.Components.Get<Weapon>();
 		if ( !weapon.IsValid() )
 		{
-			SetState( BotState.Retreating );
+			EndTurnSafely( grub, ffa );
 			return;
 		}
 
@@ -1211,14 +1223,14 @@ public sealed class BotBrain : Component
 
 		if ( _plan == null || !_plan.Equipment.IsValid() )
 		{
-			FinishFiring( grub, ffa );
+			EndTurnSafely( grub, ffa );
 			return;
 		}
 
 		var weapon = _plan.Equipment.Components.Get<Weapon>();
 		if ( !weapon.IsValid() )
 		{
-			FinishFiring( grub, ffa );
+			EndTurnSafely( grub, ffa );
 			return;
 		}
 
@@ -1309,6 +1321,12 @@ public sealed class BotBrain : Component
 				}
 
 				input.BotLookInput = 0f;
+				if ( _timeInHomingStage2 > 4f )
+				{
+					input.SetFireDown( false );
+					EndTurnSafely( grub, ffa );
+					return;
+				}
 				if ( targeting.CurrentCharge < _jitteredCharge )
 					input.SetFireDown( true );
 				else
@@ -1334,13 +1352,13 @@ public sealed class BotBrain : Component
 			{
 				var projPos = proj.WorldPosition;
 				var nearestEnemy = Scene.GetAllComponents<Grub>()
-					.Where( g => g.IsValid() && g.Owner != BotPlayer && g.Health.CurrentHealth > 0f )
+					.Where( g => g.IsValid() && g.Owner != BotPlayer && g.Health.IsValid() && g.Health.CurrentHealth > 0f )
 					.Select( g => Vector3.DistanceBetween( projPos, g.WorldPosition ) )
 					.DefaultIfEmpty( float.MaxValue )
 					.Min();
 
 				var nearestFriendly = Scene.GetAllComponents<Grub>()
-					.Where( g => g.IsValid() && g.Owner == BotPlayer && g.Health.CurrentHealth > 0f )
+					.Where( g => g.IsValid() && g.Owner == BotPlayer && g.Health.IsValid() && g.Health.CurrentHealth > 0f )
 					.Select( g => Vector3.DistanceBetween( projPos, g.WorldPosition ) )
 					.DefaultIfEmpty( float.MaxValue )
 					.Min();
@@ -1378,13 +1396,19 @@ public sealed class BotBrain : Component
 		if ( weapon.FiringType == FiringType.Charged )
 		{
 			input.BotAnalogMove = Vector3.Zero;
-			if ( weapon.CurrentCharge < _jitteredCharge )
+			if ( _timeInState > 5f )
 			{
-				input.SetFireDown( true );
+				input.SetFireDown( false );
+				EndTurnSafely( grub, ffa );
+				return;
+			}
+			if ( _timeInState > 4f || weapon.CurrentCharge >= _jitteredCharge )
+			{
+				input.SetFireDown( false );
 			}
 			else
 			{
-				input.SetFireDown( false );
+				input.SetFireDown( true );
 			}
 			return;
 		}
@@ -1422,9 +1446,9 @@ public sealed class BotBrain : Component
 
 		if ( weapon.TimesUsed >= weapon.MaxUses || _timeInState > 4.5f )
 		{
-			if ( AddonCatalog.IsAddonEquipment( _plan.Equipment.Data ) && _timeInState > 4.5f && !BotPlayer.HasFiredThisTurn )
+			if ( !BotPlayer.HasFiredThisTurn )
 			{
-				if ( !_warnedAddonFireTimeout )
+				if ( AddonCatalog.IsAddonEquipment( _plan.Equipment.Data ) && _timeInState > 4.5f && !_warnedAddonFireTimeout )
 				{
 					_warnedAddonFireTimeout = true;
 					Log.Warning( $"Add-on bot fire for '{_plan.Equipment.Data?.Name}' timed out; finishing turn safely." );

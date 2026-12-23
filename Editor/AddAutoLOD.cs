@@ -10,7 +10,7 @@ internal static class AddAutoLOD
 	[Event( "asset.contextmenu", Priority = 60 )]
 	public static void OnAssetContext( AssetContextMenu e )
 	{
-		if ( !e.SelectedList.All( x => x.AbsolutePath.EndsWith( ".vmdl", System.StringComparison.OrdinalIgnoreCase ) ) )
+		if ( !e.SelectedList.Any() || !e.SelectedList.All( x => x.AbsolutePath.EndsWith( ".vmdl", System.StringComparison.OrdinalIgnoreCase ) ) )
 			return;
 
 		e.Menu.AddOption( "Add Automatic LODs", "layers", action: () =>
@@ -42,7 +42,10 @@ internal static class AddAutoLOD
 			{
 				int nameStart = content.IndexOf( '"', nameIdx ) + 1;
 				int nameEnd = content.IndexOf( '"', nameStart );
-				names.Add( content.Substring( nameStart, nameEnd - nameStart ) );
+				if ( nameEnd >= nameStart )
+					names.Add( content.Substring( nameStart, nameEnd - nameStart ) );
+				else
+					names.Add( $"unnamed_{++unnamedCount}" );
 			}
 			else
 			{

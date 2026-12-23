@@ -638,13 +638,16 @@ public static class BotBallistics
 			// Target the enemy grub's own position (slightly below feet into terrain if box-trace hits the grub,
 			// so TargetingWeapon.CheckValidPlacement accepts it and the missile explodes right on the grub!).
 			var cursor = primaryTarget.WorldPosition.WithY( PlayPlaneY );
-			var checkBox = scene.Trace.Box( shooter.CharacterController.BoundingBox, cursor, cursor )
-				.IgnoreGameObject( shooter.GameObject )
-				.Run();
-			if ( checkBox.Hit && !checkBox.GameObject.Tags.Contains( "terrain" ) )
+			if ( shooter.CharacterController.IsValid() )
 			{
-				// Shift slightly down into the terrain right beneath the enemy's feet so CanTargetTerrain passes.
-				cursor = (primaryTarget.WorldPosition - Vector3.Up * 12f).WithY( PlayPlaneY );
+				var checkBox = scene.Trace.Box( shooter.CharacterController.BoundingBox, cursor, cursor )
+					.IgnoreGameObject( shooter.GameObject )
+					.Run();
+				if ( checkBox.Hit && !checkBox.GameObject.Tags.Contains( "terrain" ) )
+				{
+					// Shift slightly down into the terrain right beneath the enemy's feet so CanTargetTerrain passes.
+					cursor = (primaryTarget.WorldPosition - Vector3.Up * 12f).WithY( PlayPlaneY );
+				}
 			}
 
 			var sol = BuildExplosionSolution( scene, standPos, shooter, 1, 0f, 100, cursor, Vector3.Zero, targetPos, 45f, 100f, enemies, friendlies );
