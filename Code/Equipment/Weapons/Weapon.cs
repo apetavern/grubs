@@ -266,6 +266,9 @@ public partial class Weapon : Component
 		{
 			ChargeGauge = new GameObject().Components.Create<SkinnedModelRenderer>();
 			ChargeGauge.Model = Model.Load( "particles/weaponcharge/weapon_charge.vmdl" );
+			ChargeGauge.MaterialOverride = ChargeGauge.Materials.GetOriginal( 0 )?.CreateCopy();
+			ChargeGauge.RenderOptions.Game = false;
+			ChargeGauge.RenderOptions.Overlay = true;
 			ChargeGauge.RenderOptions.Bloom = true;
 		}
 		ChargeGauge.GameObject.Enabled = true;
@@ -274,9 +277,9 @@ public partial class Weapon : Component
 
 		var muzzle = GetMuzzleTransform();
 
-		ChargeGauge.WorldPosition = muzzle.Position;
+		ChargeGauge.WorldPosition = muzzle.Position.WithY( 495f );
 		ChargeGauge.WorldRotation = Rotation.LookAt( GetMuzzleForward() ) * Rotation.FromPitch( 90 );
-		ChargeGauge.SceneObject?.Attributes.Set( "g_flfadeamount", _weaponCharge / 100f );
+		(ChargeGauge.MaterialOverride ?? ChargeGauge.Materials.GetOriginal( 0 ))?.Set( "g_flfadeamount", _weaponCharge / 100f );
 
 		_weaponCharge = (int)Math.Clamp( _startedCharging / 2f * 100f, 0f, 100f );
 
