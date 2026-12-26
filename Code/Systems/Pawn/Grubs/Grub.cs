@@ -181,6 +181,7 @@ public sealed class Grub : Component, IResolvable
 	{
 		if ( PlayerController.IsValid() )
 		{
+			PlayerController.IsParachuting = false;
 			PlayerController.ExternalMovement = false;
 			PlayerController.SuppressFallDamage = false;
 		}

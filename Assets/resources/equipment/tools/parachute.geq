@@ -1,0 +1,12 @@
+{
+  "Name": "Parachute",
+  "Description": "Glide safely from high cliffs with the wind — auto-deploys before hard falls! Does not end your turn.",
+  "Icon": "models/crates/crate_parachute/crate_parachute.vmdl_c.png",
+  "Type": "Tool",
+  "EquipmentPrefab": "prefabs/tools/parachute/parachute.prefab",
+  "HideHatWhenDeployed": false,
+  "DefaultAmmo": 2,
+  "DropChance": 1,
+  "__references": [],
+  "__version": 0
+}

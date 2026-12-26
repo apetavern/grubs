@@ -1,4 +1,6 @@
 ﻿using Grubs.Common;
+using Grubs.Equipment.Tools;
+using Grubs.Equipment.Weapons;
 
 namespace Grubs.Systems.Pawn.Grubs.Controller;
 
@@ -18,7 +20,7 @@ public partial class GrubPlayerController
 
 	private void UpdateFallVelocity()
 	{
-		if ( SuppressFallDamage )
+		if ( SuppressFallDamage || IsParachuting )
 		{
 			FallVelocity = 0f;
 			IsHardFalling = false;
@@ -27,6 +29,56 @@ public partial class GrubPlayerController
 
 		FallVelocity = -Velocity.z;
 		IsHardFalling = !IsGrounded && FallVelocity > FallVelocityDamageThreshold;
+
+		if ( !IsGrounded && !IsOnRope && !ExternalMovement && Grub.IsValid() && Grub.IsActive() )
+		{
+			TryAutoDeployParachute();
+		}
+	}
+
+	private void TryAutoDeployParachute()
+	{
+		if ( LastGroundHeight - WorldPosition.z < 35f )
+			return;
+
+		// 1. If Parachute is already equipped, deploy early before fall damage threshold.
+		if ( Grub.ActiveEquipment.IsValid()
+		     && Grub.ActiveEquipment.Components.TryGet<ParachuteTool>( out var equippedChute )
+		     && equippedChute.IsValid() )
+		{
+			if ( FallVelocity >= FallVelocityDamageThreshold * 0.60f )
+			{
+				equippedChute.TryAutoDeploy();
+			}
+			return;
+		}
+
+		// 2. Passive safety auto-deploy: if falling fast enough to take fall damage on your own turn
+		//    and you have a Parachute in inventory (without an active weapon firing), pop it automatically!
+		if ( FallVelocity < FallVelocityDamageThreshold * 0.85f )
+			return;
+
+		var owner = Grub.Owner;
+		if ( !owner.IsValid() || owner.HasFiredThisTurn || !owner.Inventory.IsValid() )
+			return;
+
+		if ( Grub.ActiveEquipment.IsValid() && Grub.ActiveEquipment.Components.TryGet<Weapon>( out var activeWeapon ) && activeWeapon.IsValid() )
+		{
+			if ( (activeWeapon.IsFiring && !activeWeapon.CanSwapDuringUse) || activeWeapon.IsCharging || (activeWeapon.TimesUsed > 0 && !activeWeapon.CanSwapAfterUse) )
+				return;
+		}
+
+		var parachuteEquipment = owner.Inventory.Equipment.FirstOrDefault( e =>
+			e.IsValid()
+			&& e.Ammo != 0
+			&& e.Components.Get<ParachuteTool>().IsValid() );
+
+		if ( !parachuteEquipment.IsValid() )
+			return;
+
+		owner.Inventory.EquipItem( parachuteEquipment );
+		var chute = parachuteEquipment.Components.Get<ParachuteTool>();
+		chute?.TryAutoDeploy();
 	}
 
 	public void CheckFallDamage()

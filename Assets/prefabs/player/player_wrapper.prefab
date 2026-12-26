@@ -111,6 +111,10 @@
           },
           {
             "_type": "gameobject",
+            "prefab": "prefabs/tools/parachute/parachute.prefab"
+          },
+          {
+            "_type": "gameobject",
             "prefab": "prefabs/tools/smoke_break/smoke_break.prefab"
           },
           {
