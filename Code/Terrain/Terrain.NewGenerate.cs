@@ -7,7 +7,7 @@ public partial class GrubsTerrain
 {
 	private const int RandomMax = 99999;
 	
-	private void CreateNoiseMap()
+	private async Task CreateNoiseMapAsync()
 	{
 		var worldLength = GrubsConfig.TerrainLength;
 		var worldHeight = GrubsConfig.TerrainHeight;
@@ -33,8 +33,10 @@ public partial class GrubsTerrain
 		
 		var cfg = new MaterialsConfig( true, true );
 		var materials = GetActiveMaterials( cfg );
-		Add( SdfWorld, heightMapSdf, materials.ElementAt( 0 ).Key );
-		Add( SdfWorld, heightMapSdf, RockMaterial );
-		Subtract( SdfWorld, noiseSdf, materials.ElementAt( 0 ).Key );
+		await Task.WhenAll(
+			Add( SdfWorld, heightMapSdf, materials.ElementAt( 0 ).Key ),
+			Add( SdfWorld, heightMapSdf, RockMaterial ),
+			Subtract( SdfWorld, noiseSdf, materials.ElementAt( 0 ).Key )
+		);
 	}
 }

@@ -1,4 +1,5 @@
 ﻿using Grubs.Drops;
+using Grubs.Equipment.Gadgets.Ground;
 using Grubs.Equipment.Gadgets.Projectiles;
 using Grubs.Pawn;
 using Grubs.Systems.Pawn.Grubs;
@@ -21,6 +22,7 @@ public partial class GrubsTerrain : Component
 	[Sync( SyncFlags.FromHost )] public string SelectedMapId { get; set; } = "";
 
 	public int? SeedOverride { get; set; }
+	public bool IsInitializing { get; private set; }
 
 	protected override void OnAwake()
 	{
@@ -53,44 +55,57 @@ public partial class GrubsTerrain : Component
 	public async void Init()
 	{
 		var version = ++_generationVersion;
+		IsInitializing = true;
 
-		Game.SetRandomSeed( (int)(DateTime.Now - DateTime.UnixEpoch).TotalSeconds );
-
-		if ( !SdfWorld.IsValid() )
+		try
 		{
-			Log.Error( "SdfWorld was null, this should never happen. Please report this issue." );
-			Game.Close();
-			return;
+			Game.SetRandomSeed( (int)(DateTime.Now - DateTime.UnixEpoch).TotalSeconds );
+
+			if ( !SdfWorld.IsValid() )
+			{
+				Log.Error( "SdfWorld was null, this should never happen. Please report this issue." );
+				Game.Close();
+				return;
+			}
+
+			ResetTerrainPositionToInitial();
+			EnsureRendererHook();
+			await Clear();
+
+			await Task.MainThread();
+
+			if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
+				return;
+
+			if ( SdfWorld.Transform is null )
+			{
+				Log.Error( "SdfWorld.Transform was null, this should never happen. Please report this issue." );
+				Game.Close();
+				return;
+			}
+
+			SdfWorld.WorldRotation = Rotation.FromRoll( 90f );
+
+			if ( GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture )
+			{
+				await SetupWorldFromMapAsync();
+			}
+			else
+			{
+				SelectedMapId = "";
+				_appliedSelectedMapId = "";
+				ResetMapImageState();
+				await SetupGeneratedWorldAsync();
+			}
+
+			// Wait two physics steps so freshly generated SDF colliders are queryable by spawn traces.
+			await Task.FixedUpdate();
+			await Task.FixedUpdate();
 		}
-
-		ResetTerrainPositionToInitial();
-		EnsureRendererHook();
-		await Clear();
-
-		await Task.MainThread();
-
-		if ( !IsValid || !SdfWorld.IsValid() || version != _generationVersion )
-			return;
-
-		if ( SdfWorld.Transform is null )
+		finally
 		{
-			Log.Error( "SdfWorld.Transform was null, this should never happen. Please report this issue." );
-			Game.Close();
-			return;
-		}
-
-		SdfWorld.WorldRotation = Rotation.FromRoll( 90f );
-
-		if ( GrubsConfig.WorldTerrainType is GrubsConfig.TerrainType.Texture )
-		{
-			await SetupWorldFromMapAsync();
-		}
-		else
-		{
-			SelectedMapId = "";
-			_appliedSelectedMapId = "";
-			ResetMapImageState();
-			SetupGeneratedWorld();
+			if ( version == _generationVersion )
+				IsInitializing = false;
 		}
 	}
 
@@ -278,7 +293,7 @@ public partial class GrubsTerrain : Component
 		if ( !IsValid || !SdfWorld.IsValid() )
 			return;
 
-		LowerTerrainEffects();
+		LowerTerrainEffects( amount );
 		
 		var targetPosition = SdfWorld.WorldPosition - Vector3.Up * amount;
 
@@ -288,29 +303,42 @@ public partial class GrubsTerrain : Component
 			SdfWorld.WorldPosition = Vector3.Lerp( SdfWorld.WorldPosition, targetPosition, Time.Delta * 3f );
 
 			var positionOffset = Vector3.Up * (SdfWorld.WorldPosition.z - currentPosition.z);
+			var movedObjects = new HashSet<GameObject>();
+
 			foreach ( var grub in Scene.GetAllComponents<Grub>() )
 			{
-				grub.WorldPosition += positionOffset;
+				if ( grub.IsValid() && !grub.IsProxy && movedObjects.Add( grub.GameObject ) )
+					grub.WorldPosition += positionOffset;
 			}
 
 			foreach ( var crate in Scene.GetAllComponents<Crate>() )
 			{
-				crate.WorldPosition += positionOffset;
+				if ( crate.IsValid() && movedObjects.Add( crate.GameObject ) )
+					crate.WorldPosition += positionOffset;
 			}
 
 			foreach ( var projectile in Scene.GetAllComponents<PhysicsProjectile>() )
 			{
-				projectile.WorldPosition += positionOffset;
+				if ( projectile.IsValid() && movedObjects.Add( projectile.GameObject ) )
+					projectile.WorldPosition += positionOffset;
+			}
+
+			foreach ( var proximity in Scene.GetAllComponents<ProximityExplosive>() )
+			{
+				if ( proximity.IsValid() && movedObjects.Add( proximity.GameObject ) )
+					proximity.WorldPosition += positionOffset;
 			}
 
 			foreach ( var destructibleObject in Scene.GetAllComponents<DestructibleObject>() )
 			{
-				destructibleObject.WorldPosition += positionOffset;
+				if ( destructibleObject.IsValid() && movedObjects.Add( destructibleObject.GameObject ) )
+					destructibleObject.WorldPosition += positionOffset;
 			}
 
-			foreach ( var grave in Scene.GetAllObjects( true ).Where( go => go.Tags.Has( "grave" ) ) )
+			foreach ( var grave in Scene.GetAllObjects( true ).Where( go => go.IsValid() && go.Tags.Has( "grave" ) ) )
 			{
-				grave.WorldPosition += positionOffset;
+				if ( movedObjects.Add( grave ) )
+					grave.WorldPosition += positionOffset;
 			}
 			
 			await Task.DelaySeconds( Time.Delta / 2f );
@@ -324,13 +352,47 @@ public partial class GrubsTerrain : Component
 	}
 
 	[Rpc.Broadcast( NetFlags.HostOnly )]
-	private void LowerTerrainEffects()
+	private void LowerTerrainEffects( float amount )
 	{
 		Log.Info( "Playing sudden death terrain lowering effects." );
 		
 		Sound.Play( "suddendeath_rumble" );
 
 		_ = ScreenShake();
+
+		if ( !Networking.IsHost && amount > 0f )
+			_ = LowerClientOwnedGrubs( amount );
+	}
+
+	private async Task LowerClientOwnedGrubs( float amount )
+	{
+		await Task.MainThread();
+
+		var remaining = amount;
+		while ( IsValid && Scene.IsValid() && remaining > Time.Delta * 5f )
+		{
+			var step = remaining * MathF.Min( 1f, Time.Delta * 3f );
+			remaining -= step;
+			var offset = Vector3.Down * step;
+
+			foreach ( var grub in Scene.GetAllComponents<Grub>() )
+			{
+				if ( grub.IsValid() && !grub.IsProxy )
+					grub.WorldPosition += offset;
+			}
+
+			await Task.DelaySeconds( Time.Delta / 2f );
+		}
+
+		if ( IsValid && Scene.IsValid() && remaining > 0f )
+		{
+			var finalOffset = Vector3.Down * remaining;
+			foreach ( var grub in Scene.GetAllComponents<Grub>() )
+			{
+				if ( grub.IsValid() && !grub.IsProxy )
+					grub.WorldPosition += finalOffset;
+			}
+		}
 	}
 
 	private async Task ScreenShake()

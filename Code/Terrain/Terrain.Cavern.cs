@@ -5,7 +5,7 @@ namespace Grubs.Terrain;
 
 public partial class GrubsTerrain
 {
-	private void CreateCavernTerrain()
+	private async Task CreateCavernTerrainAsync()
 	{
 		var worldLength = GrubsConfig.TerrainLength;
 		var worldHeight = GrubsConfig.TerrainHeight;
@@ -14,8 +14,10 @@ public partial class GrubsTerrain
 		if ( SeedOverride != null )
 			random = SeedOverride.Value;
 
+		var tasks = new List<Task>();
+
 		// Create base with wavy edges instead of perfect rectangle
-		CreateOrganicCavernBase( worldLength, worldHeight, random );
+		CreateOrganicCavernBase( worldLength, worldHeight, random, tasks );
 
 		// Generate pockets (cavities)
 		var pockets = GenerateCavernPockets( worldLength, worldHeight, random );
@@ -26,10 +28,12 @@ public partial class GrubsTerrain
 		// Subtract all pockets and tunnels with organic shapes
 		var cfg = new MaterialsConfig( true, true );
 		var materials = GetActiveMaterials( cfg );
-		SubtractCavernShapes( pockets, tunnels, materials.ElementAt( 0 ).Key, random );
+		SubtractCavernShapes( pockets, tunnels, materials.ElementAt( 0 ).Key, random, tasks );
+
+		await Task.WhenAll( tasks );
 	}
 
-	private void CreateOrganicCavernBase( int worldLength, int worldHeight, int seed )
+	private void CreateOrganicCavernBase( int worldLength, int worldHeight, int seed, List<Task> tasks )
 	{
 		var cfg = new MaterialsConfig( true, true );
 		var materials = GetActiveMaterials( cfg );
@@ -40,8 +44,8 @@ public partial class GrubsTerrain
 			new Vector2( worldLength / 2f, worldHeight*0.5f )
 		).Expand( 2f ); // This smooths the corners!
 		
-		Add( SdfWorld, boxSdf, materials.ElementAt( 0 ).Key );
-		Add( SdfWorld, boxSdf, RockMaterial );
+		tasks.Add( Add( SdfWorld, boxSdf, materials.ElementAt( 0 ).Key ) );
+		tasks.Add( Add( SdfWorld, boxSdf, RockMaterial ) );
 		
 		// Add VERY wavy top surface using heightmap with increased amplitude
 		var freq = 0.01f;
@@ -56,8 +60,8 @@ public partial class GrubsTerrain
 		// Apply expand to smooth the heightmap too
 		var smoothedHeightMap = transformedHeightMapSdf.Expand( 3f );
 		
-		Add( SdfWorld, smoothedHeightMap, materials.ElementAt( 0 ).Key );
-		Add( SdfWorld, smoothedHeightMap, RockMaterial );
+		tasks.Add( Add( SdfWorld, smoothedHeightMap, materials.ElementAt( 0 ).Key ) );
+		tasks.Add( Add( SdfWorld, smoothedHeightMap, RockMaterial ) );
 	}
 
 	private List<CavernPocket> GenerateCavernPockets( int worldLength, int worldHeight, int seed )
@@ -182,7 +186,7 @@ public partial class GrubsTerrain
 		return tunnels;
 	}
 
-	private void SubtractCavernShapes( List<CavernPocket> pockets, List<CavernTunnel> tunnels, Sdf2DLayer material, int seed )
+	private void SubtractCavernShapes( List<CavernPocket> pockets, List<CavernTunnel> tunnels, Sdf2DLayer material, int seed, List<Task> tasks )
 	{
 		var random = new Random( seed + 2 );
 
@@ -208,22 +212,22 @@ public partial class GrubsTerrain
 				var blobRadius = pocket.Radius * radiusVariation;
 				// Apply Expand to each circle for smoothing
 				var blobCircle = new CircleSdf( pocket.Position + offset, blobRadius ).Expand( 2f );
-				Subtract( SdfWorld, blobCircle, material );
+				tasks.Add( Subtract( SdfWorld, blobCircle, material ) );
 			}
 			
 			// Main circle also expanded for smoothing
 			var mainCircle = new CircleSdf( pocket.Position, pocket.Radius * 0.6f ).Expand( 3f );
-			Subtract( SdfWorld, mainCircle, material );
+			tasks.Add( Subtract( SdfWorld, mainCircle, material ) );
 		}
 
 		// Subtract all tunnels with smooth, winding curves
 		foreach ( var tunnel in tunnels )
 		{
-			SubtractOrganicTunnel( tunnel, material, random );
+			SubtractOrganicTunnel( tunnel, material, random, tasks );
 		}
 	}
 
-	private void SubtractOrganicTunnel( CavernTunnel tunnel, Sdf2DLayer material, Random random )
+	private void SubtractOrganicTunnel( CavernTunnel tunnel, Sdf2DLayer material, Random random, List<Task> tasks )
 	{
 		var start = tunnel.Start;
 		var end = tunnel.End;
@@ -267,8 +271,8 @@ public partial class GrubsTerrain
 		}
 		
 		// Draw both curves with interpolated radii
-		DrawCurvePath( curve1Points, startRadius, endRadius, material );
-		DrawCurvePath( curve2Points, startRadius, endRadius, material );
+		DrawCurvePath( curve1Points, startRadius, endRadius, material, tasks );
+		DrawCurvePath( curve2Points, startRadius, endRadius, material, tasks );
 		
 		// Fill between curves with interpolated radius
 		for ( int i = 0; i <= segments; i += 2 )
@@ -286,18 +290,18 @@ public partial class GrubsTerrain
 			var radius = baseRadius * squeezeFactor;
 			
 			var fillCircle = new CircleSdf( point, radius ).Expand( 3f );
-			Subtract( SdfWorld, fillCircle, material );
+			tasks.Add( Subtract( SdfWorld, fillCircle, material ) );
 		}
 		
 		// Smooth connection circles at full pocket sizes
 		var startCircle = new CircleSdf( start, startRadius ).Expand( 4f );
-		Subtract( SdfWorld, startCircle, material );
+		tasks.Add( Subtract( SdfWorld, startCircle, material ) );
 		
 		var endCircle = new CircleSdf( end, endRadius ).Expand( 4f );
-		Subtract( SdfWorld, endCircle, material );
+		tasks.Add( Subtract( SdfWorld, endCircle, material ) );
 	}
 
-	private void DrawCurvePath( List<Vector2> points, float startRadius, float endRadius, Sdf2DLayer material )
+	private void DrawCurvePath( List<Vector2> points, float startRadius, float endRadius, Sdf2DLayer material, List<Task> tasks )
 	{
 		for ( int i = 0; i < points.Count - 1; i++ )
 		{
@@ -316,11 +320,11 @@ public partial class GrubsTerrain
 			
 			// Apply Expand to line segments for smoothing
 			var lineSdf = new LineSdf( currentPoint, nextPoint, currentRadius ).Expand( 3f );
-			Subtract( SdfWorld, lineSdf, material );
+			tasks.Add( Subtract( SdfWorld, lineSdf, material ) );
 			
 			// Smooth overlapping circles
 			var circleSdf = new CircleSdf( currentPoint, currentRadius * 1.1f ).Expand( 3f );
-			Subtract( SdfWorld, circleSdf, material );
+			tasks.Add( Subtract( SdfWorld, circleSdf, material ) );
 		}
 	}
 

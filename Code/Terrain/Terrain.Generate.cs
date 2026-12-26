@@ -30,19 +30,19 @@ public partial class GrubsTerrain
 		_appliedSelectedMapId = "";
 		ResetMapImageState();
 
-		SetupGeneratedWorld();
+		await SetupGeneratedWorldAsync();
 	}
 
-	private void SetupGeneratedWorld()
+	private async Task SetupGeneratedWorldAsync()
 	{
 		WorldTextureLength = GrubsConfig.TerrainLength;
 		WorldTextureHeight = GrubsConfig.TerrainHeight;
 
 		// Choose between hillside terrain or cavern terrain
 		if ( GrubsConfig.WorldTerrainType == GrubsConfig.TerrainType.Cavern ) // You'll need to add this config option
-			CreateCavernTerrain();
+			await CreateCavernTerrainAsync();
 		else
-			CreateNoiseMap();
+			await CreateNoiseMapAsync();
 	}
 
 	private bool[,] TerrainMap;

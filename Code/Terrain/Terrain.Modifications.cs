@@ -174,11 +174,11 @@ public partial class GrubsTerrain
 	/// <param name="world">The world to subtract from.</param>
 	/// <param name="sdf">The Sdf to apply.</param>
 	/// <param name="material">The material to apply.</param>
-	private void Add( Sdf2DWorld world, ISdf2D sdf, Sdf2DLayer material )
+	private Task Add( Sdf2DWorld world, ISdf2D sdf, Sdf2DLayer material )
 	{
 		TimeSinceLastModification = 0f;
 		sdf = sdf.Translate( new Vector2( 0, -WorldPosition.z ) );
-		world.AddAsync( sdf, material );
+		return world.AddAsync( sdf, material );
 	}
 
 	/// <summary>
@@ -188,12 +188,12 @@ public partial class GrubsTerrain
 	/// <param name="sdf">The Sdf to apply.</param>
 	/// <param name="material">The material to apply.</param>
 	/// <param name="offset">Whether to apply the offset of the Sdf to world position.</param>
-	private void Subtract( Sdf2DWorld world, ISdf2D sdf, Sdf2DLayer material, bool offset = false )
+	private Task Subtract( Sdf2DWorld world, ISdf2D sdf, Sdf2DLayer material, bool offset = false )
 	{
 		TimeSinceLastModification = 0f;
 		sdf = sdf.Translate( new Vector2( 0, -WorldPosition.z ) );
 		if ( offset )
 			sdf = sdf.Translate( new Vector2( -_lengthOffset, _heightOffset ) );
-		world.SubtractAsync( sdf, material );
+		return world.SubtractAsync( sdf, material );
 	}
 }

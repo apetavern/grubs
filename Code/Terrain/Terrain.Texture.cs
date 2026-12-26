@@ -15,7 +15,7 @@ public partial class GrubsTerrain
 			SelectedMapId = "";
 			_appliedSelectedMapId = "";
 			ResetMapImageState();
-			SetupGeneratedWorld();
+			await SetupGeneratedWorldAsync();
 			return;
 		}
 
@@ -32,7 +32,7 @@ public partial class GrubsTerrain
 				SelectedMapId = "";
 				_appliedSelectedMapId = "";
 				ResetMapImageState();
-				SetupGeneratedWorld();
+				await SetupGeneratedWorldAsync();
 			}
 
 			return;
@@ -59,7 +59,7 @@ public partial class GrubsTerrain
 			SelectedMapId = "";
 			_appliedSelectedMapId = "";
 			ResetMapImageState();
-			SetupGeneratedWorld();
+			await SetupGeneratedWorldAsync();
 		}
 	}
 
