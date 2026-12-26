@@ -49,12 +49,39 @@ public sealed class FreeForAll : BaseGameMode
 	[Sync( SyncFlags.FromHost )]
 	public bool SuddenDeathEnabled { get; private set; }
 
+	[Sync( SyncFlags.FromHost )]
+	public bool SuddenDeathConfigEnabled { get; private set; } = true;
+
+	[Sync( SyncFlags.FromHost )]
+	public int RoundsUntilSuddenDeath { get; private set; }
+
+	[Sync( SyncFlags.FromHost )]
+	public bool SuddenDeathOneHealthActive { get; private set; }
+
+	[Sync( SyncFlags.FromHost )]
+	public TimeSince TimeSinceSuddenDeathActivated { get; private set; }
+
+	[Sync( SyncFlags.FromHost )]
+	public string MatchSummaryJson { get; private set; } = "";
+
+	[Sync( SyncFlags.FromHost )]
+	public TimeUntil TimeUntilLobbyReturn { get; private set; }
+
+	[Sync( SyncFlags.FromHost )]
+	public bool IsRematchStarting { get; private set; }
+
+	public override bool InLobby => State == FreeForAllState.Lobby;
+
+	private readonly MatchStatsTracker _matchStats = new();
+	private bool _suddenDeathAnnouncementSent;
+	private bool _pendingRematch;
+	private TimeSince _timeSinceRematchRequested;
+
 	private Queue<Grub> DamageQueue { get; } = new();
 	private Queue<Grub> DeathQueue { get; } = new();
 	private Grub ActiveDamagedGrub { get; set; }
 	private TimeUntil TimeUntilNextDequeue { get; set; }
 	
-	private int RoundsUntilSuddenDeath { get; set; }
 	private int TurnsPlayed { get; set; }
 	
 	/// <summary>
@@ -64,16 +91,12 @@ public sealed class FreeForAll : BaseGameMode
 	private TimeSince TimeSinceTurnChangeStarted { get; set; }
 	
 	/// <summary>
-	/// The amount of time elapsed since moving to GameOver state.
-	/// </summary>
-	private TimeSince TimeSinceGameOverStateStarted { get; set; }
-	
-	/// <summary>
 	/// The amount of time elapsed since we tried resolving in turn change.
 	/// </summary>
 	private TimeSince TimeSinceResolveAttempted { get; set; }
 
 	private const float MaximumWorldResolveDuration = 20f;
+	private const float GameOverDisplayDuration = 25f;
 
 	protected override void OnModeInit()
 	{
@@ -97,7 +120,7 @@ public sealed class FreeForAll : BaseGameMode
 	{
 		var name = resource?.Name?.ToLowerInvariant() ?? "";
 		return name is
-			"ninja rope" or "jetpack" or "girder" or "blowtorch" or "teleporter" or
+			"ninja rope" or "jetpack" or "parachute" or "girder" or "blowtorch" or "teleporter" or
 			"baseball bat" or "brass knuckles" or "dynamite" or "landmine" or
 			"shotgun" or "flamethrower" or "gas spray" or "petrol bomb" or "gas grenade";
 	}
@@ -107,7 +130,7 @@ public sealed class FreeForAll : BaseGameMode
 		var name = resource?.Name?.ToLowerInvariant() ?? "";
 		return name is
 			"baseball bat" or "brass knuckles" or "shotgun" or "dynamite" or "landmine" or "bazooka" or "revolver" or
-			"ninja rope" or "jetpack" or "girder" or "blowtorch" or "teleporter";
+			"ninja rope" or "jetpack" or "parachute" or "girder" or "blowtorch" or "teleporter";
 	}
 
 	public static bool IsAllowedInMinefieldWeaponCrate( Equipment.EquipmentResource resource )
@@ -138,16 +161,33 @@ public sealed class FreeForAll : BaseGameMode
 		
 		GrubCount = GrubsConfig.GrubCount;
 		RoundsUntilSuddenDeath = GrubsConfig.SuddenDeathDelay;
+		SuddenDeathConfigEnabled = GrubsConfig.SuddenDeathEnabled;
+		SuddenDeathEnabled = false;
+		SuddenDeathOneHealthActive = false;
+		_suddenDeathAnnouncementSent = false;
+		MatchSummaryJson = "";
+		IsRematchStarting = false;
+		_pendingRematch = false;
 		TurnsPlayed = 0;
 		ActiveMatchMode = IsSandboxMode ? GrubsConfig.MatchMode.FreeForAll : GrubsConfig.SelectedMatchMode;
 
 		// Finalize the host's add-on session configuration before round start.
 		AddonManager.Current?.PrepareForRoundStart();
 
+		_matchStats.Reset( Players );
+
 		// For each player, spawn Grubs and initialize their inventory.
 		foreach ( var player in Players )
 		{
 			InitializePlayer( player );
+
+			if ( !IsSandboxMode && player.IsValid() && !player.IsBot && player.Network.Owner != null )
+			{
+				using ( Rpc.FilterInclude( player.Network.Owner ) )
+				{
+					Stats.IncrementGamesPlayed( "ffa" );
+				}
+			}
 		}
 
 		if ( ActiveMatchMode == GrubsConfig.MatchMode.Scavenger )
@@ -165,8 +205,12 @@ public sealed class FreeForAll : BaseGameMode
 			ChatHelper.Instance?.SendInfoMessage( "Setup round — build your bunker!" );
 
 		RotateActivePlayer();
+		_matchStats.BeginTurn( ActivePlayer );
 		if ( ActiveMatchMode == GrubsConfig.MatchMode.ArsenalRoulette && ActivePlayer.IsValid() )
 			ActivePlayer.Inventory?.RollRouletteLoadoutRpc( ActivePlayer.IsBot );
+
+		if ( WindSystem.Instance.IsValid() && GrubsConfig.WindEnabled )
+			WindSystem.Instance.Randomize();
 
 		TimeUntilTurnOver = GetTurnDurationForCurrentTurn();
 		State = FreeForAllState.Playing;
@@ -174,6 +218,30 @@ public sealed class FreeForAll : BaseGameMode
 
 	protected override void OnModeUpdate()
 	{
+		if ( _pendingRematch )
+		{
+			var terrainReady = !GrubsTerrain.Instance.IsValid() || !GrubsTerrain.Instance.IsInitializing;
+			if ( (terrainReady && _timeSinceRematchRequested > 0.25f) || _timeSinceRematchRequested > 10f )
+			{
+				_pendingRematch = false;
+				IsRematchStarting = false;
+				MatchSummaryJson = "";
+
+				if ( Player.All.Count() > 1 || Game.IsEditor )
+				{
+					State = FreeForAllState.Lobby;
+					ActiveMatchMode = GrubsConfig.SelectedMatchMode;
+					Start();
+				}
+				else
+				{
+					State = FreeForAllState.Lobby;
+					ActiveMatchMode = GrubsConfig.SelectedMatchMode;
+				}
+			}
+			return;
+		}
+
 		if ( State is FreeForAllState.Playing )
 		{
 			if ( TimeUntilTurnOver && !TurnIsChanging )
@@ -189,12 +257,10 @@ public sealed class FreeForAll : BaseGameMode
 
 		if ( State is FreeForAllState.GameOver )
 		{
-			const float gameOverStateDuration = 12f;
-			if ( TimeSinceGameOverStateStarted > gameOverStateDuration )
+			if ( TimeUntilLobbyReturn )
 			{
 				Log.Info( "GameOver state time elapsed. Moving to Lobby state." );
-				State = FreeForAllState.Lobby;
-				ActiveMatchMode = GrubsConfig.SelectedMatchMode;
+				ReturnToLobby();
 			}
 		}
 	}
@@ -257,6 +323,9 @@ public sealed class FreeForAll : BaseGameMode
 		}
 		
 		grub.Owner.OnGrubDied( grub );
+
+		if ( grub.Owner.IsDead )
+			_matchStats.RecordPlayerEliminated( grub.Owner );
 		
 		// If the grub is the active grub, end the turn.
 		if ( ActivePlayer.IsValid() && grub == ActivePlayer.ActiveGrub )
@@ -272,9 +341,19 @@ public sealed class FreeForAll : BaseGameMode
 		}
 	}
 
-	protected override void OnEquipmentUsed( Equipment.Equipment _ )
+	protected override void OnEquipmentUsed( Equipment.Equipment eq )
 	{
-		TimeUntilTurnOver = Math.Min( TimeUntilTurnOver, GrubsConfig.MovementGracePeriod );
+		var activeGrub = (eq.IsValid() && eq.Grub.IsValid()) ? eq.Grub : ActivePlayer?.ActiveGrub;
+		var usedOnRope = activeGrub.IsValid() && activeGrub.PlayerController.IsValid() && activeGrub.PlayerController.IsOnRope;
+		if ( usedOnRope )
+		{
+			// Guarantee the full movement grace period so players can swing away and rope-jump to safety after rope-dropping an item.
+			TimeUntilTurnOver = GrubsConfig.MovementGracePeriod;
+		}
+		else
+		{
+			TimeUntilTurnOver = Math.Min( TimeUntilTurnOver, GrubsConfig.MovementGracePeriod );
+		}
 	}
 
 	protected override bool IsGameStarted()
@@ -307,7 +386,9 @@ public sealed class FreeForAll : BaseGameMode
 		for ( var i = 0; i < GrubsConfig.GrubCount; i++ )
 		{
 			var spawnLocation = GrubsTerrain.Instance.FindSpawnLocation( size: grubSize );
-			player.AddGrub( spawnLocation, grubMaxHealth );
+			var grub = player.AddGrub( spawnLocation, grubMaxHealth );
+			if ( grub.IsValid() )
+				_matchStats.RegisterGrub( grub.Id, player );
 		}
 		
 		var inv = player.Components.Get<Inventory>();
@@ -326,9 +407,11 @@ public sealed class FreeForAll : BaseGameMode
 			ActivePlayer.OnTurnEnd(ActivePlayer.ActiveGrub);
 		TurnsPlayed++;
 		TimeSinceTurnChangeStarted = 0;
+		_loggedResolveTimeout = false;
 		TurnIsChanging = true;
 	}
 
+	private bool _loggedResolveTimeout;
 	private bool CratesResolved { get; set; } = false;
 	private bool CratesSpawnStarted { get; set; } = false;
 	
@@ -341,14 +424,25 @@ public sealed class FreeForAll : BaseGameMode
 		if ( TimeSinceTurnChangeStarted < 1f )
 			return;
 
-		if ( !Resolution.IsWorldResolved() && TimeSinceTurnChangeStarted < MaximumWorldResolveDuration )
+		var isResolved = Resolution.IsWorldResolved();
+		if ( !isResolved && TimeSinceTurnChangeStarted < MaximumWorldResolveDuration )
 		{
-			TimeSinceResolveAttempted = 0f;
+			if ( !CratesSpawnStarted )
+				TimeSinceResolveAttempted = 0f;
 			return;
 		}
+
+		if ( !isResolved && !_loggedResolveTimeout )
+		{
+			_loggedResolveTimeout = true;
+			var blockers = Scene.GetAllComponents<IResolvable>()
+				.Where( r => !Resolution.ForceResolved.Contains( ((Component)r).GameObject.Id ) && !r.Resolved )
+				.Select( r => $"{r.GetType().Name}({((Component)r).GameObject.Name})" );
+			Log.Warning( $"World resolution timed out after {MaximumWorldResolveDuration}s! Unresolved: {string.Join( ", ", blockers )}" );
+		}
 		
-		// Wait 1s after resolving to avoid whiplash.
-		if ( TimeSinceResolveAttempted < 1f )
+		// Wait 1s after initial resolving to avoid whiplash.
+		if ( !CratesSpawnStarted && TimeSinceResolveAttempted < 1f )
 			return;
 		
 		Log.Trace( $"Damage Queue Count: {DamageQueue.Count}" );
@@ -382,6 +476,29 @@ public sealed class FreeForAll : BaseGameMode
 		{
 			SuddenDeathEnabled = RoundsUntilSuddenDeath <= 0;
 
+			if ( SuddenDeathEnabled && !_suddenDeathAnnouncementSent )
+			{
+				_suddenDeathAnnouncementSent = true;
+				TimeSinceSuddenDeathActivated = 0f;
+
+				if ( GrubsConfig.SuddenDeathOneHealth )
+				{
+					SuddenDeathOneHealthActive = true;
+					foreach ( var grub in Scene.GetAllComponents<Grub>() )
+					{
+						if ( grub.IsValid() && grub.Health.IsValid() && !grub.Health.DeathInvoked && grub.Health.CurrentHealth > 1f )
+						{
+							grub.Health.SetHealthToOneRpc();
+						}
+					}
+					ChatHelper.Instance?.SendInfoMessage( "SUDDEN DEATH! All grubs reduced to 1 HP and the island is sinking!" );
+				}
+				else
+				{
+					ChatHelper.Instance?.SendInfoMessage( "SUDDEN DEATH! The island is sinking!" );
+				}
+			}
+
 			if ( !SuddenDeathEffectStarted && SuddenDeathEnabled )
 				_ = HandleSuddenDeath();
 
@@ -394,17 +511,8 @@ public sealed class FreeForAll : BaseGameMode
 		// If only one player or less is alive, the game is over.
 		if ( livingPlayers.Count <= 1 && (!GrubsConfig.KeepGameAlive || Player.All.Sum( p => p.Grubs.Count ) < 1 ) )
 		{
-			Log.Info( "All players are dead. Moving to GameOver state." );
-			State = FreeForAllState.GameOver;
-			TimeSinceGameOverStateStarted = 0f;
-
-			var winner = livingPlayers.FirstOrDefault();
-			if ( winner != null )
-			{
-				ChatHelper.Instance?.SendInfoMessage( $"{winner.DisplayName} won the match!" );
-			}
-			
-			ResetGameMode();
+			Log.Info( "Match concluded. Moving to GameOver state." );
+			EnterGameOver( livingPlayers.FirstOrDefault() );
 			return;
 		}
 		
@@ -430,6 +538,8 @@ public sealed class FreeForAll : BaseGameMode
 				player.GameObject.Destroy();
 			}
 		}
+
+		_matchStats.BeginTurn( ActivePlayer );
 
 		if ( ActiveMatchMode == GrubsConfig.MatchMode.ArsenalRoulette && ActivePlayer.IsValid() )
 			ActivePlayer.Inventory?.RollRouletteLoadoutRpc( ActivePlayer.IsBot );
@@ -458,14 +568,20 @@ public sealed class FreeForAll : BaseGameMode
 		{
 			var crate = CrateUtility.Instance.SpawnCrate( DropType.Weapon );
 			if ( crate.IsValid() )
+			{
 				crate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
+				crate.Components.Get<Crate>()?.DeployParachute();
+			}
 		}
 
 		for ( var i = 0; i < 2; i++ )
 		{
 			var toolCrate = CrateUtility.Instance.SpawnCrate( DropType.Tool );
 			if ( toolCrate.IsValid() )
+			{
 				toolCrate.WorldPosition = GrubsTerrain.Instance.FindSpawnLocation( inAir: true, maxAngle: 25f );
+				toolCrate.Components.Get<Crate>()?.DeployParachute();
+			}
 		}
 	}
 
@@ -605,7 +721,7 @@ public sealed class FreeForAll : BaseGameMode
 		return MathF.Min( scaled, MathF.Max( baseChance, maxChance ) );
 	}
 
-	private async Task RollCrateSpawn( DropType dropType, float chance, string message, float crateSpawnDelay = 2f )
+	private async Task RollCrateSpawn( DropType dropType, float chance, string message, float crateSpawnDelay = 2.5f )
 	{
 		if ( Game.Random.Float( 1f ) >= chance )
 			return;
@@ -621,6 +737,7 @@ public sealed class FreeForAll : BaseGameMode
 			return;
 
 		crate.WorldPosition = spawnPos;
+		crate.Components.Get<Crate>()?.DeployParachute();
 		
 		ChatHelper.Instance?.SendInfoMessage( message );
 		
@@ -724,11 +841,125 @@ public sealed class FreeForAll : BaseGameMode
 		_rotateCount++;
 	}
 
+	protected override void OnRecordGrubDamage( Guid victimPlayerGuid, Guid attackerGrubGuid, float damage )
+	{
+		if ( State is not FreeForAllState.Playing )
+			return;
+
+		_matchStats.RecordDamage( victimPlayerGuid, attackerGrubGuid, damage );
+	}
+
+	protected override void OnRecordGrubDeath( Guid victimPlayerGuid, Guid attackerGrubGuid, bool fromKillZone, bool fromDisconnect )
+	{
+		if ( State is not FreeForAllState.Playing )
+			return;
+
+		_matchStats.RecordDeath( victimPlayerGuid, attackerGrubGuid, fromKillZone, fromDisconnect );
+
+		if ( IsSandboxMode || fromDisconnect || attackerGrubGuid == Guid.Empty )
+			return;
+
+		var attackerPlayerGuid = _matchStats.ResolvePlayerGuidForGrub( attackerGrubGuid );
+		if ( attackerPlayerGuid == Guid.Empty )
+			return;
+
+		var attackerPlayer = Player.All.FirstOrDefault( p => p.IsValid() && p.Id == attackerPlayerGuid );
+		if ( attackerPlayer.IsValid() && !attackerPlayer.IsBot && attackerPlayer.Network.Owner != null )
+		{
+			using ( Rpc.FilterInclude( attackerPlayer.Network.Owner ) )
+			{
+				Stats.IncrementGrubsKilled( victimPlayerGuid );
+			}
+		}
+	}
+
+	protected override void OnRecordCratePickup( Player player )
+	{
+		if ( State is not FreeForAllState.Playing )
+			return;
+
+		_matchStats.RecordCratePickup( player );
+	}
+
+	private void EnterGameOver( Player winner )
+	{
+		if ( ActivePlayer.IsValid() )
+			ActivePlayer.OnTurnEnd( ActivePlayer.ActiveGrub );
+
+		var summary = _matchStats.BuildSummary( Name, winner, Player.All, TurnsPlayed, SuddenDeathEnabled );
+		MatchSummaryJson = summary.Serialize();
+
+		TurnIsChanging = false;
+		ActivePlayer = null;
+		DamageQueue.Clear();
+		DeathQueue.Clear();
+		ActiveDamagedGrub = null;
+		CratesSpawnStarted = false;
+		CratesResolved = false;
+		SuddenDeathEffectStarted = false;
+		SuddenDeathEffectEnded = false;
+
+		State = FreeForAllState.GameOver;
+		TimeUntilLobbyReturn = GameOverDisplayDuration;
+
+		if ( winner.IsValid() )
+		{
+			ChatHelper.Instance?.SendInfoMessage( $"{winner.DisplayName} won the match!" );
+
+			var winningGrub = winner.Grubs.FirstOrDefault( g => g.IsValid() && g.Health.IsValid() && g.Health.CurrentHealth > 0f );
+			if ( winningGrub.IsValid() )
+				QueueCameraTarget( winningGrub.GameObject, GameOverDisplayDuration );
+
+			if ( !IsSandboxMode && !winner.IsBot && winner.Network.Owner != null )
+			{
+				using ( Rpc.FilterInclude( winner.Network.Owner ) )
+				{
+					Stats.IncrementGamesWon( "ffa" );
+				}
+			}
+		}
+		else
+		{
+			ChatHelper.Instance?.SendInfoMessage( "The match ended in a draw!" );
+		}
+	}
+
+	public void ReturnToLobby()
+	{
+		if ( !Networking.IsHost )
+			return;
+
+		_pendingRematch = false;
+		IsRematchStarting = false;
+		MatchSummaryJson = "";
+		ResetGameMode();
+		State = FreeForAllState.Lobby;
+		ActiveMatchMode = GrubsConfig.SelectedMatchMode;
+	}
+
+	public void StartRematch()
+	{
+		if ( !Networking.IsHost || State is not FreeForAllState.GameOver || _pendingRematch )
+			return;
+
+		Log.Info( "Host requested rematch." );
+		IsRematchStarting = true;
+		_pendingRematch = true;
+		_timeSinceRematchRequested = 0f;
+		ResetGameMode();
+	}
+
+	public void ExitSandbox()
+	{
+		if ( !Networking.IsHost )
+			return;
+
+		ReturnToLobby();
+	}
+
 	public void ResetGameMode()
 	{
 		Log.Info( "Resetting FFA mode to defaults." );
-
-		State = FreeForAllState.GameOver;
 
 		// Clear mode flags first so cleanup exceptions can never leak sandbox settings into the next match.
 		GrubsConfig.InfiniteAmmo = false;
@@ -739,6 +970,8 @@ public sealed class FreeForAll : BaseGameMode
 		ActivePlayer = null;
 		TurnIsChanging = false;
 		SuddenDeathEnabled = false;
+		SuddenDeathOneHealthActive = false;
+		_suddenDeathAnnouncementSent = false;
 		
 		DamageQueue.Clear();
 		DeathQueue.Clear();
@@ -798,11 +1031,10 @@ public sealed class FreeForAll : BaseGameMode
 				ffa.Start();
 				break;
 			case FreeForAllState.Playing:
-				ffa.State = FreeForAllState.GameOver;
-				ffa.TimeSinceGameOverStateStarted = 0f;
+				ffa.EnterGameOver( Player.AllLiving.FirstOrDefault() );
 				break;
 			case FreeForAllState.GameOver:
-				ffa.State = FreeForAllState.Lobby;
+				ffa.ReturnToLobby();
 				break;
 		}
 		Log.Info( $"Set state to {ffa.State}." );

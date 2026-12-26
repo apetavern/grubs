@@ -16,11 +16,43 @@
     <div class="header">
         <div class="turn-indicator bg-@Color-med text-@Color-light">@(GameMode.ActivePlayer.DisplayName)'s turn!</div>
         <div class="turn-timer bg-@Color-dark text-@Color-light">@TurnTimer</div>
-        @if (GameMode.ActiveMatchMode != GrubsConfig.MatchMode.FreeForAll)
-        {
-            <div class="mode-badge bg-@Color-dark text-@Color-light">@GameMode.Name.ToUpper()</div>
-        }
+        <div class="header-badges">
+            @if (GameMode.ActiveMatchMode != GrubsConfig.MatchMode.FreeForAll)
+            {
+                <div class="mode-badge bg-@Color-dark text-@Color-light">@GameMode.Name.ToUpper()</div>
+            }
+            @if (GameMode.SuddenDeathConfigEnabled && !GameMode.IsSandboxMode)
+            {
+                @if (GameMode.SuddenDeathEnabled)
+                {
+                    <div class="sd-badge active">
+                        <i>warning</i>
+                        <label>@(GameMode.SuddenDeathOneHealthActive ? "SUDDEN DEATH • 1 HP" : "SUDDEN DEATH")</label>
+                    </div>
+                }
+                else if (GameMode.RoundsUntilSuddenDeath > 0)
+                {
+                    <div class="sd-badge @(GameMode.RoundsUntilSuddenDeath <= 2 ? "soon" : "")">
+                        <i>hourglass_bottom</i>
+                        <label>@(GameMode.RoundsUntilSuddenDeath == 1 ? "SD NEXT ROUND" : $"SD IN {GameMode.RoundsUntilSuddenDeath} RDS")</label>
+                    </div>
+                }
+            }
+        </div>
     </div>
+    @if (ShowSuddenDeathBanner)
+    {
+        <div class="sd-banner">
+            <div class="sd-banner-inner">
+                <i>warning</i>
+                <div class="sd-banner-text">
+                    <label class="sd-banner-title">SUDDEN DEATH!</label>
+                    <label class="sd-banner-sub">@(GameMode.SuddenDeathOneHealthActive ? "ALL GRUBS REDUCED TO 1 HP — THE ISLAND IS SINKING!" : "THE ISLAND IS SINKING!")</label>
+                </div>
+                <i>warning</i>
+            </div>
+        </div>
+    }
     <InputHintsPanel />
     <InventoryDisplay />
     <PlayerList />
@@ -46,6 +78,10 @@
     private string Color => ActivePlayer.PlayerColor.ToString();
     private string TurnTimer => GameMode?.TimeUntilTurnOver.Relative.CeilToInt().Clamp(0, int.MaxValue).ToString("0");
     private bool WindEnabled => WindSystem.Instance.IsValid() ? WindSystem.Instance.WindEnabled : GrubsConfig.WindEnabled;
+    private bool ShowSuddenDeathBanner => GameMode.IsValid()
+        && !GameMode.IsSandboxMode
+        && GameMode.SuddenDeathEnabled
+        && GameMode.TimeSinceSuddenDeathActivated < 4.5f;
 
     public override void Tick()
     {
@@ -58,7 +94,7 @@
         {
             if (BaseGameMode.Current.IsValid() && BaseGameMode.Current is FreeForAll ffa && ffa.IsSandboxMode)
             {
-                ffa.ResetGameMode();
+                ffa.ExitSandbox();
             }
         }
     }
@@ -68,6 +104,13 @@
         if ( !GameMode.IsValid() || !GameMode.ActivePlayer.IsValid() )
             return 0;
         
+        var suddenDeath = HashCode.Combine(
+            GameMode.SuddenDeathConfigEnabled,
+            GameMode.SuddenDeathEnabled,
+            GameMode.RoundsUntilSuddenDeath,
+            GameMode.SuddenDeathOneHealthActive,
+            ShowSuddenDeathBanner);
+
         return HashCode.Combine(
             GameMode.ActivePlayer,
             GameMode.ActivePlayer?.DisplayName,
@@ -75,6 +118,7 @@
             GameMode.ActiveMatchMode,
             GameMode.IsSandboxMode,
             TurnTimer,
-            WindEnabled);
+            WindEnabled,
+            suddenDeath);
     }
 }

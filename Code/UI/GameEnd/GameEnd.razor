@@ -1,51 +1,284 @@
 ﻿@namespace Grubs.UI.GameEnd
 
-@using Grubs.Pawn
+@using Grubs.Systems.GameMode
 @using Grubs.UI.Components
 @inherits PanelComponent
 
-@if (!ShouldShow)
+<root class="@(IsGameOver ? "show" : "") @(IsGameOver && PeekMap ? "peek" : "")">
+@if ( IsGameOver )
 {
-    return;
-}
+    <Cursor />
 
-<root class=@Show()>
-    @if (Winner is not null)
+    @if ( PeekMap )
     {
-        <div>@Winner wins!</div>
+        <div class="peek-bar">
+            <div class="peek-banner bg-@BannerColor-med text-@BannerColor-light">
+                <i>@(Summary?.IsDraw == true ? "balance" : "emoji_events")</i>
+                <label>@BannerTitle</label>
+            </div>
+            <div class="peek-actions">
+                <div class="countdown-pill">@CountdownText</div>
+                <button class="action-btn secondary" onclick=@TogglePeek>
+                    <i>leaderboard</i>
+                    <label>Results</label>
+                </button>
+                @if ( IsHost && !IsRematchStarting )
+                {
+                    <button class="action-btn rematch" onclick=@OnRematch>
+                        <i>replay</i>
+                        <label>Rematch</label>
+                    </button>
+                    <button class="action-btn lobby" onclick=@OnReturnToLobby>
+                        <i>home</i>
+                        <label>Lobby</label>
+                    </button>
+                }
+            </div>
+        </div>
     }
     else
     {
-        <div>It's a draw!</div>
+        <div class="scrim">
+            <div class="summary-card">
+                <div class="victory-ribbon bg-@BannerColor-med text-@BannerColor-light">
+                    <div class="ribbon-main">
+                        <i class="trophy-icon">@(Summary?.IsDraw == true ? "balance" : "emoji_events")</i>
+                        <label class="winner-title">@BannerTitle</label>
+                    </div>
+                    <div class="meta-pills">
+                        <div class="meta-pill bg-@BannerColor-dark text-@BannerColor-light">
+                            <i>sports_esports</i>
+                            <label>@(Summary?.MatchModeName ?? FreeForAll?.Name ?? "Free For All")</label>
+                        </div>
+                        @if ( Summary != null )
+                        {
+                            <div class="meta-pill bg-@BannerColor-dark text-@BannerColor-light">
+                                <i>autorenew</i>
+                                <label>@Summary.TotalTurns @(Summary.TotalTurns == 1 ? "Turn" : "Turns")</label>
+                            </div>
+                            <div class="meta-pill bg-@BannerColor-dark text-@BannerColor-light">
+                                <i>schedule</i>
+                                <label>@FormatDuration( Summary.DurationSeconds )</label>
+                            </div>
+                            @if ( Summary.SuddenDeathReached )
+                            {
+                                <div class="meta-pill sudden-death-pill">
+                                    <i>warning</i>
+                                    <label>Sudden Death</label>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+                @if ( Summary?.Awards is { Count: > 0 } )
+                {
+                    <div class="section">
+                        <label class="section-title">MATCH AWARDS</label>
+                        <div class="awards-row">
+                            @for ( var i = 0; i < Summary.Awards.Count; i++ )
+                            {
+                                var award = Summary.Awards[i];
+                                var colorClass = (award.PlayerColor ?? "Khaki").ToLowerInvariant();
+                                var tilt = (i % 2 == 0) ? "-1deg" : "1deg";
+                                <div class="award-card bg-@colorClass-dark" style="transform: rotate(@tilt);">
+                                    <div class="award-header bg-@colorClass-med text-@colorClass-light">
+                                        <i>@award.Icon</i>
+                                        <label>@award.Title</label>
+                                    </div>
+                                    <div class="award-body">
+                                        <label class="award-player text-@colorClass-light">@award.PlayerName</label>
+                                        <label class="award-subtitle">@award.Subtitle</label>
+                                        <div class="award-value bg-@colorClass-med text-@colorClass-light">@award.ValueText</div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                @if ( Summary?.Players is { Count: > 0 } )
+                {
+                    <div class="section standings-section">
+                        <label class="section-title">FINAL STANDINGS</label>
+                        <div class="standings-header">
+                            <label class="col-rank">RANK</label>
+                            <label class="col-squad">SQUAD</label>
+                            <label class="col-status">STATUS</label>
+                            <label class="col-num">KILLS</label>
+                            <label class="col-num">DAMAGE</label>
+                            <label class="col-num">CRATES</label>
+                        </div>
+                        <div class="standings-list">
+                            @foreach ( var player in Summary.Players )
+                            {
+                                var pColor = (player.PlayerColor ?? "Khaki").ToLowerInvariant();
+                                var rankClass = player.Placement switch
+                                {
+                                    1 => "rank-gold",
+                                    2 => "rank-silver",
+                                    3 => "rank-bronze",
+                                    _ => "rank-other"
+                                };
+                                <div class="standings-row @(player.Placement == 1 && !Summary.IsDraw ? "winner-row" : "")">
+                                    <div class="col-rank">
+                                        <div class="rank-badge @rankClass">@FormatOrdinal( player.Placement )</div>
+                                    </div>
+                                    <div class="col-squad">
+                                        <div class="color-swatch bg-@pColor-med" />
+                                        <label class="squad-name text-@pColor-light">@player.DisplayName</label>
+                                        @if ( player.IsBot )
+                                        {
+                                            <label class="bot-pill">BOT</label>
+                                        }
+                                    </div>
+                                    <div class="col-status">
+                                        @if ( player.Survived )
+                                        {
+                                            <label class="status-alive">@player.RemainingHealth HP (@player.SurvivingGrubs @(player.SurvivingGrubs == 1 ? "grub" : "grubs"))</label>
+                                        }
+                                        else
+                                        {
+                                            <label class="status-dead">Eliminated</label>
+                                        }
+                                    </div>
+                                    <div class="col-num">
+                                        <label class="stat-val">@player.EnemyKills</label>
+                                        @if ( player.SelfKills > 0 )
+                                        {
+                                            <label class="stat-sub">(-@player.SelfKills)</label>
+                                        }
+                                    </div>
+                                    <div class="col-num">
+                                        <label class="stat-val">@player.EnemyDamageDealt</label>
+                                    </div>
+                                    <div class="col-num">
+                                        <label class="stat-val">@player.CratesCollected</label>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                }
+
+                <div class="footer">
+                    <div class="footer-left">
+                        <button class="action-btn secondary" onclick=@TogglePeek>
+                            <i>visibility</i>
+                            <label>Peek Map</label>
+                        </button>
+                        <label class="countdown-text">@CountdownText</label>
+                    </div>
+                    <div class="footer-right">
+                        @if ( IsHost )
+                        {
+                            @if ( IsRematchStarting )
+                            {
+                                <div class="rematch-loading">
+                                    <i>hourglass_top</i>
+                                    <label>Generating new map...</label>
+                                </div>
+                            }
+                            else
+                            {
+                                <button class="action-btn rematch" onclick=@OnRematch>
+                                    <i>replay</i>
+                                    <label>Rematch</label>
+                                </button>
+                                <button class="action-btn lobby" onclick=@OnReturnToLobby>
+                                    <i>home</i>
+                                    <label>Back to Lobby</label>
+                                </button>
+                            }
+                        }
+                        else
+                        {
+                            <label class="client-wait-text">
+                                @(IsRematchStarting ? "Host is starting a rematch..." : "Waiting for host...")
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
     }
-    <button onclick=@(() => Continue())>Continue</button>
+}
 </root>
 
 @code
 {
     public static GameEnd Instance { get; set; }
-    private bool _shouldShow;
 
-    public bool ShouldShow
+    private FreeForAll FreeForAll => BaseGameMode.Current as FreeForAll;
+    private bool IsGameOver => FreeForAll.IsValid() && FreeForAll.State == FreeForAllState.GameOver;
+    private bool IsHost => Connection.Local == Connection.Host;
+    private bool IsRematchStarting => FreeForAll.IsValid() && FreeForAll.IsRematchStarting;
+
+    private bool PeekMap { get; set; }
+    private bool _wasGameOver;
+    private string _lastSummaryJson;
+    private MatchSummary _cachedSummary;
+
+    private MatchSummary Summary
     {
-        get => _shouldShow;
-        set
+        get
         {
-            _shouldShow = value;
-            Cursor.Enabled("gameend", value);
+            var json = FreeForAll.IsValid() ? FreeForAll.MatchSummaryJson : null;
+            if ( json != _lastSummaryJson )
+            {
+                _lastSummaryJson = json;
+                _cachedSummary = MatchSummary.TryDeserialize( json );
+            }
+            return _cachedSummary;
         }
     }
 
-    private void Continue()
-    {
-        ShouldShow = false;
-    }
+    private string BannerColor => (Summary?.IsDraw == false && !string.IsNullOrWhiteSpace( Summary?.WinnerColor ))
+        ? Summary.WinnerColor.ToLowerInvariant()
+        : "khaki";
 
-    public string Winner { get; set; }
+    private string BannerTitle => Summary switch
+    {
+        null => "MATCH OVER!",
+        { IsDraw: true } => "IT'S A DRAW!",
+        _ => $"{Summary.WinnerName} WINS!"
+    };
+
+    private int SecondsRemaining => FreeForAll.IsValid()
+        ? FreeForAll.TimeUntilLobbyReturn.Relative.CeilToInt().Clamp( 0, 999 )
+        : 0;
+
+    private string CountdownText => IsRematchStarting
+        ? "Starting rematch..."
+        : $"Returning to lobby in {SecondsRemaining}s";
 
     public GameEnd()
     {
         Instance = this;
+    }
+
+    protected override void OnUpdate()
+    {
+        base.OnUpdate();
+
+        var active = IsGameOver;
+        Cursor.Enabled( "gameend", active );
+        Panel?.SetClass( "show", active );
+        Panel?.SetClass( "peek", active && PeekMap );
+
+        if ( active && !_wasGameOver )
+        {
+            PeekMap = false;
+            Sound.Play( "ui_turn_indicator" );
+        }
+        else if ( !active && _wasGameOver )
+        {
+            PeekMap = false;
+            _lastSummaryJson = null;
+            _cachedSummary = null;
+        }
+
+        _wasGameOver = active;
     }
 
     protected override void OnDestroy()
@@ -53,17 +286,52 @@
         if ( ReferenceEquals( Instance, this ) )
             Instance = null;
 
-        Cursor.Enabled("gameend", false);
+        Cursor.Enabled( "gameend", false );
         base.OnDestroy();
     }
 
-    string Show()
+    private void TogglePeek()
     {
-        return ShouldShow ? "show" : "";
+        PeekMap = !PeekMap;
+        StateHasChanged();
+    }
+
+    private void OnRematch()
+    {
+        if ( !IsHost || !FreeForAll.IsValid() || FreeForAll.IsRematchStarting )
+            return;
+
+        Sound.Play( "ui_button_click" );
+        FreeForAll.StartRematch();
+    }
+
+    private void OnReturnToLobby()
+    {
+        if ( !IsHost || !FreeForAll.IsValid() )
+            return;
+
+        Sound.Play( "ui_button_click" );
+        FreeForAll.ReturnToLobby();
+    }
+
+    private static string FormatOrdinal( int place ) => place switch
+    {
+        1 => "1st",
+        2 => "2nd",
+        3 => "3rd",
+        _ => $"{place}th"
+    };
+
+    private static string FormatDuration( int totalSeconds )
+    {
+        var mins = totalSeconds / 60;
+        var secs = totalSeconds % 60;
+        return $"{mins}:{secs:00}";
     }
 
     protected override int BuildHash()
     {
-        return HashCode.Combine(ShouldShow, Winner);
+        var json = FreeForAll.IsValid() ? FreeForAll.MatchSummaryJson : "";
+        return HashCode.Combine( IsGameOver, json, IsRematchStarting, SecondsRemaining, PeekMap, IsHost );
     }
 }

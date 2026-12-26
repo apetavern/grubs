@@ -413,6 +413,8 @@ public class GrubCharacterController : Component
 		}
 
 		_stuckTries++;
+		if ( _stuckTries > 10 )
+			Velocity = Vector3.Zero;
 
 		return true;
 	}

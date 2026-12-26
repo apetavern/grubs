@@ -159,6 +159,34 @@ GameRules {
     flex-shrink: 0;
   }
 
+  .segmented-picker {
+    flex-direction: row;
+    gap: 6px;
+    width: 100%;
+
+    .seg-btn {
+      flex-grow: 1;
+      justify-content: center;
+      align-items: center;
+      padding: 6px 12px;
+      border-radius: 4px;
+      background-color: darken(rgb(233, 239, 232), 45%);
+      color: white;
+      font-size: 18px;
+      text-shadow: 1px 1px black;
+      box-shadow: 1px 1px 4px rgba(black, 0.5);
+
+      &:hover {
+        background-color: darken(rgb(233, 239, 232), 35%);
+        sound-in: ui_button_hover;
+      }
+
+      &.selected {
+        background-color: rgb(66, 118, 62);
+      }
+    }
+  }
+
   .terrain-type-picker {
     flex-direction: row;
     flex-shrink: 0;

@@ -94,9 +94,26 @@
                         <Switch Value:bind=@GrubsConfig.SuddenDeathEnabled />
                     </Control>
                 </ControlInput>
-                <ControlInput class="control-wrap" Label="Sudden Death Delay: @($"{GrubsConfig.SuddenDeathDelay} Rounds")">
+                <ControlInput class="control-wrap" Label="Sudden Death Delay: @(GrubsConfig.SuddenDeathDelay == 1 ? "1 Round" : $"{GrubsConfig.SuddenDeathDelay} Rounds")">
                     <Control>
                         <SliderControl Min=@(1) Max=@(10) Step=@(1f) Value:bind=@GrubsConfig.SuddenDeathDelay />
+                    </Control>
+                </ControlInput>
+                <ControlInput class="control-wrap" Label="Sudden Death 1 HP">
+                    <Control>
+                        <Switch Value:bind=@GrubsConfig.SuddenDeathOneHealth />
+                    </Control>
+                </ControlInput>
+                <ControlInput class="control-wrap" Label="Sudden Death Sink Speed">
+                    <Control>
+                        <div class="segmented-picker">
+                            <button class="seg-btn @(GrubsConfig.SuddenDeathAggression == GrubsConfig.SuddenDeathAggressionAmount.Low ? "selected" : "")"
+                                    onclick=@(() => SetSuddenDeathAggression(GrubsConfig.SuddenDeathAggressionAmount.Low))>Low</button>
+                            <button class="seg-btn @(GrubsConfig.SuddenDeathAggression == GrubsConfig.SuddenDeathAggressionAmount.Medium ? "selected" : "")"
+                                    onclick=@(() => SetSuddenDeathAggression(GrubsConfig.SuddenDeathAggressionAmount.Medium))>Medium</button>
+                            <button class="seg-btn @(GrubsConfig.SuddenDeathAggression == GrubsConfig.SuddenDeathAggressionAmount.High ? "selected" : "")"
+                                    onclick=@(() => SetSuddenDeathAggression(GrubsConfig.SuddenDeathAggressionAmount.High))>High</button>
+                        </div>
                     </Control>
                 </ControlInput>
                 <ControlInput class="control-wrap" Label="Wind Enabled">
@@ -254,6 +271,15 @@
         _ => "Classic Grubs: full starting arsenal, map hazards, and escalating crate drops over the match."
     };
 
+    private void SetSuddenDeathAggression(GrubsConfig.SuddenDeathAggressionAmount amount)
+    {
+        if (Networking.IsActive && !Networking.IsHost)
+            return;
+
+        GrubsConfig.SuddenDeathAggression = amount;
+        StateHasChanged();
+    }
+
     private void TerrainTypeChanged(int value)
     {
         if (Networking.IsActive && !Networking.IsHost)
@@ -321,7 +347,7 @@
         var terrainGen = GrubsConfig.TerrainLength + GrubsConfig.TerrainHeight + GrubsConfig.TerrainAmplitude + GrubsConfig.TerrainFrequency + GrubsConfig.TerrainNoiseZoom;
         var terrainCavern = HashCode.Combine(GrubsConfig.TerrainCavernPockets, GrubsConfig.TerrainCavernPocketMinSize, GrubsConfig.TerrainCavernPocketMaxSize);
         var terrainOpts = HashCode.Combine((int)GrubsConfig.WorldTerrainType, (int)GrubsConfig.WorldTerrainTexture, GrubsConfig.WorldMapId ?? "", MapCatalog.Revision, terrainCavern);
-        var suddenDeath = HashCode.Combine(GrubsConfig.SuddenDeathEnabled, GrubsConfig.SuddenDeathDelay);
+        var suddenDeath = HashCode.Combine(GrubsConfig.SuddenDeathEnabled, GrubsConfig.SuddenDeathDelay, GrubsConfig.SuddenDeathOneHealth, GrubsConfig.SuddenDeathAggression);
         return HashCode.Combine(SelectedTab, GrubsConfig.SelectedMatchMode, GrubsConfig.GrubCount, GrubsConfig.TurnDuration, crateOdds, terrainGen, terrainOpts, HashCode.Combine(suddenDeath, GrubsConfig.WindEnabled));
     }
 }
