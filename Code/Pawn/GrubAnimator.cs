@@ -46,11 +46,15 @@ public sealed class GrubAnimator : Component
 												 && !lowHp
 												 && !Controller.IsChargingBackflip;
 
-		var shouldHideHands = Controller.Velocity.Length > 0 && !Controller.IsChargingBackflip && !IsOnJetpack && !Controller.ExternalMovement && (Grub.ActiveEquipment.IsValid() && Grub.ActiveEquipment.GetComponent<Weapon>()?.CanFireWhileMoving != true);
+		var holdingWeaponOnRope = Controller.IsOnRope
+			&& Grub.ActiveEquipment.IsValid()
+			&& !Grub.ActiveEquipment.Components.Get<NinjaRopeWeapon>().IsValid();
+
+		var shouldHideHands = Controller.Velocity.Length > 0 && !Controller.IsChargingBackflip && !IsOnJetpack && !Controller.IsParachuting && !Controller.IsOnRope && !Controller.ExternalMovement && (Grub.ActiveEquipment.IsValid() && Grub.ActiveEquipment.GetComponent<Weapon>()?.CanFireWhileMoving != true);
 
 		GrubRenderer.SetBodyGroup( "hide_hands", shouldHideHands ? 1 : 0 );
 
-		animation.Set( "onrope", Grub.PlayerController.IsOnRope );
+		animation.Set( "onrope", Controller.IsOnRope && !holdingWeaponOnRope );
 
 		var lookAtWeight = animation.TryGetFloat( "lookatweight", out var currentLookAtWeight ) ? currentLookAtWeight : 0f;
 		animation.Set( "lookatweight",

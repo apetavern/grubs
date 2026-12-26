@@ -22,7 +22,7 @@ public class ArcProjectile : Projectile
 		if ( !Source.IsValid() )
 			return;
 
-		WorldPosition = Source.GetStartPosition();
+		WorldPosition = Source.GetStartPosition( false, Grub );
 
 		if ( !PlayerController.IsValid() )
 			return;

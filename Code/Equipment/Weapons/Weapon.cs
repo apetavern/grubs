@@ -38,6 +38,7 @@ public partial class Weapon : Component
 
 	private int _weaponCharge;
 	private bool _fireFinishedThisShot;
+	private TimeSince _timeSinceDeployed;
 	private SoundHandle ChargeSound { get; set; }
 
 	private SkinnedModelRenderer ChargeGauge { get; set; }
@@ -62,7 +63,7 @@ public partial class Weapon : Component
 		if ( TimeSinceLastUsed < Cooldown )
 			return;
 
-		if ( !CanFireWhileMoving && !grub.PlayerController.Velocity.IsNearlyZero( 0.002f ) )
+		if ( !CanFireWhileMoving && !grub.PlayerController.IsOnRope && !grub.PlayerController.Velocity.IsNearlyZero( 0.002f ) )
 			return;
 
 		if ( TimesUsed >= MaxUses )
@@ -70,6 +71,10 @@ public partial class Weapon : Component
 
 		var input = OwnerInput;
 		var isBot = IsBotOwner;
+
+		// Prevent clicking a weapon in the Inventory UI from accidentally firing it on the same click.
+		if ( !isBot && ((grub.Owner?.Inventory?.InventoryOpen ?? false) || _timeSinceDeployed < 0.18f) )
+			return;
 
 		if ( FiringType is FiringType.Charged )
 		{
@@ -194,6 +199,8 @@ public partial class Weapon : Component
 
 	public virtual void OnDeploy()
 	{
+		_timeSinceDeployed = 0f;
+
 		if ( IsProxy )
 			return;
 
@@ -242,6 +249,13 @@ public partial class Weapon : Component
 				if ( grub.Owner.IsValid() )
 					grub.Owner.OnFired();
 				EquipmentUsedRpc( Equipment );
+
+				// If this weapon was used while hanging on a Ninja Rope, immediately holster it (consuming ammo)
+				// and return control to the attached rope so the player can swing and rope-jump away during grace!
+				if ( grub.PlayerController.IsValid() && grub.PlayerController.IsOnRope && grub.Owner.IsValid() && grub.Owner.Inventory.IsValid() )
+				{
+					grub.Owner.Inventory.ResumeAttachedRope( afterWeaponFired: true );
+				}
 			}
 			else
 			{
@@ -286,15 +300,18 @@ public partial class Weapon : Component
 		if ( !IsBotOwner && Input.UsingController ) Input.TriggerHaptics( 0, _weaponCharge / 100f, rightTrigger: _weaponCharge / 100f );
 	}
 
-	public Vector3 GetStartPosition( bool isDroppable = false )
+	public Vector3 GetStartPosition( bool isDroppable = false, Systems.Pawn.Grubs.Grub grubOverride = null )
 	{
-		if ( !Scene.IsValid() || !Equipment.IsValid() || !Equipment.Grub.IsValid() )
+		if ( !Scene.IsValid() )
+			return Vector3.Zero;
+
+		var grub = grubOverride.IsValid() ? grubOverride : (Equipment.IsValid() ? Equipment.Grub : null);
+		if ( !grub.IsValid() )
 			return Vector3.Zero;
 
 		if ( FiringType is FiringType.Cursor )
 			return Vector3.Zero;
 
-		var grub = Equipment.Grub;
 		var controller = grub.CharacterController;
 
 		if ( !controller.IsValid() )
@@ -302,6 +319,18 @@ public partial class Weapon : Component
 
 		if ( isDroppable )
 		{
+			if ( grub.PlayerController.IsValid() && grub.PlayerController.IsOnRope )
+			{
+				var center = (grub.WorldPosition + Vector3.Up * 14f).WithY( 512f );
+				var ropeDropTr = Scene.Trace.Ray( center, center + Vector3.Down * 12f )
+					.IgnoreGameObjectHierarchy( grub.GameObject )
+					.IgnoreGameObject( GameObject )
+					.WithoutTags( "projectile", "tool" )
+					.Radius( 2f )
+					.Run();
+				return ropeDropTr.EndPosition.WithY( 512f );
+			}
+
 			// Perform a forward trace to find the position to drop the item
 			var dropTr = Scene.Trace.Ray( grub.EyePosition.Position,
 					grub.EyePosition.Position + grub.WorldRotation.Forward * 25f )
@@ -320,7 +349,7 @@ public partial class Weapon : Component
 			return startPosition.WithY( 512 );
 		}
 
-		var muzzle = GetMuzzleTransform();
+		var muzzle = Equipment.IsValid() && Equipment.Grub == grub ? GetMuzzleTransform() : grub.EyePosition;
 
 		var position = muzzle.Position + grub.WorldRotation.Forward * 4f;
 		var tr = Scene.Trace.Ray( controller.BoundingBox.Center + grub.WorldPosition, position )

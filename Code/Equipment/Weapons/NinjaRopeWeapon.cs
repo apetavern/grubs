@@ -40,11 +40,15 @@ public class NinjaRopeWeapon : Weapon
 	[Sync] private Vector3 HookPosition { get; set; }
 	[Sync] private Rotation HookRotation { get; set; } = Rotation.Identity;
 	[Sync] private NetList<Vector3> SyncAnchorPoints { get; set; } = new();
+	[Sync] public bool IsHangingWithItem { get; private set; }
+	[Sync] private Grub AttachedGrub { get; set; }
 
 	private Vector3 _shootDirection;
 	private float _activeSegmentLength;
 	private readonly List<int> _wrapWinding = new();
 	private float _savedHealth;
+	private bool _suspendOnHolster;
+	private TimeSince _timeSinceResumed;
 
 	private GameObject _ropeVisualObj;
 	private LineRenderer _ropeLine;
@@ -53,6 +57,76 @@ public class NinjaRopeWeapon : Weapon
 
 	public bool IsAttached => State == RopeState.Attached;
 	public Vector3 CurrentAnchorPoint => SyncAnchorPoints.Count > 0 ? SyncAnchorPoints[^1] : HookPosition;
+
+	private Grub EffectiveGrub => AttachedGrub.IsValid() ? AttachedGrub : Equipment?.Grub;
+
+	/// <summary>
+	/// Returns true if the given equipment can be held and activated while hanging on the Ninja Rope.
+	/// </summary>
+	public static bool CanUseOnRope( Equipment equipment )
+	{
+		if ( !equipment.IsValid() )
+			return false;
+
+		if ( equipment.Components.Get<NinjaRopeWeapon>().IsValid() )
+			return false;
+
+		if ( equipment.Components.Get<SkipTurnWeapon>().IsValid() )
+			return false;
+
+		if ( equipment.Components.Get<TargetingWeapon>().IsValid() )
+			return false;
+
+		if ( equipment.Components.Get<TorchWeapon>().IsValid() )
+			return false;
+
+		if ( equipment.Components.Get<Tools.Tool>().IsValid() )
+			return false;
+
+		return equipment.Components.Get<Weapon>().IsValid();
+	}
+
+	/// <summary>
+	/// Keeps the rope attached and swinging while the player temporarily switches to another weapon.
+	/// </summary>
+	public void SuspendForWeaponSwap()
+	{
+		if ( State != RopeState.Attached )
+			return;
+
+		_suspendOnHolster = true;
+		IsHangingWithItem = true;
+	}
+
+	/// <summary>
+	/// Restores direct rope control after putting away or firing a weapon while hanging.
+	/// </summary>
+	public void ResumeFromWeaponSwap( bool afterWeaponFired )
+	{
+		_suspendOnHolster = false;
+		IsHangingWithItem = false;
+		_timeSinceResumed = 0f;
+
+		if ( State == RopeState.Attached )
+		{
+			IsFiring = true;
+			UpdateHints( true );
+		}
+	}
+
+	/// <summary>
+	/// Forces detachment regardless of whether the player is currently holding another weapon.
+	/// </summary>
+	public void ForceDetach()
+	{
+		_suspendOnHolster = false;
+		IsHangingWithItem = false;
+
+		if ( State == RopeState.Attached )
+			DetachInternal( withJump: false, finishUse: false );
+		else if ( State != RopeState.Idle )
+			ResetRopeState();
+	}
 
 	protected override void OnDestroy()
 	{
@@ -63,14 +137,27 @@ public class NinjaRopeWeapon : Weapon
 	public override void OnDeploy()
 	{
 		base.OnDeploy();
-		UpdateHints( false );
+		_suspendOnHolster = false;
+		IsHangingWithItem = false;
+		_timeSinceResumed = 0f;
+		UpdateHints( State == RopeState.Attached );
 	}
 
 	public override void OnHolster()
 	{
+		if ( _suspendOnHolster && State == RopeState.Attached )
+		{
+			_suspendOnHolster = false;
+			WeaponInfoPanel?.GameObject?.Destroy();
+			return;
+		}
+
+		IsHangingWithItem = false;
+
 		if ( State == RopeState.Attached )
 		{
-			DetachInternal( withJump: false, finishUse: true );
+			var shouldFinishUse = !(EffectiveGrub?.Owner?.HasFiredThisTurn ?? false);
+			DetachInternal( withJump: false, finishUse: shouldFinishUse );
 		}
 		else if ( State != RopeState.Idle )
 		{
@@ -89,14 +176,13 @@ public class NinjaRopeWeapon : Weapon
 		if ( IsProxy )
 			return;
 
-		if ( !Equipment.IsValid() || !Equipment.Grub.IsValid() || !Equipment.Deployed )
+		var grub = EffectiveGrub;
+		if ( !Equipment.IsValid() || !grub.IsValid() || (!Equipment.Deployed && !IsHangingWithItem) )
 		{
 			if ( State != RopeState.Idle )
 				DetachInternal( withJump: false, finishUse: false );
 			return;
 		}
-
-		var grub = Equipment.Grub;
 
 		// Force detach if turn ended, grub died, or grub took damage while swinging.
 		if ( State != RopeState.Idle )
@@ -104,28 +190,43 @@ public class NinjaRopeWeapon : Weapon
 			var tookDamage = grub.Health.IsValid() && grub.Health.CurrentHealth < _savedHealth - 0.5f;
 			if ( !grub.IsActive() || (grub.Health.IsValid() && grub.Health.DeathInvoked) || tookDamage )
 			{
-				DetachInternal( withJump: false, finishUse: State == RopeState.Attached );
+				var finishUse = State == RopeState.Attached && !IsHangingWithItem && !(grub.Owner?.HasFiredThisTurn ?? false);
+				DetachInternal( withJump: false, finishUse: finishUse );
 				return;
 			}
 		}
 
-		// Handle detach / jump input immediately in OnUpdate so button presses are never missed.
+		// Handle detach / rope jump input immediately in OnUpdate so button presses are never missed.
 		if ( State == RopeState.Attached )
 		{
-			var input = OwnerInput;
-			var jumpPressed = input?.ConsumeJumpPressed() ?? Input.Pressed( "jump" );
-			var firePressed = input?.FirePressed ?? Input.Pressed( "fire" );
+			if ( !IsHangingWithItem && WeaponInfoPanel.IsValid() && (WeaponInfoPanel.Inputs is null || !WeaponInfoPanel.Inputs.ContainsKey( "jump" )) )
+				UpdateHints( true );
 
-			if ( jumpPressed )
+			var inventoryOpen = !IsBotOwner && (grub.Owner?.Inventory?.InventoryOpen ?? false);
+			if ( !inventoryOpen )
 			{
-				DetachInternal( withJump: true, finishUse: true );
-				return;
-			}
+				var input = grub.Owner.IsValid() ? grub.Owner.PlayerInput : OwnerInput;
+				var jumpPressed = input?.ConsumeJumpPressed() ?? Input.Pressed( "jump" );
 
-			if ( firePressed )
-			{
-				DetachInternal( withJump: false, finishUse: true );
-				return;
+				if ( jumpPressed )
+				{
+					var finishUse = !IsHangingWithItem && !(grub.Owner?.HasFiredThisTurn ?? false);
+					DetachInternal( withJump: true, finishUse: finishUse );
+					return;
+				}
+
+				// Fire releases the rope only when holding the rope itself (not when holding a droppable/weapon),
+				// and respects a tiny resume guard so firing a weapon never also releases the rope on the next frame.
+				if ( !IsHangingWithItem && (IsBotOwner || _timeSinceResumed >= 0.18f) )
+				{
+					var firePressed = input?.FirePressed ?? Input.Pressed( "fire" );
+					if ( firePressed )
+					{
+						var finishUse = !(grub.Owner?.HasFiredThisTurn ?? false);
+						DetachInternal( withJump: false, finishUse: finishUse );
+						return;
+					}
+				}
 			}
 
 			// Skip base.OnUpdate() while attached so Weapon doesn't re-enter firing logic.
@@ -154,7 +255,8 @@ public class NinjaRopeWeapon : Weapon
 	{
 		base.OnFixedUpdate();
 
-		if ( IsProxy || !Equipment.IsValid() || !Equipment.Grub.IsValid() )
+		var grub = EffectiveGrub;
+		if ( IsProxy || !Equipment.IsValid() || !grub.IsValid() )
 			return;
 
 		switch ( State )
@@ -181,6 +283,8 @@ public class NinjaRopeWeapon : Weapon
 		var startPos = GetGrubAnchorPosition( grub );
 
 		_shootDirection = aimDir;
+		AttachedGrub = grub;
+		IsHangingWithItem = false;
 		HookPosition = startPos + aimDir * 6f;
 		HookRotation = Rotation.LookAt( aimDir );
 		SyncAnchorPoints.Clear();
@@ -236,7 +340,11 @@ public class NinjaRopeWeapon : Weapon
 
 	private void AttachToSurface( Vector3 hitPos, Vector3 hitNormal )
 	{
-		var grub = Equipment.Grub;
+		var grub = EffectiveGrub;
+		if ( !grub.IsValid() )
+			return;
+
+		AttachedGrub = grub;
 		var grubAnchor = GetGrubAnchorPosition( grub );
 
 		HookPosition = hitPos;
@@ -272,7 +380,7 @@ public class NinjaRopeWeapon : Weapon
 
 	private void StepSwinging()
 	{
-		var grub = Equipment.Grub;
+		var grub = EffectiveGrub;
 		if ( !grub.IsValid() || !grub.CharacterController.IsValid() || !grub.PlayerController.IsValid() )
 		{
 			DetachInternal( withJump: false, finishUse: false );
@@ -292,7 +400,7 @@ public class NinjaRopeWeapon : Weapon
 		// Read player movement inputs:
 		// AnalogMove.y: A = +1 (left), D = -1 (right) -> horizInput: -1 = left, +1 = right (+X)
 		// AnalogMove.x: W = +1 (up/reel in), S = -1 (down/extend)
-		var input = OwnerInput;
+		var input = grub.Owner.IsValid() ? grub.Owner.PlayerInput : OwnerInput;
 		var analog = input?.AnalogMove ?? Input.AnalogMove;
 		var horizInput = -analog.y;
 		var climbInput = analog.x;
@@ -502,9 +610,15 @@ public class NinjaRopeWeapon : Weapon
 		var targetRot = Rotation.From( signedPitch, baseYaw, 0f );
 		grub.WorldRotation = Rotation.Lerp( grub.WorldRotation, targetRot, Time.Delta * 12f );
 
-		// Aim the grub's hands/head along the rope toward the pivot
-		if ( toPivot.Length > 1f )
+		if ( IsHangingWithItem )
 		{
+			// When holding a weapon on the rope, aim slightly forward-downward instead of up at the rope anchor
+			// so thrown/fired weapons target enemies below rather than the ceiling above!
+			grub.PlayerController.EyeRotation = Rotation.FromPitch( 12f );
+		}
+		else if ( toPivot.Length > 1f )
+		{
+			// Aim the grub's hands/head along the rope toward the pivot
 			var ropePitch = MathF.Atan2( -toPivot.z, MathF.Abs( toPivot.x ) ) * (180f / MathF.PI);
 			grub.PlayerController.EyeRotation = Rotation.FromPitch( ropePitch.Clamp( -80f, 75f ) );
 		}
@@ -512,8 +626,9 @@ public class NinjaRopeWeapon : Weapon
 
 	private void DetachInternal( bool withJump, bool finishUse )
 	{
-		var grub = Equipment?.Grub;
+		var grub = EffectiveGrub;
 		var wasAttached = State == RopeState.Attached;
+		var hasFiredThisTurn = grub.IsValid() && grub.Owner.IsValid() && grub.Owner.HasFiredThisTurn;
 
 		ResetRopeState();
 
@@ -542,6 +657,14 @@ public class NinjaRopeWeapon : Weapon
 
 		UpdateHints( false );
 
+		if ( hasFiredThisTurn )
+		{
+			// Keep the rope equipped during the short post-shot grace period so the player can
+			// even latch a quick escape swing before the turn timer finishes!
+			TimeSinceLastUsed = 0f;
+			return;
+		}
+
 		if ( finishUse )
 		{
 			TimeSinceLastUsed = 0f;
@@ -553,6 +676,9 @@ public class NinjaRopeWeapon : Weapon
 	{
 		State = RopeState.Idle;
 		IsFiring = false;
+		IsHangingWithItem = false;
+		_suspendOnHolster = false;
+		AttachedGrub = null;
 		SyncAnchorPoints.Clear();
 		_wrapWinding.Clear();
 		HideVisuals();
@@ -563,16 +689,26 @@ public class NinjaRopeWeapon : Weapon
 		if ( WeaponInfoPanel is null || !WeaponInfoPanel.IsValid() )
 			return;
 
-		WeaponInfoPanel.Inputs = attached
-			? new Dictionary<string, string>
+		var hasFired = EffectiveGrub?.Owner?.HasFiredThisTurn ?? false;
+
+		if ( attached )
+		{
+			var hints = new Dictionary<string, string>
 			{
 				{ "fire", "Release" },
 				{ "jump", "Rope Jump" }
-			}
-			: new Dictionary<string, string>
+			};
+			if ( !hasFired )
+				hints["toggle_inventory"] = "Equip Weapon";
+			WeaponInfoPanel.Inputs = hints;
+		}
+		else
+		{
+			WeaponInfoPanel.Inputs = new Dictionary<string, string>
 			{
 				{ "fire", "Fire Rope" }
 			};
+		}
 	}
 
 	private void EnsureVisuals()
@@ -623,7 +759,8 @@ public class NinjaRopeWeapon : Weapon
 
 	private void UpdateVisuals()
 	{
-		if ( State == RopeState.Idle || !Equipment.IsValid() || !Equipment.Grub.IsValid() )
+		var grub = EffectiveGrub;
+		if ( State == RopeState.Idle || !Equipment.IsValid() || !grub.IsValid() )
 		{
 			HideVisuals();
 			return;
@@ -637,7 +774,7 @@ public class NinjaRopeWeapon : Weapon
 		_hookVisualObj.WorldPosition = HookPosition;
 		_hookVisualObj.WorldRotation = HookRotation;
 
-		var grubEnd = GetVisualGrubRopeEnd( Equipment.Grub );
+		var grubEnd = GetVisualGrubRopeEnd( grub );
 
 		_ropeLine.VectorPoints.Clear();
 		if ( State == RopeState.Attached && SyncAnchorPoints.Count > 0 )
@@ -657,7 +794,7 @@ public class NinjaRopeWeapon : Weapon
 
 	private Vector3 GetVisualGrubRopeEnd( Grub grub )
 	{
-		if ( Equipment.IsValid() && Equipment.Model.IsValid() )
+		if ( !IsHangingWithItem && Equipment.IsValid() && Equipment.Deployed && Equipment.Model.IsValid() && Equipment.Model.Enabled )
 		{
 			var muzzle = Equipment.Model.GetAttachment( "muzzle" );
 			if ( muzzle.HasValue )

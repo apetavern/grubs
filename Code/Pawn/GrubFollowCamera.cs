@@ -103,7 +103,11 @@ public sealed class GrubFollowCamera : LocalComponent<GrubFollowCamera>
 
 	private void FindTarget()
 	{
-		if ( !BaseGameMode.Current.GameStarted )
+		if ( !BaseGameMode.Current.IsValid() )
+			return;
+
+		var isGameOver = BaseGameMode.Current is FreeForAll ffaState && ffaState.State == FreeForAllState.GameOver;
+		if ( !BaseGameMode.Current.GameStarted && !isGameOver )
 			return;
 
 		if ( TargetQueue.Count != 0 && (Target.Duration == 0f || _timeSinceTargeted > Target.Duration || !Target.Object.IsValid() ) )
@@ -119,11 +123,33 @@ public sealed class GrubFollowCamera : LocalComponent<GrubFollowCamera>
 		if ( TargetQueue.Count != 0 || (_timeSinceTargeted <= Target.Duration && Target.Object.IsValid()) ) 
 			return;
 
-		var activeProjectile = Scene.GetAllComponents<Projectile>().FirstOrDefault( p => p.Active && !p.Tags.Has( "notarget" ) );
-		if ( activeProjectile.IsValid() )
+		if ( isGameOver )
 		{
-			Target = new CameraTarget { Object = activeProjectile.GameObject, Duration = 0f };
+			if ( !Target.Object.IsValid() )
+			{
+				var survivor = Player.AllLiving.SelectMany( p => p.Grubs ).FirstOrDefault( g => g.IsValid() );
+				if ( survivor.IsValid() )
+					Target = new CameraTarget { Object = survivor.GameObject, Duration = 0f };
+			}
 			return;
+		}
+
+		// Keep camera on the active grub while they are swinging away on a Ninja Rope
+		// (e.g. escaping after rope-dropping a Grenade or Banana Bomb!).
+		var activeSwingingGrub = BaseGameMode.Current is FreeForAll activeFfa
+			&& activeFfa.ActivePlayer.IsValid()
+			&& activeFfa.ActivePlayer.ActiveGrub.IsValid()
+			&& activeFfa.ActivePlayer.ActiveGrub.PlayerController.IsValid()
+			&& activeFfa.ActivePlayer.ActiveGrub.PlayerController.IsOnRope;
+
+		if ( !activeSwingingGrub )
+		{
+			var activeProjectile = Scene.GetAllComponents<Projectile>().FirstOrDefault( p => p.Active && !p.Tags.Has( "notarget" ) );
+			if ( activeProjectile.IsValid() )
+			{
+				Target = new CameraTarget { Object = activeProjectile.GameObject, Duration = 0f };
+				return;
+			}
 		}
 		
 		if ( BaseGameMode.Current is FreeForAll freeForAllMode )

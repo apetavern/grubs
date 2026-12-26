@@ -50,9 +50,13 @@
 		if (Weapon == null)
 			return;
 
+		// Respect custom hints already configured by Weapon.OnDeploy() (e.g. attached Ninja Rope).
+		if (Inputs is { Count: > 0 })
+			return;
+
 		if (Weapon.Components.TryGet<InputHintOverride>(out var hint))
 		{
-			Inputs = hint.Inputs;
+			Inputs = new Dictionary<string, string>(hint.Inputs);
 		}
 		else
 		{
@@ -60,6 +64,16 @@
 			{
 				{ "fire", Weapon.GetFireInputActionDescription() }
 			};
+		}
+
+		var isOnRope = Weapon.Equipment?.Grub?.PlayerController?.IsOnRope ?? false;
+		if (isOnRope && Weapon is not NinjaRopeWeapon)
+		{
+			if (Weapon.FiringType == FiringType.Charged)
+				Inputs["fire"] = "Drop / Throw (Hold)";
+
+			if (!Inputs.ContainsKey("jump"))
+				Inputs["jump"] = "Rope Jump";
 		}
 	}
 

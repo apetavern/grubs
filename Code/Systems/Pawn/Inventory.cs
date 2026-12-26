@@ -38,10 +38,65 @@ public sealed class Inventory : LocalComponent<Inventory>
 	
 	public void Cleanup()
 	{
+		ForceDetachActiveRope();
+
 		foreach (var t in Equipment)
 			t?.GameObject?.Destroy();
 
 		Equipment.Clear();
+		InventoryOpen = false;
+		EquipmentActive = false;
+		ActiveSlot = 0;
+	}
+
+	public NinjaRopeWeapon GetAttachedRope()
+	{
+		foreach ( var eq in Equipment )
+		{
+			if ( !eq.IsValid() )
+				continue;
+
+			var rope = eq.Components.Get<NinjaRopeWeapon>();
+			if ( rope.IsValid() && rope.IsAttached )
+				return rope;
+		}
+
+		return null;
+	}
+
+	public void ForceDetachActiveRope()
+	{
+		var rope = GetAttachedRope();
+		if ( rope.IsValid() )
+			rope.ForceDetach();
+	}
+
+	/// <summary>
+	/// Holsters the currently held weapon (consuming its ammo if used) and smoothly returns control
+	/// to the attached Ninja Rope without detaching, allowing the player to swing and rope-jump away.
+	/// </summary>
+	public void ResumeAttachedRope( bool afterWeaponFired = true )
+	{
+		if ( IsProxy )
+			return;
+
+		var rope = GetAttachedRope();
+		if ( !rope.IsValid() || !rope.Equipment.IsValid() )
+			return;
+
+		var ropeIndex = Equipment.IndexOf( rope.Equipment );
+		if ( ropeIndex == -1 )
+			return;
+
+		if ( ActiveSlot != ropeIndex || !EquipmentActive )
+		{
+			HolsterActive();
+			ActiveSlot = ropeIndex;
+			Equip( ActiveSlot );
+		}
+
+		rope.ResumeFromWeaponSwap( afterWeaponFired );
+		InventoryOpen = false;
 	}
 
 	/// <summary>
@@ -158,6 +213,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 				"smoke break" => -1,
 				"ninja rope" => -1,
 				"baseball bat" => -1,
+				"parachute" => 1,
 				"blowtorch" => 4,
 				"dynamite" => 1,
 				_ => 0
@@ -168,6 +224,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 				"ninja rope" => -1,
 				"baseball bat" => -1,
 				"brass knuckles" => -1,
+				"parachute" => 2,
 				"jetpack" => 2,
 				"girder" => 2,
 				"blowtorch" => 4,
@@ -199,6 +256,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 				"baseball bat" => -1,
 				"brass knuckles" => -1,
 				"bazooka" => -1,
+				"parachute" => 2,
 				"shotgun" => 3,
 				"dynamite" => 3,
 				"jetpack" => 2,
@@ -323,14 +381,47 @@ public sealed class Inventory : LocalComponent<Inventory>
 	// kidd: Called by PlayerInventory.razor, VS references won't pop.
 	public void EquipItem( Equipment.Equipment equipment )
 	{
-		if ( Player.HasFiredThisTurn )
+		if ( !equipment.IsValid() )
 			return;
+
+		var attachedRope = GetAttachedRope();
+
+		// Allow switching back to the already-attached Ninja Rope even after firing (e.g. post-shot escape),
+		// otherwise block weapon swaps once the player has fired this turn.
+		if ( Player.HasFiredThisTurn )
+		{
+			if ( attachedRope.IsValid() && attachedRope.Equipment == equipment )
+				ResumeAttachedRope( afterWeaponFired: true );
+			return;
+		}
 	
 		var active = GetActiveEquipment();
 		if ( active?.Components.TryGet<Weapon>( out var weapon ) ?? false )
 		{
 			if ( (weapon.IsFiring && !weapon.CanSwapDuringUse) || (weapon.TimesUsed > 0 && !weapon.CanSwapAfterUse) )
 				return;
+		}
+
+		if ( attachedRope.IsValid() )
+		{
+			// Re-selecting the attached Ninja Rope returns direct control without detaching.
+			if ( attachedRope.Equipment == equipment )
+			{
+				ResumeAttachedRope( afterWeaponFired: false );
+				return;
+			}
+
+			if ( NinjaRopeWeapon.CanUseOnRope( equipment ) )
+			{
+				// Keep the Ninja Rope attached in the background while equipping the selected weapon!
+				if ( active == attachedRope.Equipment )
+					attachedRope.SuspendForWeaponSwap();
+			}
+			else
+			{
+				// Incompatible tool (e.g. Parachute, Jetpack, Girder, Teleporter) cleanly detaches first.
+				attachedRope.ForceDetach();
+			}
 		}
 
 		HolsterActive();
@@ -410,7 +501,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 	{
 		return Player.GameObject.Components
 			.GetAll<Equipment.Equipment>( FindMode.EverythingInSelfAndDescendants )
-			.FirstOrDefault( x => x.SlotIndex == slot );
+			.FirstOrDefault( x => x.IsValid() && !x.GameObject.IsDestroyed && x.SlotIndex == slot );
 	}
 
 	private Equipment.Equipment GetActiveEquipment( int slot )
@@ -420,7 +511,7 @@ public sealed class Inventory : LocalComponent<Inventory>
 
 		return Player.ActiveGrub.GameObject.Components
 			.GetAll<Equipment.Equipment>( FindMode.EverythingInSelfAndDescendants )
-			.FirstOrDefault( x => x.SlotIndex == slot );
+			.FirstOrDefault( x => x.IsValid() && !x.GameObject.IsDestroyed && x.SlotIndex == slot );
 	}
 
 	private void CycleSlot( bool forwards = true )
@@ -428,17 +519,14 @@ public sealed class Inventory : LocalComponent<Inventory>
 		if ( Player.IsValid() && Player.HasFiredThisTurn )
 			return;
 
-		var active = GetActiveEquipment();
-		if ( active?.Components.TryGet<Weapon>( out var weapon ) ?? false )
-		{
-			if ( weapon.IsFiring && !weapon.CanSwapDuringUse || weapon.TimesUsed > 0 && !weapon.CanSwapAfterUse )
-				return;
-		}
-	
-		HolsterActive();
+		if ( Equipment.Count == 0 )
+			return;
+
 		var slot = forwards ? GetNextSlot() : GetPrevSlot();
-		ActiveSlot = slot;
-		Equip( ActiveSlot );
+		if ( slot < 0 || slot >= Equipment.Count )
+			return;
+
+		EquipItem( Equipment[slot] );
 	}
 
 	public override int GetHashCode()

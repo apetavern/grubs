@@ -156,7 +156,7 @@ public sealed class Player : LocalComponent<Player>
 		MousePosition = worldPos.WithY( 512f );
 	}
 
-	public void AddGrub( Vector3 spawnPosition, float maxHealth = 0f )
+	public Grub AddGrub( Vector3 spawnPosition, float maxHealth = 0f )
 	{
 		Log.Info( $"Adding new grub for player {DisplayName} at {spawnPosition}." );
 		
@@ -180,6 +180,7 @@ public sealed class Player : LocalComponent<Player>
 		}
 		
 		Log.Info( $"Created {grub}." );
+		return grub;
 	}
 
 	public void OnGrubDied( Grub grub )
@@ -276,6 +277,7 @@ public sealed class Player : LocalComponent<Player>
 		HasFiredThisTurn = false;
 		if ( IsBot )
 			PlayerInput.ResetBotInputs();
+		Inventory?.ForceDetachActiveRope();
 		Inventory?.HolsterActive();
 
 		if ( grub.IsValid() )
