@@ -10,7 +10,7 @@
 	{
 		<i onclick=@RefreshTerrain>refresh</i>
 	}
-	@if ( !BaseGameMode.Current?.GameStarted ?? false )
+	@if ( BaseGameMode.Current?.InLobby ?? true )
 	{
 		<div @ref="_previewDiv" class="preview-image" />
 	}
@@ -86,7 +86,7 @@
 
     protected override int BuildHash()
     {
-        var isVisible = !BaseGameMode.Current?.GameStarted ?? false;
+        var isVisible = BaseGameMode.Current?.InLobby ?? true;
         return HashCode.Combine( isVisible, LastTextureSize, SharedTexture != null, Networking.IsHost );
     }
 }

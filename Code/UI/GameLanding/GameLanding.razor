@@ -16,9 +16,9 @@
 }
 
 <root class="@(IsHidden ? "hide" : "")">
-    <Cursor />
     @if (!IsHidden)
     {
+        <Cursor />
         <SceneBackground @ref="SceneBackground" />
         <GameRules @ref=GameRulesPanel EnableCloseButton=@true class="hide" />
         <GrubCustomizer @ref=CustomizerPanel />
@@ -109,7 +109,7 @@
 
 	[Property] public CameraComponent PreviewCamera { get; set; }
 
-    private bool IsHidden => BaseGameMode.Current?.GameStarted ?? false;
+    private bool IsHidden => !(BaseGameMode.Current?.InLobby ?? true);
 
     private bool ShouldSuggestLargerTerrain =>
         IsHost()
@@ -232,7 +232,7 @@
     {
         base.OnUpdate();
 
-        var hide = BaseGameMode.Current?.GameStarted ?? false;
+        var hide = !(BaseGameMode.Current?.InLobby ?? true);
         Cursor.Enabled("menu", !hide);
         SceneBackground?.SetClass("hide", hide);
         MenuBody?.SetClass("hide", hide);

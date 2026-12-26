@@ -147,7 +147,7 @@ public sealed class AddonManager : Component
 		return AddonSettings.ToSessionConfig( LocalPrefs );
 	}
 
-	public bool CanEditSession => Networking.IsHost && !(BaseGameMode.Current?.GameStarted ?? false);
+	public bool CanEditSession => Networking.IsHost && (BaseGameMode.Current?.InLobby ?? true);
 
 	public void PrepareForRoundStart()
 	{

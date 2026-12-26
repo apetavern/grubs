@@ -123,6 +123,22 @@ PlayerCard {
                     transform: scale(1.04);
                 }
             }
+
+            .color-btn {
+                align-items: center;
+                justify-content: center;
+                padding: 2px 7px;
+                border-radius: 4px;
+
+                > i {
+                    font-size: 16px;
+                }
+
+                &:hover {
+                    sound-in: ui_button_hover;
+                    transform: scale(1.08);
+                }
+            }
         }
     }
 }

@@ -1,5 +1,6 @@
 ﻿@namespace Grubs.UI.GameLanding
 
+@using Grubs.Systems.GameMode
 @using Grubs.Systems.Network
 @using Grubs.Systems.Pawn
 @using Sandbox.Services
@@ -41,6 +42,12 @@
                 <button class="bot-diff bg-@Color-dark text-@Color-light" onclick=@CycleDifficulty>
                     @Player.BotDifficulty.ToString()
                 </button>
+                @if (IsHost)
+                {
+                    <button class="color-btn bg-@Color-dark text-@Color-light" onclick=@CycleColor>
+                        <i>palette</i>
+                    </button>
+                }
             </div>
         }
         else if (IsLocalPlayer)
@@ -49,6 +56,9 @@
                 <button class="customize-btn bg-@Color-dark text-@Color-light" onclick=@OpenCustomizer>
                     <i>checkroom</i>
                     <label>Customize Grubs</label>
+                </button>
+                <button class="color-btn bg-@Color-dark text-@Color-light" onclick=@CycleColor>
+                    <i>palette</i>
                 </button>
             </div>
         }
@@ -66,6 +76,18 @@
     private void OpenCustomizer()
     {
         GameLanding.Instance?.OpenCustomizer();
+    }
+
+    private void CycleColor()
+    {
+        if (!Player.IsValid() || !BaseGameMode.Current.IsValid())
+            return;
+
+        if (!IsLocalPlayer && !(Player.IsBot && IsHost))
+            return;
+
+        Sound.Play("ui_button_click");
+        BaseGameMode.Current.CyclePlayerColor(Player);
     }
 
     private void CycleDifficulty()

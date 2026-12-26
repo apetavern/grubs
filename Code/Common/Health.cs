@@ -43,6 +43,19 @@ public partial class Health : Component
 		CurrentHealth = maxHealth;
 	}
 
+	[Rpc.Owner( NetFlags.HostOnly )]
+	public void SetHealthToOneRpc()
+	{
+		if ( !this.IsValid() || DeathInvoked || CurrentHealth <= 1f )
+			return;
+
+		var lost = CurrentHealth - 1f;
+		CurrentHealth = 1f;
+
+		if ( WorldPopupHelper.Instance.IsValid() && lost >= 1f )
+			WorldPopupHelper.Instance.CreateDamagePopup( GameObject.Id, lost );
+	}
+
 	public void TakeDamage( GrubsDamageInfo damageInfo, bool immediate = false )
 	{
 		if ( !this.IsValid() || Components is null )
@@ -60,6 +73,7 @@ public partial class Health : Component
 			}
 		}
 
+		var preHealth = MathF.Max( 0f, CurrentHealth );
 		CurrentHealth -= damageInfo.Damage;
 
 		ObjectDamaged?.Invoke( damageInfo );
@@ -80,7 +94,16 @@ public partial class Health : Component
 				_deathReason = DeathReason.FindReason( grub, damageInfos );
 				
 				if ( grub.IsValid() )
+				{
 					WorldPopupHelper.Instance?.CreateKillZoneDeathIndicator( damageInfo.WorldPosition );
+
+					if ( grub.Owner.IsValid() && BaseGameMode.Current.IsValid() && preHealth > 0f )
+					{
+						var knockbackAttacker = ResolveKillerGrubGuid( grub );
+						var creditedAttacker = knockbackAttacker != grub.Id ? knockbackAttacker : Guid.Empty;
+						BaseGameMode.Current.RecordGrubDamageRpc( grub.Owner.Id, creditedAttacker, preHealth );
+					}
+				}
 			}
 
 			if ( grub.IsValid() )
@@ -163,6 +186,7 @@ public partial class Health : Component
 		
 		HasBeenDamaged = false;
 
+		var preHealth = MathF.Max( 0f, CurrentHealth );
 		var totalDamage = 0f;
 		var damageInfos = new List<GrubsDamageInfo>();
 		while ( DamageQueue.TryDequeue( out var info ) )
@@ -171,8 +195,25 @@ public partial class Health : Component
 			damageInfos.Add( info );
 		}
 
-		if ( totalDamage >= CurrentHealth && Components.TryGet( out Grub grub ) )
-			_deathReason = DeathReason.FindReason( grub, damageInfos );
+		if ( Components.TryGet( out Grub grub ) )
+		{
+			if ( totalDamage >= CurrentHealth )
+				_deathReason = DeathReason.FindReason( grub, damageInfos );
+
+			if ( grub.Owner.IsValid() && BaseGameMode.Current.IsValid() )
+			{
+				var maxSingleHit = MathF.Max( preHealth, MathF.Max( MaxHealth, 150f ) );
+				foreach ( var info in damageInfos )
+				{
+					if ( info.Tags.Has( "disconnect" ) || info.Tags.Has( "killzone" ) )
+						continue;
+
+					var clamped = Math.Clamp( info.Damage, 0f, maxSingleHit );
+					if ( clamped > 0f )
+						BaseGameMode.Current.RecordGrubDamageRpc( grub.Owner.Id, info.AttackerGuid, clamped );
+				}
+			}
+		}
 
 		WorldPopupHelper.Instance.CreateDamagePopup( GameObject.Id, totalDamage );
 		TakeDamage( new GrubsDamageInfo( totalDamage, Guid.Empty ), true );
@@ -231,17 +272,15 @@ public partial class Health : Component
 
 			ChatHelper.Instance?.SendInfoMessage( _deathReason.ToString() );
 
-			var attackerGuid = _deathReason.SecondInfo.AttackerGuid;
-			if ( _deathReason.FromKillTrigger ) // If we've died to a kill trigger, check if we have additional damage to credit, otherwise we've attacked ourselves.
-				attackerGuid = _deathReason.FirstReason != DamageType.None ? _deathReason.FirstInfo.AttackerGuid : grub.Id;
-
-			// var attacker = Scene.GetAllComponents<Player>().FirstOrDefault( p => p.Grubs.Contains( attackerGuid ) );
-			// var connection = attacker?.Network.Owner;
-			// using ( Rpc.FilterInclude( connection ) )
-			// {
-			// 	if ( grub.Owner.IsValid() )
-			// 		Stats.IncrementGrubsKilled( grub.Owner.Id );
-			// }
+			var killerGrubGuid = ResolveKillerGrubGuid( grub );
+			if ( grub.Owner.IsValid() && BaseGameMode.Current.IsValid() )
+			{
+				BaseGameMode.Current.RecordGrubDeathRpc(
+					grub.Owner.Id,
+					killerGrubGuid,
+					_deathReason.FromKillTrigger,
+					_deathReason.FromDisconnect );
+			}
 			
 			if ( grub.Owner?.Inventory.IsValid() ?? false )
 				grub.Owner.Inventory.HolsterActive();
@@ -261,6 +300,22 @@ public partial class Health : Component
 		{
 			proximity.StartDetonating();
 		}
+	}
+
+	private Guid ResolveKillerGrubGuid( Grub grub )
+	{
+		var killerGuid = _deathReason.SecondInfo.AttackerGuid;
+		var secondIsEnvOrSelf = _deathReason.FromKillTrigger
+			|| _deathReason.SecondReason == DamageType.Fall
+			|| killerGuid == Guid.Empty
+			|| (grub.IsValid() && killerGuid == grub.Id);
+
+		if ( secondIsEnvOrSelf && _deathReason.FirstReason != DamageType.None && _deathReason.FirstInfo.AttackerGuid != Guid.Empty )
+		{
+			killerGuid = _deathReason.FirstInfo.AttackerGuid;
+		}
+
+		return killerGuid;
 	}
 
 	[Rpc.Broadcast]

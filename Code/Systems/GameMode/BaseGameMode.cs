@@ -20,6 +20,7 @@ public abstract class BaseGameMode : Component
 	public bool IsSandboxMode { get; set; }
 	
 	public bool GameStarted => IsGameStarted();
+	public virtual bool InLobby => !GameStarted;
 
 	protected override void OnStart()
 	{
@@ -100,6 +101,80 @@ public abstract class BaseGameMode : Component
 		Log.Info( $"Assigning player color {selectedColor.ToString()} to player {player.DisplayName}." );
 		player.PlayerColor = selectedColor;
 	}
+
+	[Rpc.Host]
+	public void CyclePlayerColor( Player targetPlayer )
+	{
+		if ( !Networking.IsHost || !InLobby || !targetPlayer.IsValid() )
+			return;
+
+		if ( !Players.Contains( targetPlayer ) )
+			return;
+
+		var caller = Rpc.Caller;
+		if ( targetPlayer.IsBot )
+		{
+			if ( caller != Connection.Host )
+				return;
+		}
+		else if ( caller != targetPlayer.Network.Owner )
+		{
+			return;
+		}
+
+		var takenColors = Players
+			.Where( p => p.IsValid() && p != targetPlayer )
+			.Select( p => p.PlayerColor )
+			.ToHashSet();
+
+		var allColors = Enum.GetValues<PlayerColor>();
+		var currentIndex = Array.IndexOf( allColors, targetPlayer.PlayerColor );
+		if ( currentIndex < 0 )
+			currentIndex = 0;
+
+		for ( var offset = 1; offset <= allColors.Length; offset++ )
+		{
+			var candidate = allColors[(currentIndex + offset) % allColors.Length];
+			if ( !takenColors.Contains( candidate ) )
+			{
+				targetPlayer.PlayerColor = candidate;
+				return;
+			}
+		}
+	}
+
+	[Rpc.Host]
+	public void RecordGrubDamageRpc( Guid victimPlayerGuid, Guid attackerGrubGuid, float damage )
+	{
+		if ( !Networking.IsHost )
+			return;
+
+		OnRecordGrubDamage( victimPlayerGuid, attackerGrubGuid, damage );
+	}
+
+	[Rpc.Host]
+	public void RecordGrubDeathRpc( Guid victimPlayerGuid, Guid attackerGrubGuid, bool fromKillZone, bool fromDisconnect )
+	{
+		if ( !Networking.IsHost )
+			return;
+
+		OnRecordGrubDeath( victimPlayerGuid, attackerGrubGuid, fromKillZone, fromDisconnect );
+	}
+
+	[Rpc.Host]
+	public void RecordCratePickupRpc( Player player )
+	{
+		if ( !Networking.IsHost )
+			return;
+
+		OnRecordCratePickup( player );
+	}
+
+	protected virtual void OnRecordGrubDamage( Guid victimPlayerGuid, Guid attackerGrubGuid, float damage ) { }
+
+	protected virtual void OnRecordGrubDeath( Guid victimPlayerGuid, Guid attackerGrubGuid, bool fromKillZone, bool fromDisconnect ) { }
+
+	protected virtual void OnRecordCratePickup( Player player ) { }
 	
 	/// <summary>
 	/// Called after the player is added to the Players list.
