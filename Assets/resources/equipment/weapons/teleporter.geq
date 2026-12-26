@@ -1,6 +1,6 @@
 {
   "Name": "Teleporter",
-  "Description": "Teleports your Grub to another location.",
+  "Description": "Teleports your Grub to another location. Ends your turn after use.",
   "Icon": "models/tools/teleporter/teleporter.vmdl_c.png",
   "Type": "Tool",
   "EquipmentPrefab": "prefabs/weapons/teleporter/teleporter.prefab",

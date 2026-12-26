@@ -1,6 +1,6 @@
 {
   "Name": "Girder",
-  "Description": "Temporary cover to avoid those 'zooks.",
+  "Description": "Temporary cover to avoid those 'zooks. Ends your turn after use.",
   "Icon": "models/tools/girders/girder_short.vmdl_c.png",
   "Type": "Tool",
   "EquipmentPrefab": "prefabs/tools/girder/girder.prefab",

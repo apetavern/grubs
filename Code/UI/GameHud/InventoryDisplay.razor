@@ -30,15 +30,21 @@
         }
     </div>
     <div class="body">
-        @if (ShowAddonsTab)
+        @{
+            var toolRows = GetSectionRows(ShowAddonsTab, EquipmentType.Tool, 7);
+            var weaponRows = GetSectionRows(ShowAddonsTab, EquipmentType.Weapon, 6);
+        }
+
+        @if (toolRows.Count > 0)
         {
-            @foreach (var row in GetRows(true))
+            <div class="section-label">TOOLS</div>
+            @foreach (var row in toolRows)
             {
-                <div class="inventory-row">
+                <div class="inventory-row tools-row @(row.Count == 7 ? "full-tools-row" : "")">
                     @foreach (var equipment in row)
                     {
                         <div
-                            class="@(equipment.Ammo == 0 ? "inventory-square disabled" : "inventory-square")"
+                            class="@(equipment.Ammo == 0 ? "inventory-square tool-square disabled" : "inventory-square tool-square")"
                             onclick=@(() => OnInventoryItemClicked(equipment))
                             onmouseover=@(() => HoveredEquipment = equipment)
                         >
@@ -49,9 +55,11 @@
                 </div>
             }
         }
-        else
+
+        @if (weaponRows.Count > 0)
         {
-            @foreach (var row in GetRows(false))
+            <div class="section-label @(toolRows.Count > 0 ? "weapons-label" : "")">WEAPONS</div>
+            @foreach (var row in weaponRows)
             {
                 <div class="inventory-row">
                     @foreach (var equipment in row)
@@ -69,7 +77,7 @@
             }
         }
     </div>
-    @if (HoveredEquipment is not null)
+    @if (HoveredEquipment.IsValid())
     {
         <div class="weapon-tooltip">
             <div class="weapon-header">
@@ -79,6 +87,14 @@
             <div class="weapon-info">
                 @HoveredEquipment.Data?.Description
             </div>
+            @if (IsToolEquipment(HoveredEquipment))
+            {
+                var endsTurn = EndsTurnAfterUse(HoveredEquipment);
+                <div class="weapon-turn-tag @(endsTurn ? "ends-turn" : "keeps-turn")">
+                    <i>@(endsTurn ? "timer_off" : "check_circle")</i>
+                    <label>@(endsTurn ? "Ends your turn after use" : "Does not end your turn")</label>
+                </div>
+            }
             @if (IsAddonEquipment(HoveredEquipment))
             {
                 <div class="weapon-addon">
@@ -101,19 +117,32 @@
 
     private static bool IsAddonEquipment(Grubs.Equipment.Equipment equipment) => AddonCatalog.IsAddonEquipment(equipment?.Data);
 
+    private static bool IsToolEquipment(Grubs.Equipment.Equipment equipment) => (equipment?.Data?.Type ?? EquipmentType.Weapon) == EquipmentType.Tool;
+
+    private static bool EndsTurnAfterUse(Grubs.Equipment.Equipment equipment)
+    {
+        if (!equipment.IsValid())
+            return true;
+
+        var weapon = equipment.Components.Get<Weapon>();
+        return !weapon.IsValid() || !weapon.CanSwapAfterUse;
+    }
+
     private bool HasAddonEquipment => Inventory?.Equipment is not null && Inventory.Equipment.Any(IsAddonEquipment);
 
-    private List<List<Grubs.Equipment.Equipment>> GetRows(bool addons)
+    private List<List<Grubs.Equipment.Equipment>> GetSectionRows(bool addons, EquipmentType type, int columns)
     {
         var rows = new List<List<Grubs.Equipment.Equipment>>();
 
         if (Inventory?.Equipment is null)
             return rows;
 
-        var visible = Inventory.Equipment.Where(e => e.IsValid() && IsAddonEquipment(e) == addons).ToList();
+        var visible = Inventory.Equipment
+            .Where(e => e.IsValid() && IsAddonEquipment(e) == addons && (e.Data?.Type ?? EquipmentType.Weapon) == type)
+            .ToList();
 
-        for (var i = 0; i < visible.Count; i += 5)
-            rows.Add(visible.GetRange(i, Math.Min(5, visible.Count - i)));
+        for (var i = 0; i < visible.Count; i += columns)
+            rows.Add(visible.GetRange(i, Math.Min(columns, visible.Count - i)));
 
         return rows;
     }

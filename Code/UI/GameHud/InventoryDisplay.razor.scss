@@ -20,7 +20,7 @@ InventoryDisplay {
     flex-direction: row;
     align-items: flex-end;
     justify-content: space-between;
-    width: 520px;
+    width: 596px;
     height: 48px;
 
     .title {
@@ -69,7 +69,7 @@ InventoryDisplay {
   
   .weapon-tooltip {
     position: absolute;
-    right: 130%;
+    right: 105%;
     bottom: 24px;
     background-color: $camo-dark;
     width: 445px;
@@ -100,6 +100,34 @@ InventoryDisplay {
       flex-wrap: wrap;
     }
 
+    .weapon-turn-tag {
+      flex-direction: row;
+      align-items: center;
+      gap: 6px;
+      margin: 0 20px 12px 20px;
+      padding: 4px 10px;
+      border-radius: 4px;
+      font-size: 16px;
+      font-weight: bold;
+      align-self: flex-start;
+
+      > i {
+        font-size: 18px;
+      }
+
+      &.ends-turn {
+        background-color: rgba(180, 62, 48, 0.35);
+        border: 1px solid rgba(255, 138, 120, 0.45);
+        color: #ffbeb3;
+      }
+
+      &.keeps-turn {
+        background-color: rgba(74, 152, 74, 0.32);
+        border: 1px solid rgba(154, 232, 146, 0.45);
+        color: #baf2b2;
+      }
+    }
+
     .weapon-addon {
       color: #9fc98f;
       font-size: 16px;
@@ -109,25 +137,52 @@ InventoryDisplay {
   
   .body {
     background-color: $camo-dark;
-    width: 520px;
-    // Fit the 6 built-in rows (~612px) at their original bottom-anchored height;
-    // only scroll once add-on equipment adds more rows.
-    max-height: 640px;
+    width: 596px;
+    // Fits the 7-tool row + 6x4 weapons block cleanly without clipping or scrolling;
+    // only scrolls if add-on equipment adds extra rows.
+    max-height: 660px;
     overflow-y: scroll;
     overflow-x: hidden;
-    padding: 36px;
+    padding: 20px 28px 26px 28px;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
+
+    .section-label {
+      font-size: 16px;
+      letter-spacing: 2px;
+      color: rgba($camo-light, 0.72);
+      padding-left: 2px;
+      margin-bottom: -4px;
+      flex-shrink: 0;
+
+      &.weapons-label {
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 2px solid rgba($camo-darker, 0.75);
+      }
+    }
     
     .inventory-row {
       column-gap: 12px;
       flex-shrink: 0;
+
+      &.tools-row {
+        column-gap: 8px;
+        width: 540px;
+
+        &.full-tools-row {
+          justify-content: space-between;
+          column-gap: 0px;
+        }
+      }
         
       .inventory-square {
         width: 80px;
         height: 80px;
         background-color: $camo-darker;
         transition: opacity 0.25s;
+        align-items: center;
+        justify-content: center;
         
         &.disabled {
           opacity: 0.55;
@@ -140,6 +195,8 @@ InventoryDisplay {
         
         .equipment-ammo {
           position: absolute;
+          top: 0;
+          left: 0;
           font-size: 22px;
           margin: 6px;
           z-index: 4;
@@ -147,10 +204,25 @@ InventoryDisplay {
         
         .equipment-preview {
           position: absolute;
-          width: 92px;
-          height: 92px;
+          width: 90px;
+          height: 90px;
           transform: rotate(6deg);
           z-index: 2;
+        }
+
+        &.tool-square {
+          width: 70px;
+          height: 70px;
+
+          .equipment-ammo {
+            font-size: 20px;
+            margin: 4px 5px;
+          }
+
+          .equipment-preview {
+            width: 78px;
+            height: 78px;
+          }
         }
       }
     }

@@ -1,6 +1,6 @@
 {
   "Name": "blowtorch",
-  "Description": "For torching through terrain. Or burrowing in the terrain like a Grub.",
+  "Description": "For torching through terrain. Or burrowing in the terrain like a Grub. Ends your turn after use.",
   "Icon": "models/tools/blowtorch/blowtorch.vmdl_c.png",
   "Type": "Tool",
   "EquipmentPrefab": "prefabs/tools/torch/torch.prefab",

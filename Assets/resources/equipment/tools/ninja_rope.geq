@@ -1,6 +1,6 @@
 {
   "Name": "Ninja Rope",
-  "Description": "Swing across terrain and chain mid-air grapples without ending your turn.",
+  "Description": "Swing across terrain, chain mid-air grapples, or drop weapons while hanging. Does not end your turn.",
   "Icon": "models/tools/ninjarope/ninjarope.vmdl.png",
   "Type": "Tool",
   "EquipmentPrefab": "prefabs/tools/ninja_rope/ninja_rope.prefab",
